@@ -1,0 +1,141 @@
+-- Schéma de base de données — ZEROH MOVA
+-- Import : phpMyAdmin (XAMPP) ou `mysql --default-character-set=utf8mb4 -u root < schema.sql`
+
+CREATE DATABASE IF NOT EXISTS zeroh_mova_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE zeroh_mova_db;
+
+-- ---------------------------------------------------------------------
+-- Compte admin (le vendeur)
+-- ---------------------------------------------------------------------
+CREATE TABLE admin_users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Identifiant par défaut : "admin" / mot de passe "ZerohMova2026!"
+-- À changer immédiatement après la première connexion (Admin > Mon compte).
+INSERT INTO admin_users (username, password_hash, name) VALUES
+('admin', '$2y$10$36Qyw32X2QqJvyniAzMEI.vYkr2zUiRLat.cSh9IMVqydWYNVZ3uO', 'ZEROH MOVA');
+
+-- ---------------------------------------------------------------------
+-- Comptes clients (optionnels — le paiement invité reste possible)
+-- ---------------------------------------------------------------------
+CREATE TABLE customers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    name VARCHAR(150) NOT NULL,
+    phone VARCHAR(30) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- Catalogue
+-- ---------------------------------------------------------------------
+CREATE TABLE products (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    slug VARCHAR(180) NOT NULL UNIQUE,
+    description TEXT NULL,
+    price DECIMAL(10,2) NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE product_images (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    path VARCHAR(255) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE product_sizes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    size ENUM('XS','S','M','L','XL') NOT NULL,
+    stock INT NOT NULL DEFAULT 10,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    UNIQUE KEY uniq_product_size (product_id, size)
+) ENGINE=InnoDB;
+
+INSERT INTO products (name, slug, description, price) VALUES
+('Orange In Black', 'orange-in-black', 'Pièce signature ZEROH MOVA — orange sur noir. Zéro excuse, zéro doute.', 35.00),
+('Red In White', 'red-in-white', 'Pièce ZEROH MOVA — rouge sur blanc. Une mentalité avant un style.', 30.00),
+('Pink In White', 'pink-in-white', 'Pièce ZEROH MOVA — rose sur blanc. Toujours avancer.', 30.00),
+('Camo In White', 'camo-in-white', 'Pièce édition camo ZEROH MOVA — blanc. U gotta be dumb to not believe that.', 200.00);
+
+INSERT INTO product_images (product_id, path, sort_order) VALUES
+(1, 'assets/images/products/orange-in-black-1.jpeg', 0),
+(1, 'assets/images/products/orange-in-black-2.jpeg', 1),
+(2, 'assets/images/products/red-in-white-1.jpeg', 0),
+(2, 'assets/images/products/red-in-white-2.jpeg', 1),
+(3, 'assets/images/products/pink-in-white-1.jpeg', 0),
+(3, 'assets/images/products/pink-in-white-2.jpeg', 1),
+(4, 'assets/images/products/camo-in-white-1.jpeg', 0),
+(4, 'assets/images/products/camo-in-white-2.jpeg', 1);
+
+INSERT INTO product_sizes (product_id, size, stock)
+SELECT p.id, s.size, 10
+FROM products p
+CROSS JOIN (
+    SELECT 'XS' AS size UNION SELECT 'S' UNION SELECT 'M' UNION SELECT 'L' UNION SELECT 'XL'
+) s;
+
+-- ---------------------------------------------------------------------
+-- Commandes (invité ou compte client)
+-- ---------------------------------------------------------------------
+CREATE TABLE orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_number VARCHAR(30) NOT NULL UNIQUE,
+    customer_id INT NULL,
+    email VARCHAR(150) NOT NULL,
+    full_name VARCHAR(150) NOT NULL,
+    phone VARCHAR(30) NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    city VARCHAR(100) NOT NULL,
+    postal_code VARCHAR(20) NOT NULL,
+    country VARCHAR(100) NOT NULL DEFAULT 'France',
+    subtotal DECIMAL(10,2) NOT NULL DEFAULT 0,
+    shipping_fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+    total DECIMAL(10,2) NOT NULL DEFAULT 0,
+    status ENUM('pending_payment','paid','processing','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending_payment',
+    payment_status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
+    stripe_session_id VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
+    INDEX idx_order_number (order_number),
+    INDEX idx_status (status),
+    INDEX idx_created_at (created_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    product_id INT NULL,
+    product_name VARCHAR(150) NOT NULL,
+    size VARCHAR(5) NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    quantity INT NOT NULL,
+    subtotal DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- Paramètres (clé/valeur)
+-- ---------------------------------------------------------------------
+CREATE TABLE settings (
+    setting_key VARCHAR(100) PRIMARY KEY,
+    setting_value TEXT NULL
+) ENGINE=InnoDB;
+
+INSERT INTO settings (setting_key, setting_value) VALUES
+('shop_name', 'ZEROH MOVA'),
+('order_prefix', 'ZM'),
+('shipping_fee', '4.90'),
+('free_shipping_threshold', '150');
