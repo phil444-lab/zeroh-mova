@@ -27,20 +27,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
 require __DIR__ . '/../includes/site-header.php';
 ?>
 
-<div class="container narrow">
-  <div class="card">
-    <h1>Se connecter</h1>
-    <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
+<div class="container zm-section" style="padding-top:60px; max-width:480px;">
+  <div class="zm-panel-card" data-aos="fade-up">
+    <h1 class="h3 mb-4">Se connecter</h1>
+    <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
     <form method="post">
       <?= csrf_field() ?>
-      <label>Email</label>
-      <input type="email" name="email" required value="<?= e($_POST['email'] ?? '') ?>">
-      <label>Mot de passe</label>
-      <input type="password" name="password" required>
-      <button type="submit" class="btn btn-block">Se connecter</button>
+      <label class="form-label">Email</label>
+      <input type="email" name="email" class="form-control mb-3" required value="<?= e($_POST['email'] ?? '') ?>">
+      <label class="form-label">Mot de passe</label>
+      <input type="password" name="password" class="form-control mb-4" required>
+      <button type="submit" class="btn btn-brand w-100">Se connecter</button>
     </form>
-    <p style="margin-top:16px; font-size:0.85rem;">Pas encore de compte ? <a href="<?= BASE_URL ?>/account/register.php" style="color:var(--orange);">Créer un compte</a></p>
-    <p style="margin-top:8px; font-size:0.8rem; color:var(--grey);">Tu peux aussi <a href="<?= BASE_URL ?>/panier.php" style="color:var(--orange);">payer sans créer de compte</a>.</p>
+    <p class="mt-3 small">Pas encore de compte ? <a href="<?= BASE_URL ?>/account/register.php" class="text-decoration-none" style="color:var(--zm-orange);">Créer un compte</a></p>
+    <p class="mt-1 small text-secondary">Tu peux aussi <a href="<?= BASE_URL ?>/panier.php" style="color:var(--zm-orange);">payer sans créer de compte</a>.</p>
   </div>
 </div>
 

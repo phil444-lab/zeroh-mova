@@ -50,8 +50,11 @@ if (!$event) {
 
 if ($event['type'] === 'checkout.session.completed') {
     $session = $event['data']['object'];
-    $stmt = db()->prepare('UPDATE orders SET status = "paid", payment_status = "paid" WHERE stripe_session_id = :sid AND payment_status != "paid"');
+    $stmt = db()->prepare('SELECT id FROM orders WHERE stripe_session_id = :sid');
     $stmt->execute(['sid' => $session['id']]);
+    if ($order = $stmt->fetch()) {
+        mark_order_paid((int) $order['id']);
+    }
 }
 
 http_response_code(200);

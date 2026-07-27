@@ -60,11 +60,24 @@ function stripe_request(string $method, string $path, array $params = []): array
 }
 
 /**
+ * Crée un coupon Stripe à usage unique pour appliquer une remise fixe (en euros) à une session.
+ */
+function stripe_create_one_time_coupon(float $amountOffEuros): array
+{
+    return stripe_request('POST', 'coupons', [
+        'amount_off' => (int) round($amountOffEuros * 100),
+        'currency' => 'eur',
+        'duration' => 'once',
+        'name' => 'Réduction ZEROH MOVA',
+    ]);
+}
+
+/**
  * Crée une session Stripe Checkout et renvoie le tableau décodé (contient 'id' et 'url').
  *
  * @param array $lines Chaque ligne : ['name' => string, 'unit_price' => float (euros), 'quantity' => int]
  */
-function stripe_create_checkout_session(array $lines, string $successUrl, string $cancelUrl, string $customerEmail): array
+function stripe_create_checkout_session(array $lines, string $successUrl, string $cancelUrl, string $customerEmail, float $discountEuros = 0.0): array
 {
     $params = [
         'mode' => 'payment',
@@ -78,6 +91,13 @@ function stripe_create_checkout_session(array $lines, string $successUrl, string
         $params['line_items'][$i]['price_data']['currency'] = 'eur';
         $params['line_items'][$i]['price_data']['unit_amount'] = (int) round($line['unit_price'] * 100);
         $params['line_items'][$i]['price_data']['product_data']['name'] = $line['name'];
+    }
+
+    if ($discountEuros > 0) {
+        $coupon = stripe_create_one_time_coupon($discountEuros);
+        $params['discounts'][0]['coupon'] = $coupon['id'];
+    } else {
+        $params['allow_promotion_codes'] = false;
     }
 
     return stripe_request('POST', 'checkout/sessions', $params);

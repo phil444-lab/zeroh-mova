@@ -38,23 +38,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
 require __DIR__ . '/../includes/site-header.php';
 ?>
 
-<div class="container narrow">
-  <div class="card">
-    <h1>Créer un compte</h1>
-    <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
+<div class="container zm-section" style="padding-top:60px; max-width:480px;">
+  <div class="zm-panel-card" data-aos="fade-up">
+    <h1 class="h3 mb-4">Créer un compte</h1>
+    <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
     <form method="post">
       <?= csrf_field() ?>
-      <label>Nom complet</label>
-      <input type="text" name="name" required value="<?= e($_POST['name'] ?? '') ?>">
-      <label>Email</label>
-      <input type="email" name="email" required value="<?= e($_POST['email'] ?? '') ?>">
-      <label>Téléphone</label>
-      <input type="tel" name="phone" value="<?= e($_POST['phone'] ?? '') ?>">
-      <label>Mot de passe</label>
-      <input type="password" name="password" required minlength="6">
-      <button type="submit" class="btn btn-block">Créer mon compte</button>
+      <label class="form-label">Nom complet</label>
+      <input type="text" name="name" class="form-control mb-3" required value="<?= e($_POST['name'] ?? '') ?>">
+      <label class="form-label">Email</label>
+      <input type="email" name="email" class="form-control mb-3" required value="<?= e($_POST['email'] ?? '') ?>">
+      <label class="form-label">Téléphone</label>
+      <input type="tel" name="phone" class="form-control mb-3" value="<?= e($_POST['phone'] ?? '') ?>">
+      <label class="form-label">Mot de passe</label>
+      <input type="password" name="password" class="form-control mb-4" required minlength="6">
+      <button type="submit" class="btn btn-brand w-100">Créer mon compte</button>
     </form>
-    <p style="margin-top:16px; font-size:0.85rem;">Déjà un compte ? <a href="<?= BASE_URL ?>/account/login.php" style="color:var(--orange);">Se connecter</a></p>
+    <p class="mt-3 small">Déjà un compte ? <a href="<?= BASE_URL ?>/account/login.php" class="text-decoration-none" style="color:var(--zm-orange);">Se connecter</a></p>
   </div>
 </div>
 

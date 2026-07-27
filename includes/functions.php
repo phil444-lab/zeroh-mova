@@ -67,6 +67,13 @@ function get_setting(string $cle, string $defaut = ''): string
     return $cache[$cle] ?? $defaut;
 }
 
+function set_setting(string $cle, string $valeur): void
+{
+    $stmt = db()->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (:cle, :valeur)
+        ON DUPLICATE KEY UPDATE setting_value = :valeur2');
+    $stmt->execute(['cle' => $cle, 'valeur' => $valeur, 'valeur2' => $valeur]);
+}
+
 // ---------------------------------------------------------------------
 // Numéro de commande
 // ---------------------------------------------------------------------
@@ -152,6 +159,27 @@ function badge_couleur_statut(string $statut): string
         'delivered' => 'badge-green',
         'cancelled' => 'badge-red',
         default => 'badge-gray',
+    };
+}
+
+function libelle_statut_achat(string $statut): string
+{
+    return match ($statut) {
+        'ordered' => 'Commandé',
+        'received' => 'Reçu',
+        'cancelled' => 'Annulé',
+        default => $statut,
+    };
+}
+
+function libelle_type_partenaire(string $type): string
+{
+    return match ($type) {
+        'influenceur' => 'Influenceur',
+        'revendeur' => 'Revendeur',
+        'collab' => 'Collaboration',
+        'autre' => 'Autre',
+        default => $type,
     };
 }
 
@@ -300,4 +328,201 @@ function shipping_fee_for(float $subtotal): float
         return 0.0;
     }
     return (float) get_setting('shipping_fee', '4.90');
+}
+
+// ---------------------------------------------------------------------
+// Codes promo
+// ---------------------------------------------------------------------
+
+/**
+ * Vérifie un code promo et retourne ['ok'=>bool, 'error'=>?string, 'coupon'=>?array].
+ */
+function validate_coupon(string $code): array
+{
+    $code = strtoupper(trim($code));
+    if ($code === '') {
+        return ['ok' => false, 'error' => 'Merci de saisir un code.'];
+    }
+    $stmt = db()->prepare('SELECT * FROM coupons WHERE code = :code');
+    $stmt->execute(['code' => $code]);
+    $coupon = $stmt->fetch();
+
+    if (!$coupon || !$coupon['active']) {
+        return ['ok' => false, 'error' => 'Code promo invalide.'];
+    }
+    if ($coupon['expires_at'] && strtotime($coupon['expires_at']) < strtotime('today')) {
+        return ['ok' => false, 'error' => 'Ce code promo a expiré.'];
+    }
+    if ($coupon['usage_limit'] !== null && (int) $coupon['used_count'] >= (int) $coupon['usage_limit']) {
+        return ['ok' => false, 'error' => 'Ce code promo a atteint sa limite d\'utilisation.'];
+    }
+
+    return ['ok' => true, 'coupon' => $coupon];
+}
+
+/**
+ * Marque une commande comme payée et incrémente l'usage du code promo associé (une seule fois).
+ */
+function mark_order_paid(int $orderId): void
+{
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT coupon_code, payment_status FROM orders WHERE id = :id');
+    $stmt->execute(['id' => $orderId]);
+    $order = $stmt->fetch();
+    if (!$order || $order['payment_status'] === 'paid') {
+        return;
+    }
+
+    $pdo->prepare('UPDATE orders SET status = "paid", payment_status = "paid" WHERE id = :id')->execute(['id' => $orderId]);
+
+    if (!empty($order['coupon_code'])) {
+        $pdo->prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = :code')->execute(['code' => $order['coupon_code']]);
+    }
+
+    $itemsStmt = $pdo->prepare('SELECT product_id, size, quantity FROM order_items WHERE order_id = :id');
+    $itemsStmt->execute(['id' => $orderId]);
+    $decrementStmt = $pdo->prepare('UPDATE product_sizes SET stock = GREATEST(0, stock - :qty) WHERE product_id = :pid AND size = :size');
+    foreach ($itemsStmt->fetchAll() as $item) {
+        if ($item['product_id'] === null) {
+            continue;
+        }
+        $decrementStmt->execute(['qty' => $item['quantity'], 'pid' => $item['product_id'], 'size' => $item['size']]);
+    }
+}
+
+function cart_discount(float $subtotal): float
+{
+    if (empty($_SESSION['coupon'])) {
+        return 0.0;
+    }
+    $coupon = $_SESSION['coupon'];
+    if ($coupon['type'] === 'percent') {
+        $discount = $subtotal * ((float) $coupon['value'] / 100);
+    } else {
+        $discount = (float) $coupon['value'];
+    }
+    return min($discount, $subtotal);
+}
+
+// ---------------------------------------------------------------------
+// Stock bas
+// ---------------------------------------------------------------------
+
+function get_low_stock_items(): array
+{
+    $threshold = (int) get_setting('low_stock_threshold', '3');
+    $stmt = db()->prepare('SELECT ps.*, p.name AS product_name FROM product_sizes ps
+        JOIN products p ON p.id = ps.product_id
+        WHERE p.active = 1 AND ps.stock <= :threshold
+        ORDER BY ps.stock ASC');
+    $stmt->execute(['threshold' => $threshold]);
+    return $stmt->fetchAll();
+}
+
+function count_low_stock_items(): int
+{
+    return count(get_low_stock_items());
+}
+
+// ---------------------------------------------------------------------
+// KPI / Analytics
+// ---------------------------------------------------------------------
+
+function kpi_revenue_by_day(int $days = 30): array
+{
+    $stmt = db()->prepare("SELECT DATE(created_at) AS d, COALESCE(SUM(total),0) AS revenue
+        FROM orders
+        WHERE payment_status = 'paid' AND created_at >= DATE_SUB(CURDATE(), INTERVAL :days DAY)
+        GROUP BY DATE(created_at)
+        ORDER BY d ASC");
+    $stmt->execute(['days' => $days]);
+    $rows = $stmt->fetchAll();
+    $map = [];
+    foreach ($rows as $row) {
+        $map[$row['d']] = (float) $row['revenue'];
+    }
+
+    $labels = [];
+    $values = [];
+    for ($i = $days - 1; $i >= 0; $i--) {
+        $date = date('Y-m-d', strtotime("-$i days"));
+        $labels[] = date('d/m', strtotime($date));
+        $values[] = $map[$date] ?? 0.0;
+    }
+
+    return ['labels' => $labels, 'values' => $values];
+}
+
+function kpi_orders_by_status(): array
+{
+    $stmt = db()->query("SELECT status, COUNT(*) AS c FROM orders GROUP BY status");
+    $rows = $stmt->fetchAll();
+    $result = [];
+    foreach ($rows as $row) {
+        $result[$row['status']] = (int) $row['c'];
+    }
+    return $result;
+}
+
+function kpi_top_products(int $limit = 5): array
+{
+    $stmt = db()->prepare("SELECT oi.product_name, SUM(oi.quantity) AS qty, SUM(oi.subtotal) AS revenue
+        FROM order_items oi
+        JOIN orders o ON o.id = oi.order_id
+        WHERE o.payment_status = 'paid'
+        GROUP BY oi.product_name
+        ORDER BY qty DESC
+        LIMIT :limit");
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
+function kpi_totals(): array
+{
+    $pdo = db();
+    $revenue = (float) $pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status='paid'")->fetchColumn();
+    $ordersCount = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE payment_status='paid'")->fetchColumn();
+    $customersCount = (int) $pdo->query("SELECT COUNT(*) FROM customers")->fetchColumn();
+    $avgBasket = $ordersCount > 0 ? $revenue / $ordersCount : 0.0;
+
+    $cogs = (float) $pdo->query("SELECT COALESCE(SUM(oi.quantity * p.cost_price),0)
+        FROM order_items oi
+        JOIN orders o ON o.id = oi.order_id
+        LEFT JOIN products p ON p.id = oi.product_id
+        WHERE o.payment_status = 'paid'")->fetchColumn();
+
+    $expensesTotal = (float) $pdo->query("SELECT COALESCE(SUM(amount),0) FROM expenses")->fetchColumn();
+    $purchaseCosts = (float) $pdo->query("SELECT COALESCE(SUM(cost),0) FROM purchase_orders WHERE status != 'cancelled'")->fetchColumn();
+
+    $netProfit = $revenue - $cogs - $expensesTotal - $purchaseCosts;
+
+    return [
+        'revenue' => $revenue,
+        'orders_count' => $ordersCount,
+        'customers_count' => $customersCount,
+        'avg_basket' => $avgBasket,
+        'cogs' => $cogs,
+        'expenses_total' => $expensesTotal,
+        'purchase_costs' => $purchaseCosts,
+        'net_profit' => $netProfit,
+    ];
+}
+
+// ---------------------------------------------------------------------
+// Export CSV
+// ---------------------------------------------------------------------
+
+function export_csv(string $filename, array $headers, array $rows): never
+{
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    $out = fopen('php://output', 'w');
+    fputs($out, "\xEF\xBB\xBF"); // BOM pour Excel
+    fputcsv($out, $headers, ';');
+    foreach ($rows as $row) {
+        fputcsv($out, $row, ';');
+    }
+    fclose($out);
+    exit;
 }

@@ -14,23 +14,23 @@ $orders = $stmt->fetchAll();
 require __DIR__ . '/../includes/site-header.php';
 ?>
 
-<div class="container">
-  <h1 class="section-title">Bonjour <?= e($customer['name']) ?></h1>
+<div class="container zm-section" style="padding-top:60px;">
+  <h1 class="zm-section-title" data-aos="fade-up">Bonjour <?= e($customer['name']) ?></h1>
 
-  <div class="card" style="max-width:800px; margin:0 auto;">
-    <h3>Mes commandes</h3>
+  <div class="zm-panel-card mx-auto" style="max-width:800px;" data-aos="fade-up">
+    <h3 class="h5">Mes commandes</h3>
     <?php if (empty($orders)): ?>
-      <p>Tu n'as pas encore de commande. <a href="<?= BASE_URL ?>/boutique.php" style="color:var(--orange);">Voir la boutique</a></p>
+      <p class="text-secondary">Tu n'as pas encore de commande. <a href="<?= BASE_URL ?>/boutique.php" style="color:var(--zm-orange);">Voir la boutique</a></p>
     <?php else: ?>
-      <div class="table-wrap">
-        <table>
+      <div class="table-responsive">
+        <table class="table zm-table">
           <thead><tr><th>Commande</th><th>Date</th><th>Statut</th><th>Total</th></tr></thead>
           <tbody>
             <?php foreach ($orders as $o): ?>
               <tr>
                 <td><?= e($o['order_number']) ?></td>
                 <td><?= date('d/m/Y', strtotime($o['created_at'])) ?></td>
-                <td><span class="badge <?= badge_couleur_statut($o['status']) ?>"><?= libelle_statut($o['status']) ?></span></td>
+                <td><span class="badge-status <?= badge_couleur_statut($o['status']) ?>"><?= libelle_statut($o['status']) ?></span></td>
                 <td><?= format_prix((float) $o['total']) ?></td>
               </tr>
             <?php endforeach; ?>
@@ -39,7 +39,7 @@ require __DIR__ . '/../includes/site-header.php';
       </div>
     <?php endif; ?>
 
-    <p style="margin-top:24px;"><a href="<?= BASE_URL ?>/account/logout.php" class="btn btn-outline">Se déconnecter</a></p>
+    <a href="<?= BASE_URL ?>/account/logout.php" class="btn btn-brand-outline mt-3">Se déconnecter</a>
   </div>
 </div>
 

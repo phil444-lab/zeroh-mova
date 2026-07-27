@@ -41,6 +41,7 @@ CREATE TABLE products (
     slug VARCHAR(180) NOT NULL UNIQUE,
     description TEXT NULL,
     price DECIMAL(10,2) NOT NULL,
+    cost_price DECIMAL(10,2) NOT NULL DEFAULT 0,
     active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -99,8 +100,10 @@ CREATE TABLE orders (
     city VARCHAR(100) NOT NULL,
     postal_code VARCHAR(20) NOT NULL,
     country VARCHAR(100) NOT NULL DEFAULT 'France',
+    coupon_code VARCHAR(50) NULL,
     subtotal DECIMAL(10,2) NOT NULL DEFAULT 0,
     shipping_fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+    discount_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
     total DECIMAL(10,2) NOT NULL DEFAULT 0,
     status ENUM('pending_payment','paid','processing','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending_payment',
     payment_status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
@@ -127,6 +130,75 @@ CREATE TABLE order_items (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
+-- Fournisseurs & achats
+-- ---------------------------------------------------------------------
+CREATE TABLE suppliers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    contact_name VARCHAR(150) NULL,
+    email VARCHAR(150) NULL,
+    phone VARCHAR(30) NULL,
+    address VARCHAR(255) NULL,
+    notes TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE purchase_orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    supplier_id INT NOT NULL,
+    order_date DATE NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    cost DECIMAL(10,2) NOT NULL,
+    status ENUM('ordered','received','cancelled') NOT NULL DEFAULT 'ordered',
+    notes TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- Partenaires (influenceurs, revendeurs, collabs)
+-- ---------------------------------------------------------------------
+CREATE TABLE partners (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    type ENUM('influenceur','revendeur','collab','autre') NOT NULL DEFAULT 'autre',
+    contact_name VARCHAR(150) NULL,
+    email VARCHAR(150) NULL,
+    phone VARCHAR(30) NULL,
+    commission_rate DECIMAL(5,2) NULL,
+    status ENUM('actif','inactif') NOT NULL DEFAULT 'actif',
+    notes TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- Dépenses
+-- ---------------------------------------------------------------------
+CREATE TABLE expenses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    category VARCHAR(100) NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    expense_date DATE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- Codes promo
+-- ---------------------------------------------------------------------
+CREATE TABLE coupons (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(50) NOT NULL UNIQUE,
+    type ENUM('percent','fixed') NOT NULL DEFAULT 'percent',
+    value DECIMAL(10,2) NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    usage_limit INT NULL,
+    used_count INT NOT NULL DEFAULT 0,
+    expires_at DATE NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
 -- Paramètres (clé/valeur)
 -- ---------------------------------------------------------------------
 CREATE TABLE settings (
@@ -138,4 +210,5 @@ INSERT INTO settings (setting_key, setting_value) VALUES
 ('shop_name', 'ZEROH MOVA'),
 ('order_prefix', 'ZM'),
 ('shipping_fee', '4.90'),
-('free_shipping_threshold', '150');
+('free_shipping_threshold', '150'),
+('low_stock_threshold', '3');

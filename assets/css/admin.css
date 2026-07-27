@@ -1,0 +1,357 @@
+/* ZEROH MOVA — admin.css (back-office, skin sur Bootstrap 5) */
+
+/*
+ * Système de thème : les variables --zm-* définissent la palette.
+ * Un même jeu de noms est réutilisé dans les 2 thèmes (dark = valeur par défaut,
+ * light = surchargée via [data-theme="light"]) pour que tout le reste du fichier
+ * n'ait jamais besoin de connaître le thème actif.
+ */
+:root,
+:root[data-theme="dark"] {
+  --zm-black: #0b0b0d;
+  --zm-panel: #16161a;
+  --zm-panel-2: #1c1c21;
+  --zm-border: #2a2a30;
+  --zm-white: #f2f2f4;
+  --zm-grey: #9d9da4;
+  --zm-text-subtle: #6a6a70;
+  --zm-orange: #ff6a00;
+  --zm-orange-2: #ff9142;
+  --zm-orange-dark: #cc5500;
+  --zm-input-bg: #0f0f12;
+  --zm-overlay-soft: rgba(255,255,255,0.04);
+  --zm-overlay-softer: rgba(255,255,255,0.02);
+  --zm-shadow: rgba(0,0,0,0.4);
+  --zm-topbar-bg: rgba(11,11,13,0.9);
+  --zm-btn-close-filter: invert(1) grayscale(100%) brightness(200%);
+
+  --zm-c-amber: #e0ac3f; --zm-c-amber-bg: rgba(184,134,11,0.18);
+  --zm-c-blue: #6fa8ea; --zm-c-blue-bg: rgba(21,101,192,0.18);
+  --zm-c-purple: #bb86e0; --zm-c-purple-bg: rgba(122,47,245,0.18);
+  --zm-c-teal: #4fd1c1; --zm-c-teal-bg: rgba(0,150,136,0.18);
+  --zm-c-green: #6fd17a; --zm-c-green-bg: rgba(46,160,67,0.18);
+  --zm-c-red: #f28b96; --zm-c-red-bg: rgba(220,53,69,0.18);
+
+  --bs-body-bg: var(--zm-black);
+  --bs-body-color: var(--zm-white);
+  --bs-emphasis-color: var(--zm-white);
+  --bs-secondary-color: var(--zm-grey);
+  --bs-primary: var(--zm-orange);
+  --bs-primary-rgb: 255, 106, 0;
+  --bs-border-color: var(--zm-border);
+}
+
+:root[data-theme="light"] {
+  --zm-black: #f5f4f2;
+  --zm-panel: #ffffff;
+  --zm-panel-2: #f7f6f4;
+  --zm-border: #e2e0dc;
+  --zm-white: #17171a;
+  --zm-grey: #5c5c63;
+  --zm-text-subtle: #7a7a80;
+  --zm-orange: #e05f00;
+  --zm-orange-2: #ff7a1a;
+  --zm-orange-dark: #b34c00;
+  --zm-input-bg: #ffffff;
+  --zm-overlay-soft: rgba(20,20,25,0.045);
+  --zm-overlay-softer: rgba(20,20,25,0.025);
+  --zm-shadow: rgba(20,20,30,0.12);
+  --zm-topbar-bg: rgba(255,255,255,0.92);
+  --zm-btn-close-filter: none;
+
+  --zm-c-amber: #8a6200; --zm-c-amber-bg: rgba(184,134,11,0.15);
+  --zm-c-blue: #0d5bb8; --zm-c-blue-bg: rgba(21,101,192,0.12);
+  --zm-c-purple: #7a2ff5; --zm-c-purple-bg: rgba(122,47,245,0.12);
+  --zm-c-teal: #00786a; --zm-c-teal-bg: rgba(0,150,136,0.14);
+  --zm-c-green: #1f8a3b; --zm-c-green-bg: rgba(46,160,67,0.14);
+  --zm-c-red: #c62838; --zm-c-red-bg: rgba(220,53,69,0.12);
+
+  --bs-body-bg: var(--zm-black);
+  --bs-body-color: var(--zm-white);
+  --bs-emphasis-color: var(--zm-white);
+  --bs-secondary-color: var(--zm-grey);
+  --bs-primary: var(--zm-orange);
+  --bs-primary-rgb: 224, 95, 0;
+  --bs-border-color: var(--zm-border);
+}
+
+body { font-family: 'Inter', sans-serif; }
+
+/* ---------------- Sélecteur de thème ---------------- */
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--zm-border);
+  background: transparent;
+  color: var(--zm-grey);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-toggle:hover { color: var(--zm-orange); border-color: var(--zm-orange); }
+
+.btn-close { filter: var(--zm-btn-close-filter); }
+
+a { text-decoration: none; }
+
+/* ---------------- Layout ---------------- */
+
+.admin-wrapper { display: flex; min-height: 100vh; }
+
+.admin-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  background: var(--zm-panel);
+  border-right: 1px solid var(--zm-border);
+  min-height: 100vh;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-sidebar .brand {
+  padding: 24px 22px;
+  border-bottom: 1px solid var(--zm-border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-sidebar .brand img { width: 34px; filter: drop-shadow(0 0 6px rgba(255,106,0,0.5)); }
+.admin-sidebar .brand .name { font-family: 'Bebas Neue', sans-serif; letter-spacing: 2px; font-size: 1.1rem; }
+.admin-sidebar .brand .sub { font-size: 0.65rem; color: var(--zm-grey); text-transform: uppercase; letter-spacing: 1px; }
+
+.admin-nav { padding: 14px 0; flex: 1; overflow-y: auto; }
+
+.admin-nav .nav-section-title {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--zm-text-subtle);
+  padding: 16px 22px 6px;
+  font-weight: 700;
+}
+
+.admin-nav a.nav-link {
+  color: var(--zm-grey);
+  padding: 10px 22px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-left: 3px solid transparent;
+}
+
+.admin-nav a.nav-link i { font-size: 1rem; width: 18px; text-align: center; }
+
+.admin-nav a.nav-link:hover { color: var(--zm-white); background: var(--zm-overlay-soft); }
+
+.admin-nav a.nav-link.active {
+  color: var(--zm-orange);
+  border-left-color: var(--zm-orange);
+  background: rgba(255,106,0,0.07);
+}
+
+.admin-nav a.nav-link .count-pill {
+  margin-left: auto;
+  background: #dc3545;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  border-radius: 10px;
+  padding: 1px 7px;
+}
+
+.admin-sidebar .bottom-links {
+  border-top: 1px solid var(--zm-border);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-btn i { font-size: 0.95rem; width: 16px; text-align: center; }
+
+.sidebar-btn-outline {
+  color: var(--zm-grey);
+  border-color: var(--zm-border);
+}
+.sidebar-btn-outline:hover {
+  color: var(--zm-orange);
+  border-color: var(--zm-orange);
+  background: rgba(255,106,0,0.06);
+}
+
+.sidebar-btn-danger {
+  color: var(--zm-c-red);
+  background: var(--zm-c-red-bg);
+}
+.sidebar-btn-danger:hover {
+  background: var(--zm-c-red);
+  color: #fff;
+}
+
+.admin-main { flex: 1; min-width: 0; }
+
+.admin-topbar {
+  background: var(--zm-topbar-bg);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--zm-border);
+  padding: 16px 28px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-content { padding: 28px; max-width: 1400px; }
+
+/* ---------------- KPI cards ---------------- */
+
+.kpi-card {
+  background: var(--zm-panel);
+  border: 1px solid var(--zm-border);
+  border-radius: 12px;
+  padding: 22px;
+  height: 100%;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kpi-card:hover { transform: translateY(-3px); box-shadow: 0 10px 30px var(--zm-shadow); }
+
+.kpi-card .icon {
+  width: 44px; height: 44px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem;
+  margin-bottom: 14px;
+}
+
+.kpi-card .value { font-size: 1.7rem; font-weight: 900; font-family: 'Bebas Neue', sans-serif; letter-spacing: 1px; }
+.kpi-card .label { font-size: 0.78rem; color: var(--zm-grey); text-transform: uppercase; letter-spacing: 0.5px; }
+.kpi-card .delta { font-size: 0.78rem; margin-top: 6px; }
+
+.icon-orange { background: rgba(255,106,0,0.15); color: var(--zm-orange); }
+.icon-green { background: var(--zm-c-green-bg); color: var(--zm-c-green); }
+.icon-blue { background: var(--zm-c-blue-bg); color: var(--zm-c-blue); }
+.icon-purple { background: var(--zm-c-purple-bg); color: var(--zm-c-purple); }
+.icon-red { background: var(--zm-c-red-bg); color: var(--zm-c-red); }
+
+/* ---------------- Cards / panels ---------------- */
+
+.panel {
+  background: var(--zm-panel);
+  border: 1px solid var(--zm-border);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.panel-title { font-weight: 800; margin-bottom: 18px; font-size: 1rem; }
+
+.chart-wrap { position: relative; height: 300px; }
+.chart-wrap-sm { position: relative; height: 220px; }
+
+/* ---------------- Tables ---------------- */
+
+.table-admin { color: var(--zm-white); margin-bottom: 0; }
+.table-admin th { text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.5px; color: var(--zm-grey); border-color: var(--zm-border); font-weight: 700; }
+.table-admin td { border-color: var(--zm-border); vertical-align: middle; font-size: 0.9rem; }
+.table-admin tbody tr:hover { background: var(--zm-overlay-softer); }
+
+/* ---------------- Forms ---------------- */
+
+.form-control, .form-select, textarea {
+  background-color: var(--zm-input-bg) !important;
+  border: 1px solid var(--zm-border) !important;
+  color: var(--zm-white) !important;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: var(--zm-orange) !important;
+  box-shadow: 0 0 0 0.2rem rgba(255,106,0,0.15) !important;
+}
+
+.form-control::placeholder { color: var(--zm-text-subtle); }
+.form-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; color: var(--zm-grey); }
+
+/* ---------------- Buttons ---------------- */
+
+.btn-brand {
+  background: linear-gradient(135deg, var(--zm-orange), var(--zm-orange-dark));
+  color: #0a0a0a;
+  font-weight: 800;
+  border: none;
+}
+.btn-brand:hover { color: #0a0a0a; filter: brightness(1.1); }
+
+.btn-outline-brand {
+  border: 1px solid var(--zm-orange);
+  color: var(--zm-orange);
+  background: transparent;
+}
+.btn-outline-brand:hover { background: var(--zm-orange); color: #0a0a0a; }
+
+/* ---------------- Badges ---------------- */
+
+.badge-status { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; padding: 5px 12px; border-radius: 20px; display: inline-block; }
+.badge-amber { background: var(--zm-c-amber-bg); color: var(--zm-c-amber); }
+.badge-blue { background: var(--zm-c-blue-bg); color: var(--zm-c-blue); }
+.badge-purple { background: var(--zm-c-purple-bg); color: var(--zm-c-purple); }
+.badge-teal { background: var(--zm-c-teal-bg); color: var(--zm-c-teal); }
+.badge-green { background: var(--zm-c-green-bg); color: var(--zm-c-green); }
+.badge-red { background: var(--zm-c-red-bg); color: var(--zm-c-red); }
+.badge-gray { background: var(--zm-overlay-soft); color: var(--zm-grey); }
+
+/* ---------------- Alerts ---------------- */
+
+.low-stock-banner {
+  background: var(--zm-c-red-bg);
+  border: 1px solid var(--zm-c-red);
+  color: var(--zm-c-red);
+  border-radius: 10px;
+  padding: 14px 20px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ---------------- Login ---------------- */
+
+.admin-login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 20%, rgba(255,106,0,0.08), transparent 50%), var(--zm-black);
+}
+
+@media (max-width: 991px) {
+  .admin-sidebar { position: fixed; left: -280px; top: 0; height: 100vh; z-index: 1050; transition: left 0.25s ease; }
+  .admin-sidebar.open { left: 0; }
+  .admin-content { padding: 18px; }
+  .admin-topbar { padding: 14px 18px; }
+}

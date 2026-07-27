@@ -8,7 +8,7 @@ if (!$product) {
     http_response_code(404);
     $titre_page = 'Produit introuvable — ' . SITE_NOM;
     require __DIR__ . '/includes/site-header.php';
-    echo '<div class="container section"><p>Ce produit n\'existe pas ou n\'est plus disponible.</p><a href="' . BASE_URL . '/boutique.php" class="btn">Retour à la boutique</a></div>';
+    echo '<div class="container zm-section text-center"><p>Ce produit n\'existe pas ou n\'est plus disponible.</p><a href="' . BASE_URL . '/boutique.php" class="btn btn-brand">Retour à la boutique</a></div>';
     require __DIR__ . '/includes/site-footer.php';
     exit;
 }
@@ -19,30 +19,30 @@ $sizes = get_product_sizes($product['id']);
 require __DIR__ . '/includes/site-header.php';
 ?>
 
-<div class="container">
-  <div class="product-detail">
-    <div class="product-gallery">
+<div class="container zm-section" style="padding-top:50px;">
+  <div class="row g-5">
+    <div class="col-lg-6 zm-gallery" data-aos="fade-right">
       <?php foreach ($images as $img): ?>
         <img src="<?= BASE_URL . '/' . e($img['path']) ?>" alt="<?= e($product['name']) ?>">
       <?php endforeach; ?>
     </div>
-    <div class="product-info" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
-      <h1><?= e($product['name']) ?></h1>
-      <span class="price"><?= format_prix((float) $product['price']) ?></span>
-      <p><?= nl2br(e($product['description'])) ?></p>
+    <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
+      <h1 class="display-5"><?= e($product['name']) ?></h1>
+      <span class="zm-price fs-3 d-block mb-3"><?= format_prix((float) $product['price']) ?></span>
+      <p class="text-secondary"><?= nl2br(e($product['description'])) ?></p>
 
-      <label>Taille</label>
-      <div class="size-row" style="margin-bottom:20px;">
+      <label class="form-label mt-4">Taille</label>
+      <div class="size-row mb-4">
         <?php foreach ($sizes as $s): ?>
           <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
         <?php endforeach; ?>
       </div>
 
-      <button type="button" class="btn btn-block" data-add-btn disabled>Ajouter au panier</button>
-      <div class="mini-msg" style="margin-top:10px; font-size:0.9rem;"></div>
+      <button type="button" class="btn btn-brand btn-lg w-100" data-add-btn disabled>Ajouter au panier</button>
+      <div class="mini-msg mt-2"></div>
 
-      <p style="margin-top:30px; font-size:0.85rem;">
-        <a href="<?= BASE_URL ?>/panier.php" class="btn-outline btn" style="padding:10px 20px;">Voir mon panier →</a>
+      <p class="mt-4">
+        <a href="<?= BASE_URL ?>/panier.php" class="btn btn-brand-outline">Voir mon panier <i class="bi bi-arrow-right ms-1"></i></a>
       </p>
     </div>
   </div>

@@ -29,18 +29,21 @@ $items = $itemsStmt->fetchAll();
 require __DIR__ . '/includes/layout-header.php';
 ?>
 
-<h1>Commande <?= e($order['order_number']) ?></h1>
+<h1 class="h3 mb-4">Commande <?= e($order['order_number']) ?></h1>
 
 <?php if ($saved): ?><div class="alert alert-success">Statut mis à jour.</div><?php endif; ?>
 
-<div class="card" style="max-width:800px;">
-  <p><strong><?= e($order['full_name']) ?></strong> — <?= e($order['email']) ?> — <?= e($order['phone']) ?></p>
-  <p><?= e($order['address']) ?>, <?= e($order['postal_code']) ?> <?= e($order['city']) ?>, <?= e($order['country']) ?></p>
-  <p>Passée le <?= date('d/m/Y H:i', strtotime($order['created_at'])) ?></p>
-  <p>Paiement : <span class="badge <?= $order['payment_status'] === 'paid' ? 'badge-green' : 'badge-amber' ?>"><?= e($order['payment_status']) ?></span></p>
+<div class="panel" style="max-width:800px;">
+  <p class="mb-1"><strong><?= e($order['full_name']) ?></strong> — <?= e($order['email']) ?> — <?= e($order['phone']) ?></p>
+  <p class="text-secondary mb-1"><?= e($order['address']) ?>, <?= e($order['postal_code']) ?> <?= e($order['city']) ?>, <?= e($order['country']) ?></p>
+  <p class="text-secondary mb-1">Passée le <?= date('d/m/Y H:i', strtotime($order['created_at'])) ?></p>
+  <?php if ($order['coupon_code']): ?>
+    <p class="text-secondary mb-1">Code promo : <strong><?= e($order['coupon_code']) ?></strong></p>
+  <?php endif; ?>
+  <p>Paiement : <span class="badge-status <?= $order['payment_status'] === 'paid' ? 'badge-green' : 'badge-amber' ?>"><?= e($order['payment_status']) ?></span></p>
 
-  <div class="table-wrap" style="margin:20px 0;">
-    <table>
+  <div class="table-responsive my-3">
+    <table class="table table-admin">
       <thead><tr><th>Article</th><th>Taille</th><th>Qté</th><th>Sous-total</th></tr></thead>
       <tbody>
         <?php foreach ($items as $item): ?>
@@ -55,18 +58,21 @@ require __DIR__ . '/includes/layout-header.php';
     </table>
   </div>
 
-  <div class="summary-row"><span>Sous-total</span><span><?= format_prix((float) $order['subtotal']) ?></span></div>
-  <div class="summary-row"><span>Livraison</span><span><?= format_prix((float) $order['shipping_fee']) ?></span></div>
-  <div class="summary-row total"><span>Total</span><span><?= format_prix((float) $order['total']) ?></span></div>
+  <div class="d-flex justify-content-between text-secondary small"><span>Sous-total</span><span><?= format_prix((float) $order['subtotal']) ?></span></div>
+  <?php if ($order['discount_amount'] > 0): ?>
+    <div class="d-flex justify-content-between text-success small"><span>Remise</span><span>&minus;<?= format_prix((float) $order['discount_amount']) ?></span></div>
+  <?php endif; ?>
+  <div class="d-flex justify-content-between text-secondary small mb-2"><span>Livraison</span><span><?= format_prix((float) $order['shipping_fee']) ?></span></div>
+  <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2" style="border-color:var(--zm-border) !important; color:var(--zm-orange);"><span>Total</span><span><?= format_prix((float) $order['total']) ?></span></div>
 
-  <form method="post" style="margin-top:24px; display:flex; gap:12px; align-items:center;">
+  <form method="post" class="mt-4 d-flex gap-2 align-items-center">
     <?= csrf_field() ?>
-    <select name="status" style="margin-bottom:0;">
+    <select name="status" class="form-select" style="max-width:240px;">
       <?php foreach (['pending_payment','paid','processing','shipped','delivered','cancelled'] as $s): ?>
         <option value="<?= $s ?>" <?= $order['status'] === $s ? 'selected' : '' ?>><?= libelle_statut($s) ?></option>
       <?php endforeach; ?>
     </select>
-    <button type="submit" class="btn">Mettre à jour le statut</button>
+    <button type="submit" class="btn btn-brand">Mettre à jour le statut</button>
   </form>
 </div>
 

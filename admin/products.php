@@ -4,40 +4,52 @@ $titre_page = 'Produits — Admin';
 $active_nav = 'products';
 
 $products = db()->query('SELECT * FROM products ORDER BY id DESC')->fetchAll();
+$lowStockThreshold = (int) get_setting('low_stock_threshold', '3');
 
 require __DIR__ . '/includes/layout-header.php';
 ?>
 
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
-  <h1 style="margin:0;">Produits</h1>
-  <a href="<?= BASE_URL ?>/admin/product_form.php" class="btn">+ Nouveau produit</a>
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <h1 class="h3 mb-0">Produits</h1>
+  <div class="d-flex gap-2">
+    <a href="<?= BASE_URL ?>/admin/export.php?type=products" class="btn btn-outline-brand btn-sm"><i class="bi bi-download"></i> Exporter en CSV</a>
+    <a href="<?= BASE_URL ?>/admin/product_form.php" class="btn btn-brand"><i class="bi bi-plus-lg"></i> Nouveau produit</a>
+  </div>
 </div>
 
-<div class="table-wrap">
-  <table>
-    <thead><tr><th>Image</th><th>Nom</th><th>Prix</th><th>Statut</th><th></th></tr></thead>
-    <tbody>
-      <?php foreach ($products as $p): ?>
-        <?php $images = get_product_images($p['id']); ?>
-        <tr>
-          <td>
-            <?php if (!empty($images)): ?>
-              <img src="<?= BASE_URL . '/' . e($images[0]['path']) ?>" style="width:50px; height:50px; object-fit:cover; border-radius:4px;">
-            <?php endif; ?>
-          </td>
-          <td><?= e($p['name']) ?></td>
-          <td><?= format_prix((float) $p['price']) ?></td>
-          <td><?= $p['active'] ? '<span class="badge badge-green">Actif</span>' : '<span class="badge badge-gray">Masqué</span>' ?></td>
-          <td>
-            <a href="<?= BASE_URL ?>/admin/product_form.php?id=<?= (int) $p['id'] ?>" style="color:var(--orange);">Modifier</a>
-          </td>
-        </tr>
-      <?php endforeach; ?>
-      <?php if (empty($products)): ?>
-        <tr><td colspan="5">Aucun produit.</td></tr>
-      <?php endif; ?>
-    </tbody>
-  </table>
+<div class="panel">
+  <div class="table-responsive">
+    <table class="table table-admin">
+      <thead><tr><th>Image</th><th>Nom</th><th>Prix</th><th>Coût</th><th>Stock (par taille)</th><th>Statut</th><th></th></tr></thead>
+      <tbody>
+        <?php foreach ($products as $p): ?>
+          <?php $images = get_product_images($p['id']); $sizes = get_product_sizes($p['id']); ?>
+          <tr>
+            <td>
+              <?php if (!empty($images)): ?>
+                <img src="<?= BASE_URL . '/' . e($images[0]['path']) ?>" style="width:46px; height:46px; object-fit:cover; border-radius:6px;">
+              <?php endif; ?>
+            </td>
+            <td><?= e($p['name']) ?></td>
+            <td><?= format_prix((float) $p['price']) ?></td>
+            <td class="text-secondary"><?= format_prix((float) $p['cost_price']) ?></td>
+            <td>
+              <?php foreach ($sizes as $s): ?>
+                <span class="badge-status <?= $s['stock'] <= $lowStockThreshold ? 'badge-red' : 'badge-gray' ?>" title="<?= e($s['size']) ?>"><?= e($s['size']) ?>: <?= (int) $s['stock'] ?></span>
+              <?php endforeach; ?>
+            </td>
+            <td><?= $p['active'] ? '<span class="badge-status badge-green">Actif</span>' : '<span class="badge-status badge-gray">Masqué</span>' ?></td>
+            <td>
+              <a href="<?= BASE_URL ?>/admin/product_form.php?id=<?= (int) $p['id'] ?>" class="text-decoration-none" style="color:var(--zm-orange);">Modifier</a>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+        <?php if (empty($products)): ?>
+          <tr><td colspan="7" class="text-secondary">Aucun produit.</td></tr>
+        <?php endif; ?>
+      </tbody>
+    </table>
+  </div>
 </div>
 
 <?php require __DIR__ . '/includes/layout-footer.php'; ?>

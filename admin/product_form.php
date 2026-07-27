@@ -23,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $name = trim($_POST['name'] ?? '');
     $description = trim($_POST['description'] ?? '');
     $price = (float) str_replace(',', '.', $_POST['price'] ?? '0');
+    $costPrice = (float) str_replace(',', '.', $_POST['cost_price'] ?? '0');
     $active = isset($_POST['active']) ? 1 : 0;
 
     if (!$name || $price <= 0) {
@@ -41,12 +42,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
         }
 
         if ($product) {
-            $stmt = $pdo->prepare('UPDATE products SET name=:name, slug=:slug, description=:description, price=:price, active=:active WHERE id=:id');
-            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'active' => $active, 'id' => $product['id']]);
+            $stmt = $pdo->prepare('UPDATE products SET name=:name, slug=:slug, description=:description, price=:price, cost_price=:cost_price, active=:active WHERE id=:id');
+            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'cost_price' => $costPrice, 'active' => $active, 'id' => $product['id']]);
             $productId = $product['id'];
         } else {
-            $stmt = $pdo->prepare('INSERT INTO products (name, slug, description, price, active) VALUES (:name, :slug, :description, :price, :active)');
-            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'active' => $active]);
+            $stmt = $pdo->prepare('INSERT INTO products (name, slug, description, price, cost_price, active) VALUES (:name, :slug, :description, :price, :cost_price, :active)');
+            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'cost_price' => $costPrice, 'active' => $active]);
             $productId = (int) $pdo->lastInsertId();
         }
 
@@ -98,66 +99,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
 require __DIR__ . '/includes/layout-header.php';
 ?>
 
-<h1><?= $product ? 'Modifier ' . e($product['name']) : 'Nouveau produit' ?></h1>
+<h1 class="h3 mb-4"><?= $product ? 'Modifier ' . e($product['name']) : 'Nouveau produit' ?></h1>
 
 <?php if (!empty($_GET['saved'])): ?>
   <div class="alert alert-success">Produit enregistré.</div>
 <?php endif; ?>
 <?php if ($error): ?>
-  <div class="alert alert-error"><?= e($error) ?></div>
+  <div class="alert alert-danger"><?= e($error) ?></div>
 <?php endif; ?>
 
-<form method="post" enctype="multipart/form-data" class="card" style="max-width:700px;">
+<form method="post" enctype="multipart/form-data" class="panel" style="max-width:720px;">
   <?= csrf_field() ?>
 
-  <label>Nom</label>
-  <input type="text" name="name" required value="<?= e($product['name'] ?? $_POST['name'] ?? '') ?>">
+  <label class="form-label">Nom</label>
+  <input type="text" name="name" class="form-control mb-3" required value="<?= e($product['name'] ?? $_POST['name'] ?? '') ?>">
 
-  <label>Description</label>
-  <textarea name="description" rows="4"><?= e($product['description'] ?? $_POST['description'] ?? '') ?></textarea>
+  <label class="form-label">Description</label>
+  <textarea name="description" class="form-control mb-3" rows="4"><?= e($product['description'] ?? $_POST['description'] ?? '') ?></textarea>
 
-  <div class="form-row">
-    <div>
-      <label>Prix (€)</label>
-      <input type="text" name="price" required value="<?= e((string) ($product['price'] ?? '')) ?>">
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <label class="form-label">Prix de vente (€)</label>
+      <input type="text" name="price" class="form-control" required value="<?= e((string) ($product['price'] ?? '')) ?>">
     </div>
-    <div>
-      <label>Statut</label>
-      <label style="font-weight:normal; text-transform:none; display:flex; align-items:center; gap:8px; margin-top:12px;">
-        <input type="checkbox" name="active" style="width:auto; margin:0;" <?= ($product['active'] ?? 1) ? 'checked' : '' ?>>
-        Visible sur la boutique
-      </label>
+    <div class="col-md-4">
+      <label class="form-label">Coût de revient (€)</label>
+      <input type="text" name="cost_price" class="form-control" value="<?= e((string) ($product['cost_price'] ?? '0')) ?>">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">Statut</label>
+      <div class="form-check form-switch mt-2">
+        <input class="form-check-input" type="checkbox" name="active" id="activeSwitch" <?= ($product['active'] ?? 1) ? 'checked' : '' ?>>
+        <label class="form-check-label" for="activeSwitch">Visible sur la boutique</label>
+      </div>
     </div>
   </div>
 
-  <label>Stock par taille</label>
-  <div class="form-row" style="margin-bottom:18px;">
+  <label class="form-label">Stock par taille</label>
+  <div class="row g-2 mb-4">
     <?php foreach ($sizeList as $size): ?>
-      <div>
-        <label style="font-weight:normal; text-transform:none;"><?= $size ?></label>
-        <input type="number" name="stock[<?= $size ?>]" min="0" value="<?= (int) ($sizeStocks[$size] ?? 10) ?>" style="margin-bottom:0;">
+      <div class="col">
+        <label class="form-label text-center d-block"><?= $size ?></label>
+        <input type="number" name="stock[<?= $size ?>]" class="form-control text-center" min="0" value="<?= (int) ($sizeStocks[$size] ?? 10) ?>">
       </div>
     <?php endforeach; ?>
   </div>
 
   <?php if (!empty($images)): ?>
-    <label>Images actuelles</label>
-    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;">
+    <label class="form-label">Images actuelles</label>
+    <div class="d-flex gap-3 flex-wrap mb-4">
       <?php foreach ($images as $img): ?>
-        <div style="text-align:center;">
-          <img src="<?= BASE_URL . '/' . e($img['path']) ?>" style="width:90px; height:90px; object-fit:cover; border-radius:4px;">
-          <label style="font-weight:normal; text-transform:none; font-size:0.7rem; display:flex; align-items:center; gap:4px; justify-content:center; margin-top:4px;">
-            <input type="checkbox" name="delete_images[]" value="<?= (int) $img['id'] ?>" style="width:auto;"> Supprimer
-          </label>
+        <div class="text-center">
+          <img src="<?= BASE_URL . '/' . e($img['path']) ?>" style="width:90px; height:90px; object-fit:cover; border-radius:6px;">
+          <div class="form-check mt-1 d-flex align-items-center justify-content-center gap-1">
+            <input class="form-check-input mt-0" type="checkbox" name="delete_images[]" value="<?= (int) $img['id'] ?>" id="delimg<?= (int) $img['id'] ?>">
+            <label class="form-check-label small" for="delimg<?= (int) $img['id'] ?>">Supprimer</label>
+          </div>
         </div>
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
 
-  <label>Ajouter des images</label>
-  <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple style="margin-bottom:20px;">
+  <label class="form-label">Ajouter des images</label>
+  <input type="file" name="images[]" class="form-control mb-4" accept="image/jpeg,image/png,image/webp" multiple>
 
-  <button type="submit" class="btn btn-block">Enregistrer</button>
+  <button type="submit" class="btn btn-brand">Enregistrer</button>
 </form>
 
 <?php require __DIR__ . '/includes/layout-footer.php'; ?>
