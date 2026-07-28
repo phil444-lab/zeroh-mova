@@ -14,6 +14,7 @@
         <nav class="d-flex flex-column flex-md-row justify-content-md-end gap-2 gap-md-4 zm-footer-nav">
           <a href="<?= BASE_URL ?>/index.php">Accueil</a>
           <a href="<?= BASE_URL ?>/boutique.php">Boutique</a>
+          <a href="<?= BASE_URL ?>/manifeste.php">Manifeste</a>
           <a href="<?= BASE_URL ?>/suivi.php">Suivi</a>
           <a href="<?= BASE_URL ?>/account/login.php">Mon compte</a>
         </nav>

@@ -41,7 +41,7 @@ $customer = current_customer();
       <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
         <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/index.php">Accueil</a></li>
         <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/boutique.php">Boutique</a></li>
-        <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/index.php#manifeste">Le Manifeste</a></li>
+        <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/manifeste.php">Le Manifeste</a></li>
         <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/suivi.php">Suivi de commande</a></li>
         <?php if ($customer): ?>
           <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/account/dashboard.php"><i class="bi bi-person"></i> Mon compte</a></li>

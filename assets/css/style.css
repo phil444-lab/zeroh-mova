@@ -275,6 +275,18 @@ a { transition: color 0.15s ease; }
   line-height: 1.2;
 }
 
+.zm-manifesto-teaser {
+  padding: 90px 0;
+}
+
+.zm-manifesto-teaser blockquote {
+  border-left: none;
+  padding-left: 0;
+  margin-bottom: 24px;
+}
+
+.zm-manifesto-teaser p { max-width: 520px; margin-left: auto; margin-right: auto; }
+
 .zm-manifesto p { color: var(--zm-grey); font-size: 1.05rem; line-height: 1.8; margin-bottom: 22px; }
 
 .zm-manifesto .zm-signature {
@@ -289,6 +301,17 @@ a { transition: color 0.15s ease; }
 .zm-section { padding: 90px 0; position: relative; }
 .zm-section-title { text-align: center; margin-bottom: 50px; font-size: clamp(2rem, 5vw, 3rem); }
 .zm-section-title.text-start { text-align: left; margin-bottom: 0; }
+
+/* ---------------- En-tête de page ---------------- */
+
+.zm-page-header {
+  padding: 60px 0 40px;
+}
+
+.zm-page-header h1 {
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+  margin: 8px 0 0;
+}
 
 /* ---------------- Piliers de marque ---------------- */
 
