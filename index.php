@@ -1,19 +1,23 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
 $titre_page = 'ZEROH MOVA — Zéro excuse, zéro doute';
-$products = get_products();
+$featured = array_slice(get_products(), 0, 3);
 require __DIR__ . '/includes/site-header.php';
 ?>
 
-<section class="zm-hero">
-  <div class="container" data-aos="fade-up">
+<section class="zm-hero zm-hero-video">
+  <video class="zm-hero-video-bg" autoplay muted loop playsinline poster="<?= BASE_URL ?>/assets/images/logo.jpeg">
+    <source src="<?= BASE_URL ?>/assets/videos/hero-fashion.mp4" type="video/mp4">
+  </video>
+  <div class="zm-hero-overlay"></div>
+  <div class="container position-relative" data-aos="fade-up">
     <h1>ZEROH <span class="gradient-text">MOVA</span></h1>
     <p class="lead">Zéro excuse, zéro doute, juste du mouvement vers l'avant.</p>
     <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand btn-lg">Voir la boutique <i class="bi bi-arrow-right ms-1"></i></a>
   </div>
 </section>
 
-<section class="zm-manifesto">
+<section class="zm-manifesto" id="manifeste">
   <div class="container">
     <div class="row justify-content-center">
       <div class="col-lg-8">
@@ -35,42 +39,80 @@ require __DIR__ . '/includes/site-header.php';
   </div>
 </section>
 
-<section class="zm-section">
+<section class="zm-pillars">
   <div class="container">
-    <h2 class="zm-section-title" data-aos="fade-up">La collection</h2>
     <div class="row g-4">
-      <?php foreach ($products as $i => $product): ?>
+      <div class="col-md-4" data-aos="fade-up">
+        <div class="zm-pillar">
+          <i class="bi bi-lightning-charge-fill"></i>
+          <h3 class="h5">Zéro excuse</h3>
+          <p>Une mentalité avant un style. Chaque pièce rappelle qu'aucune excuse ne tient face à la conviction.</p>
+        </div>
+      </div>
+      <div class="col-md-4" data-aos="fade-up" data-aos-delay="100">
+        <div class="zm-pillar">
+          <i class="bi bi-shield-check"></i>
+          <h3 class="h5">Zéro doute</h3>
+          <p>Ne jamais douter de soi-même. Ce n'est pas une option, c'est la seule règle qui compte.</p>
+        </div>
+      </div>
+      <div class="col-md-4" data-aos="fade-up" data-aos-delay="200">
+        <div class="zm-pillar">
+          <i class="bi bi-globe-americas"></i>
+          <h3 class="h5">Mouvement universel</h3>
+          <p>Paris, Londres, New York, Cotonou, Pékin — une seule mentalité, pensée pour tout le monde.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<?php if (!empty($featured)): ?>
+<section class="zm-section zm-featured">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-5 flex-wrap gap-3">
+      <div data-aos="fade-up">
+        <p class="zm-eyebrow mb-2">◆ La sélection</p>
+        <h2 class="zm-section-title text-start mb-0">Pièces phares</h2>
+      </div>
+      <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand-outline d-none d-md-inline-block" data-aos="fade-up">Voir toute la boutique <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+    <div class="row g-4">
+      <?php foreach ($featured as $i => $product): ?>
         <?php
           $images = get_product_images($product['id']);
-          $sizes = get_product_sizes($product['id']);
           $img = $images[0]['path'] ?? null;
           $imgAlt = $images[1]['path'] ?? null;
         ?>
-        <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="<?= $i * 50 ?>">
-          <div class="zm-card" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
-            <a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="zm-thumb">
+        <div class="col-md-4" data-aos="fade-up" data-aos-delay="<?= $i * 80 ?>">
+          <a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="zm-featured-card">
+            <div class="zm-thumb zm-featured-thumb">
               <?php if ($img): ?>
                 <img class="thumb-main" src="<?= BASE_URL . '/' . e($img) ?>" alt="<?= e($product['name']) ?>">
               <?php endif; ?>
               <?php if ($imgAlt): ?>
                 <img class="thumb-alt" src="<?= BASE_URL . '/' . e($imgAlt) ?>" alt="<?= e($product['name']) ?>">
               <?php endif; ?>
-            </a>
-            <div class="card-body">
-              <h3 class="h6 mb-1"><a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="text-white text-decoration-none"><?= e($product['name']) ?></a></h3>
-              <span class="zm-price"><?= format_prix((float) $product['price']) ?></span>
-              <div class="size-row">
-                <?php foreach ($sizes as $s): ?>
-                  <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
-                <?php endforeach; ?>
-              </div>
-              <button type="button" class="btn btn-brand btn-sm w-100" data-add-btn disabled>Ajouter au panier</button>
-              <div class="mini-msg"></div>
             </div>
-          </div>
+            <div class="zm-featured-meta">
+              <span class="zm-featured-name"><?= e($product['name']) ?></span>
+            </div>
+          </a>
         </div>
       <?php endforeach; ?>
     </div>
+    <div class="text-center mt-5 d-md-none">
+      <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand-outline">Voir toute la boutique <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
+
+<section class="zm-cta-banner">
+  <div class="container text-center" data-aos="zoom-in">
+    <p class="zm-eyebrow">◆ Rejoins le mouvement</p>
+    <h2>Prêt à ne <span class="gradient-text">plus douter</span> ?</h2>
+    <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand btn-lg mt-3">Découvrir la collection <i class="bi bi-arrow-right ms-1"></i></a>
   </div>
 </section>
 

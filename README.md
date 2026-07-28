@@ -16,7 +16,6 @@ Stack : **PHP 8 + MySQL/MariaDB**, **Bootstrap 5** (+ effets AOS / animations), 
 - [Compte admin par défaut](#compte-admin-par-défaut)
 - [Configurer Stripe](#configurer-stripe)
 - [Structure du projet](#structure-du-projet)
-- [Thème clair / sombre](#thème-clair--sombre)
 - [Améliorations possibles](#améliorations-possibles)
 
 ---
@@ -30,7 +29,6 @@ Stack : **PHP 8 + MySQL/MariaDB**, **Bootstrap 5** (+ effets AOS / animations), 
 - Paiement **sans création de compte obligatoire** via Stripe Checkout, en 3 clics (ajout panier → panier → payer)
 - Compte client optionnel (inscription/connexion) avec historique de commandes
 - Suivi de commande public (numéro de commande + email, sans compte)
-- Thème clair / sombre au choix du visiteur (mémorisé)
 
 ### Back-office admin (`/admin`)
 - **Tableau de bord** : chiffre d'affaires, panier moyen, bénéfice net estimé (revenus − coût matière − achats − dépenses), graphiques (CA 30 jours, commandes par statut, top produits, répartition des coûts)
@@ -140,18 +138,13 @@ zeroh-mova/
 ├── includes/              # config, connexion DB (PDO), fonctions communes, client Stripe
 ├── assets/
 │   ├── css/               # style.css (site public), admin.css (back-office)
-│   ├── js/                # main.js (panier), theme.js (thème clair/sombre)
-│   └── images/             
+│   ├── js/                # main.js (panier)
+│   ├── images/
+│   └── videos/            # vidéo de fond du Hero
 └── database/
     ├── schema.sql          # schéma complet pour une installation neuve
     └── migration_v2.sql    # migration pour une base déjà existante
 ```
-
----
-
-## Thème clair / sombre
-
-Un bouton (☀️/🌙) dans la navbar du site public et dans la barre du haut de l'admin permet de basculer entre thème sombre (par défaut) et clair. La préférence est mémorisée (`localStorage`) et partagée entre le site public et l'admin.
 
 ---
 

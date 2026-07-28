@@ -5,8 +5,13 @@ $products = get_products();
 require __DIR__ . '/includes/site-header.php';
 ?>
 
-<section class="zm-section" style="padding-top:50px;">
+<section class="zm-section" style="padding-top:60px;">
   <div class="container">
+    <p class="zm-breadcrumb">
+      <a href="<?= BASE_URL ?>/index.php">Accueil</a>
+      <span class="sep">/</span>
+      <span class="current">Boutique</span>
+    </p>
     <h1 class="zm-section-title" data-aos="fade-up">La boutique</h1>
     <div class="row g-4">
       <?php foreach ($products as $i => $product): ?>

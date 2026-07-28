@@ -17,7 +17,12 @@ unset($_SESSION['coupon_error']);
 require __DIR__ . '/includes/site-header.php';
 ?>
 
-<div class="container zm-section" style="padding-top:50px;">
+<div class="container zm-section" style="padding-top:60px;">
+  <p class="zm-breadcrumb">
+    <a href="<?= BASE_URL ?>/index.php">Accueil</a>
+    <span class="sep">/</span>
+    <span class="current">Mon panier</span>
+  </p>
   <h1 class="zm-section-title" data-aos="fade-up">Mon panier</h1>
 
   <?php if ($error): ?>

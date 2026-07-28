@@ -11,16 +11,6 @@ $customer = current_customer();
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= e($titre_page ?? $nom_boutique) ?></title>
 <meta name="description" content="ZEROH MOVA — zéro excuse, zéro doute, juste du mouvement vers l'avant.">
-<script>
-(function () {
-  try {
-    var saved = localStorage.getItem('zm-theme');
-    document.documentElement.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
-  } catch (e) {
-    document.documentElement.setAttribute('data-theme', 'dark');
-  }
-})();
-</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -51,20 +41,18 @@ $customer = current_customer();
       <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
         <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/index.php">Accueil</a></li>
         <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/boutique.php">Boutique</a></li>
+        <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/index.php#manifeste">Le Manifeste</a></li>
         <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/suivi.php">Suivi de commande</a></li>
         <?php if ($customer): ?>
-          <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/account/dashboard.php">Mon compte</a></li>
+          <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/account/dashboard.php"><i class="bi bi-person"></i> Mon compte</a></li>
         <?php else: ?>
-          <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/account/login.php">Se connecter</a></li>
+          <li class="nav-item"><a class="nav-link" href="<?= BASE_URL ?>/account/login.php"><i class="bi bi-person"></i> Se connecter</a></li>
         <?php endif; ?>
         <li class="nav-item">
           <a class="nav-link zm-cart-link" href="<?= BASE_URL ?>/panier.php">
             <i class="bi bi-bag"></i> Panier
             <span class="badge zm-cart-badge<?= $cartCount > 0 ? '' : ' d-none' ?>" id="cart-count"><?= $cartCount ?></span>
           </a>
-        </li>
-        <li class="nav-item ms-lg-2">
-          <button type="button" class="theme-toggle" aria-label="Changer de thème"><i class="bi bi-sun-fill"></i></button>
         </li>
       </ul>
     </div>

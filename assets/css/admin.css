@@ -1,13 +1,9 @@
 /* ZEROH MOVA — admin.css (back-office, skin sur Bootstrap 5) */
 
 /*
- * Système de thème : les variables --zm-* définissent la palette.
- * Un même jeu de noms est réutilisé dans les 2 thèmes (dark = valeur par défaut,
- * light = surchargée via [data-theme="light"]) pour que tout le reste du fichier
- * n'ait jamais besoin de connaître le thème actif.
+ * Palette ZEROH MOVA — thème sombre unique.
  */
-:root,
-:root[data-theme="dark"] {
+:root {
   --zm-black: #0b0b0d;
   --zm-panel: #16161a;
   --zm-panel-2: #1c1c21;
@@ -23,7 +19,6 @@
   --zm-overlay-softer: rgba(255,255,255,0.02);
   --zm-shadow: rgba(0,0,0,0.4);
   --zm-topbar-bg: rgba(11,11,13,0.9);
-  --zm-btn-close-filter: invert(1) grayscale(100%) brightness(200%);
 
   --zm-c-amber: #e0ac3f; --zm-c-amber-bg: rgba(184,134,11,0.18);
   --zm-c-blue: #6fa8ea; --zm-c-blue-bg: rgba(21,101,192,0.18);
@@ -41,62 +36,9 @@
   --bs-border-color: var(--zm-border);
 }
 
-:root[data-theme="light"] {
-  --zm-black: #f5f4f2;
-  --zm-panel: #ffffff;
-  --zm-panel-2: #f7f6f4;
-  --zm-border: #e2e0dc;
-  --zm-white: #17171a;
-  --zm-grey: #5c5c63;
-  --zm-text-subtle: #7a7a80;
-  --zm-orange: #e05f00;
-  --zm-orange-2: #ff7a1a;
-  --zm-orange-dark: #b34c00;
-  --zm-input-bg: #ffffff;
-  --zm-overlay-soft: rgba(20,20,25,0.045);
-  --zm-overlay-softer: rgba(20,20,25,0.025);
-  --zm-shadow: rgba(20,20,30,0.12);
-  --zm-topbar-bg: rgba(255,255,255,0.92);
-  --zm-btn-close-filter: none;
-
-  --zm-c-amber: #8a6200; --zm-c-amber-bg: rgba(184,134,11,0.15);
-  --zm-c-blue: #0d5bb8; --zm-c-blue-bg: rgba(21,101,192,0.12);
-  --zm-c-purple: #7a2ff5; --zm-c-purple-bg: rgba(122,47,245,0.12);
-  --zm-c-teal: #00786a; --zm-c-teal-bg: rgba(0,150,136,0.14);
-  --zm-c-green: #1f8a3b; --zm-c-green-bg: rgba(46,160,67,0.14);
-  --zm-c-red: #c62838; --zm-c-red-bg: rgba(220,53,69,0.12);
-
-  --bs-body-bg: var(--zm-black);
-  --bs-body-color: var(--zm-white);
-  --bs-emphasis-color: var(--zm-white);
-  --bs-secondary-color: var(--zm-grey);
-  --bs-primary: var(--zm-orange);
-  --bs-primary-rgb: 224, 95, 0;
-  --bs-border-color: var(--zm-border);
-}
-
 body { font-family: 'Inter', sans-serif; }
 
-/* ---------------- Sélecteur de thème ---------------- */
-
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: 1px solid var(--zm-border);
-  background: transparent;
-  color: var(--zm-grey);
-  font-size: 1rem;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.theme-toggle:hover { color: var(--zm-orange); border-color: var(--zm-orange); }
-
-.btn-close { filter: var(--zm-btn-close-filter); }
+.btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
 
 a { text-decoration: none; }
 

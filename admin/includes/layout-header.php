@@ -8,16 +8,6 @@ $lowStockCount = count_low_stock_items();
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= e($titre_page ?? 'Admin — ' . SITE_NOM) ?></title>
-<script>
-(function () {
-  try {
-    var saved = localStorage.getItem('zm-theme');
-    document.documentElement.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
-  } catch (e) {
-    document.documentElement.setAttribute('data-theme', 'dark');
-  }
-})();
-</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -71,12 +61,10 @@ $lowStockCount = count_low_stock_items();
   </aside>
 
   <div class="admin-main">
-    <div class="admin-topbar">
-      <button class="btn btn-outline-brand btn-sm d-lg-none" onclick="document.getElementById('adminSidebar').classList.toggle('open')">
+    <div class="admin-topbar d-lg-none">
+      <button class="btn btn-outline-brand btn-sm" onclick="document.getElementById('adminSidebar').classList.toggle('open')">
         <i class="bi bi-list"></i> Menu
       </button>
-      <span class="fw-bold d-lg-none">ZEROH MOVA</span>
-      <span class="d-none d-lg-block"></span>
-      <button type="button" class="theme-toggle" aria-label="Changer de thème"><i class="bi bi-sun-fill"></i></button>
+      <span class="fw-bold">ZEROH MOVA</span>
     </div>
     <div class="admin-content">
