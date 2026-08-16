@@ -485,7 +485,19 @@ a { transition: color 0.15s ease; }
   align-items: center;
 }
 
-.zm-cart-item img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; }
+.zm-cart-item img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+
+@media (max-width: 576px) {
+  .zm-cart-item { flex-wrap: wrap; row-gap: 10px; }
+  .zm-cart-item img { width: 56px; height: 56px; }
+  .zm-cart-item .flex-grow-1 { flex-basis: 0; min-width: 0; }
+  .zm-cart-item > .ms-3 {
+    order: 5;
+    width: 100% !important;
+    margin-left: 0 !important;
+    text-align: right;
+  }
+}
 
 .zm-summary {
   background: var(--zm-panel);
