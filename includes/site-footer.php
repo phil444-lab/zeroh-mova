@@ -14,7 +14,6 @@
         <nav class="d-flex justify-content-center justify-content-md-end gap-4 zm-footer-nav">
           <a href="<?= BASE_URL ?>/index.php" title="Accueil" aria-label="Accueil"><i class="bi bi-house-door"></i></a>
           <a href="<?= BASE_URL ?>/boutique.php" title="Boutique" aria-label="Boutique"><i class="bi bi-bag"></i></a>
-          <a href="<?= BASE_URL ?>/index.php#manifeste" title="Le Manifeste" aria-label="Le Manifeste"><i class="bi bi-file-earmark-text"></i></a>
           <a href="<?= BASE_URL ?>/suivi.php" title="Suivi de commande" aria-label="Suivi de commande"><i class="bi bi-truck"></i></a>
           <a href="<?= BASE_URL ?>/account/login.php" title="Mon compte" aria-label="Mon compte"><i class="bi bi-person"></i></a>
         </nav>
