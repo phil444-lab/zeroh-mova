@@ -157,6 +157,7 @@ Idées pour aller plus loin :
 - Génération de factures PDF téléchargeables
 - Remboursements directement depuis l'admin (API Stripe Refunds)
 - Plusieurs moyens de paiement (PayPal, virement, paiement à la livraison)
+- Voir les moyens de paiements en Afrique (Wave, Momo)
 
 **Catalogue**
 - Variantes produit au-delà de la taille (couleur, matière)
