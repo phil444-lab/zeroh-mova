@@ -571,8 +571,20 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 .zm-footer-logo { width: 40px; filter: drop-shadow(0 0 6px rgba(255,106,0,0.4)); }
 .zm-footer-brand { font-family: 'Bebas Neue', sans-serif; letter-spacing: 3px; font-size: 1.1rem; margin: 0; }
 .zm-footer-tagline { font-style: italic; color: var(--zm-grey); margin: 0; }
-.zm-footer-nav a { color: var(--zm-grey); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; text-decoration: none; }
-.zm-footer-nav a:hover { color: var(--zm-orange); }
+.zm-footer-nav a {
+  color: var(--zm-grey);
+  font-size: 1.2rem;
+  text-decoration: none;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--zm-border);
+  border-radius: 8px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.zm-footer-nav a:hover { color: var(--zm-orange); border-color: var(--zm-orange); }
 .zm-footer-divider { border-color: var(--zm-border); margin: 36px 0 20px; }
 .zm-footer-copy { font-size: 0.75rem; color: var(--zm-text-subtle); }
 
