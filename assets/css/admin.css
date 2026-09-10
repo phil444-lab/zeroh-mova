@@ -36,7 +36,7 @@
   --bs-border-color: var(--zm-border);
 }
 
-body { font-family: 'Inter', sans-serif; }
+body { font-family: 'Space Grotesk', 'Inter', sans-serif; }
 
 .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
 
@@ -296,4 +296,75 @@ a { text-decoration: none; }
   .admin-sidebar.open { left: 0; }
   .admin-content { padding: 18px; }
   .admin-topbar { padding: 14px 18px; }
+}
+
+/* ============================================================
+   RESPONSIVITÉ MOBILE (admin)
+   ============================================================ */
+
+@media (max-width: 767.98px) {
+  /* Topbar collante : le bouton Menu reste accessible en scrollant */
+  .admin-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 1040;
+    background: var(--zm-panel);
+    border-bottom: 1px solid var(--zm-border);
+  }
+
+  /* Sidebar ouverte : ombre pour la détacher visuellement du contenu */
+  .admin-sidebar.open { box-shadow: 0 0 50px rgba(0, 0, 0, 0.65); }
+
+  /* Contenu plus dense */
+  .admin-content { padding: 16px; }
+  .panel { padding: 20px; }
+
+  /* KPI et graphiques adaptés aux petits écrans */
+  .kpi-card { padding: 16px; }
+  .kpi-card .value { font-size: 1.35rem; }
+  .chart-wrap { height: 220px; }
+  .chart-wrap-sm { height: 170px; }
+
+  /* Tableaux lisibles au doigt */
+  .admin-content .table { font-size: 0.82rem; }
+  .admin-content .btn-sm { padding: 4px 8px; font-size: 0.78rem; }
+}
+
+@media (max-width: 575.98px) {
+  .admin-content { padding: 16px; }
+  .admin-topbar { padding: 14px 16px; }
+  .admin-login-wrap { padding: 16px; }
+  .kpi-card .value { font-size: 1.25rem; }
+  .admin-content .table { font-size: 0.82rem; }
+}
+
+/* ============================================================
+   RESPONSIVITÉ MOBILE (admin) — passe 2
+   (tableaux contenus avec en-têtes collants, contenu plus
+   respiré, formulaires qui passent à la ligne proprement)
+   ============================================================ */
+
+@media (max-width: 767.98px) {
+
+  /* Tableaux : boîte scrollable autonome, plus de cellule « collée
+     aux bords », et en-têtes de colonnes qui restent visibles en
+     défilant verticalement */
+  .admin-content .table-responsive {
+    border: 1px solid var(--zm-border);
+    border-radius: 10px;
+    max-height: 460px;
+    overflow-y: auto;
+  }
+  .admin-content .table-responsive thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--zm-panel);
+  }
+  .admin-content .table th,
+  .admin-content .table td { white-space: nowrap; }
+
+  /* Formulaires : les actions (liste déroulante + bouton) repassent
+     à la ligne au lieu de déborder de l'écran */
+  .admin-content form.d-flex { flex-wrap: wrap; }
 }

@@ -4,6 +4,9 @@ header('Content-Type: application/json');
 
 $productId = (int) ($_POST['product_id'] ?? 0);
 $size = strtoupper(trim($_POST['size'] ?? ''));
+$qty = (int) ($_POST['qty'] ?? 1);
+if ($qty < 1) { $qty = 1; }
+if ($qty > 20) { $qty = 20; }
 $validSizes = ['XS', 'S', 'M', 'L', 'XL'];
 
 if (!$productId || !in_array($size, $validSizes, true)) {
@@ -17,6 +20,6 @@ if (!$product || !$product['active']) {
     exit;
 }
 
-cart_add($productId, $size, 1);
+cart_add($productId, $size, $qty);
 
 echo json_encode(['ok' => true, 'count' => cart_count()]);

@@ -33,6 +33,15 @@ if (!$order) {
     }
 }
 
+// Paiement confirmé (via cette page ou déjà marqué par le webhook) :
+// c'est le SEUL endroit où le panier est vidé. Un retour de Stripe sans
+// paiement (statut encore en attente) conserve le panier intact.
+if (!$error && $order['status'] === 'paid') {
+    cart_clear();
+    unset($_SESSION['coupon']);
+    unset($_SESSION['pending_order']);
+}
+
 require __DIR__ . '/includes/site-header.php';
 ?>
 
@@ -46,9 +55,14 @@ require __DIR__ . '/includes/site-header.php';
       <h1 class="h2">Merci <?= e($order['full_name']) ?> !</h1>
       <p class="text-secondary">Ta commande est confirmée.</p>
       <p class="zm-price fs-3"><?= e($order['order_number']) ?></p>
-      <p class="text-secondary">Un email de confirmation a été envoyé à <?= e($order['email']) ?>.</p>
+      <?php $receiptSent = array_key_exists('receipt_sent_at', $order) && $order['receipt_sent_at'] !== null; ?>
+      <?php if ($receiptSent): ?>
+        <p class="text-secondary">Un reçu détaillé vient de t'être envoyé par email à <strong><?= e($order['email']) ?></strong> (pense à vérifier tes spams).</p>
+      <?php else: ?>
+        <p class="text-secondary">Ta commande est confirmée. Son statut est consultable à tout moment depuis le <a href="<?= BASE_URL ?>/suivi.php">suivi de commande</a>.</p>
+      <?php endif; ?>
       <a href="<?= BASE_URL ?>/suivi.php" class="btn btn-brand mt-3">Suivre ma commande</a>
-    </div>
+      </div>
   <?php endif; ?>
 </div>
 

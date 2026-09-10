@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+expire_stale_orders(); // annule les commandes en attente expirées (throttlé 1x/h)
 $titre_page = 'Commandes — Admin';
 $active_nav = 'orders';
 
@@ -44,7 +45,7 @@ require __DIR__ . '/includes/layout-header.php';
             <td><span class="badge-status <?= badge_couleur_statut($o['status']) ?>"><?= libelle_statut($o['status']) ?></span></td>
             <td><?= $o['discount_amount'] > 0 ? '-' . format_prix((float) $o['discount_amount']) : '—' ?></td>
             <td><?= format_prix((float) $o['total']) ?></td>
-            <td><a href="<?= BASE_URL ?>/admin/order_view.php?id=<?= (int) $o['id'] ?>" class="text-decoration-none" style="color:var(--zm-orange);">Voir →</a></td>
+            <td><a href="<?= BASE_URL ?>/admin/order_view.php?id=<?= (int) $o['id'] ?>" class="text-decoration-none" style="color:var(--zm-orange);">Voir <i class="bi bi-arrow-right"></i></a></td>
           </tr>
         <?php endforeach; ?>
         <?php if (empty($orders)): ?>

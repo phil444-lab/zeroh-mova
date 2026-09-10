@@ -75,6 +75,80 @@ function set_setting(string $cle, string $valeur): void
 }
 
 // ---------------------------------------------------------------------
+// Expédition (adresse de départ des colis — Admin → Tarifs de livraison)
+// ---------------------------------------------------------------------
+
+/**
+ * Adresse d'expédition active : valeurs enregistrées en base (table settings,
+ * clés génériques ship_from_*, avec repli sur les anciennes clés
+ * shipstation_ship_from_*). Aucune valeur en dur : si rien n'a été
+ * enregistré, les champs sont vides — easyship_origin_is_configured()
+ * renvoie alors false et l'admin doit compléter le formulaire.
+ */
+function ship_from_address(): array
+{
+    $from = [];
+
+    try {
+        $map = [
+            'name'           => ['ship_from_name', 'shipstation_ship_from_name'],
+            'phone'          => ['ship_from_phone', 'shipstation_ship_from_phone'],
+            'address_line1'  => ['ship_from_address1', 'shipstation_ship_from_address1'],
+            'city_locality'  => ['ship_from_city', 'shipstation_ship_from_city'],
+            'state_province' => ['ship_from_state', 'shipstation_ship_from_state'],
+            'postal_code'    => ['ship_from_postal', 'shipstation_ship_from_postal'],
+            'country_code'   => ['ship_from_country', 'shipstation_ship_from_country'],
+        ];
+        foreach ($map as $field => $cles) {
+            foreach ($cles as $cle) {
+                $val = trim((string) get_setting($cle, ''));
+                if ($val !== '') {
+                    $from[$field] = $val;
+                    break;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        // Base indisponible : valeurs par défaut de config.php.
+    }
+
+    return $from;
+}
+
+/**
+ * Annule automatiquement les commandes « En attente de paiement » créées il y a
+ * plus de ORDER_EXPIRY_HOURS heures (checkouts abandonnés : client parti chez
+ * Stripe sans payer). Retourne le nombre de commandes annulées.
+ *
+ * Sécurité : ne touche qu'aux commandes dont payment_status = 'pending' — une
+ * commande déjà payée ne peut jamais être annulée ici. Et si un paiement
+ * arrivait malgré tout après annulation (webhook tardif), mark_order_paid()
+ * repasserait la commande en 'paid' : l'argent encaissé prime toujours.
+ *
+ * Throttlée à une exécution par heure (table settings) pour ne rien coûter
+ * aux chargements de page. Appelée depuis les pages admin.
+ */
+function expire_stale_orders(): int
+{
+    $hours = defined('ORDER_EXPIRY_HOURS') ? max(1, (int) ORDER_EXPIRY_HOURS) : 24;
+
+    $last = (int) get_setting('orders_expiry_last_run', '0');
+    if (time() - $last < 3600) {
+        return 0;
+    }
+    set_setting('orders_expiry_last_run', (string) time());
+
+    $stmt = db()->prepare(
+        "UPDATE orders SET status = 'cancelled'
+          WHERE status = 'pending_payment'
+            AND payment_status = 'pending'
+            AND created_at < DATE_SUB(NOW(), INTERVAL :hours HOUR)"
+    );
+    $stmt->execute(['hours' => $hours]);
+    return $stmt->rowCount();
+}
+
+// ---------------------------------------------------------------------
 // Numéro de commande
 // ---------------------------------------------------------------------
 
@@ -195,6 +269,54 @@ function statut_ordre(string $statut): int
         default => 0,
     };
 }
+/**
+ * Rend la carte de suivi d'une commande (timeline + articles + totaux + adresse).
+ * Source unique du markup : utilisée par suivi.php (rendu serveur, fallback
+ * sans JS) ET par api/order_details.php (réponse AJAX).
+ */
+function zm_render_tracking_card(array $order, array $items): string
+{
+    $steps = ['Payée', 'Préparation', 'Expédiée', 'Livrée'];
+    $current = statut_ordre($order['status']);
+
+    $timeline = '';
+    if ($order['status'] !== 'cancelled') {
+        $timeline = '<div class="zm-timeline">';
+        $i = 0;
+        foreach ($steps as $label) {
+            $i++;
+            $timeline .= '<div class="zm-timeline-step ' . ($i <= $current ? 'done' : '') . '">'
+                . '<div class="zm-timeline-dot">' . ($i <= $current ? '&#10003;' : $i) . '</div>'
+                . e($label) . '</div>';
+        }
+        $timeline .= '</div>';
+    }
+
+    $rows = '';
+    foreach ($items as $item) {
+        $rows .= '<tr>'
+            . '<td>' . e($item['product_name']) . '</td>'
+            . '<td>' . e($item['size']) . '</td>'
+            . '<td>' . (int) $item['quantity'] . '</td>'
+            . '<td>' . format_prix((float) $item['subtotal']) . '</td>'
+            . '</tr>';
+    }
+
+    return '<div class="zm-panel-card">'
+        . '<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">'
+        . '<h3 class="h5 mb-0">Commande ' . e($order['order_number']) . '</h3>'
+        . '<span class="badge-status ' . badge_couleur_statut($order['status']) . '">' . libelle_statut($order['status']) . '</span>'
+        . '</div>'
+        . $timeline
+        . '<div class="table-responsive"><table class="table zm-table">'
+        . '<thead><tr><th>Article</th><th>Taille</th><th>Qté</th><th>Sous-total</th></tr></thead>'
+        . '<tbody>' . $rows . '</tbody></table></div>'
+        . '<div class="zm-track-total"><span>Total</span><span>' . format_prix((float) $order['total']) . '</span></div>'
+        . '<p class="small text-secondary mt-3 mb-0">Livraison à : '
+        . e(trim(($order['address'] ?? '') . (!empty($order['district']) ? ', ' . $order['district'] : '')))
+        . ', ' . e($order['postal_code']) . ' ' . e($order['city']) . ', ' . e($order['country'])
+        . '</p></div>';
+}
 
 // ---------------------------------------------------------------------
 // Produits
@@ -247,10 +369,12 @@ function &cart_items(): array
 
 function cart_add(int $productId, string $size, int $qty = 1): void
 {
+    // Même borne que le panier : entre 1 et 20 par ligne.
+    $qty = max(1, min(20, $qty));
     $cart = &cart_items();
     $key = $productId . '_' . $size;
     if (isset($cart[$key])) {
-        $cart[$key]['qty'] += $qty;
+        $cart[$key]['qty'] = min(20, $cart[$key]['qty'] + $qty);
     } else {
         $cart[$key] = ['product_id' => $productId, 'size' => $size, 'qty' => $qty];
     }
@@ -306,6 +430,9 @@ function cart_lines(): array
             'qty' => $item['qty'],
             'price' => (float) $product['price'],
             'subtotal' => (float) $product['price'] * $item['qty'],
+            // Poids unitaire en kg (déf. 0,3 kg si non renseigné) — utilisé
+            // pour les tarifs de livraison temps réel EasyShip.
+            'weight_kg' => (float) ($product['weight_kg'] ?? 0) > 0 ? (float) $product['weight_kg'] : 0.3,
             'image' => $images[0]['path'] ?? null,
         ];
     }
@@ -321,13 +448,18 @@ function cart_subtotal(): float
     return $total;
 }
 
-function shipping_fee_for(float $subtotal): float
+function free_shipping_threshold(): float
 {
-    $threshold = (float) get_setting('free_shipping_threshold', '150');
-    if ($subtotal >= $threshold) {
-        return 0.0;
-    }
-    return (float) get_setting('shipping_fee', '4.90');
+    return (float) get_setting('free_shipping_threshold', '150');
+}
+
+/**
+ * Livraison offerte dès que le net (sous-total − réduction) atteint le seuil
+ * des Réglages. Seule exception au devis EasyShip obligatoire.
+ */
+function is_free_shipping(float $net): bool
+{
+    return $net >= free_shipping_threshold();
 }
 
 // ---------------------------------------------------------------------
@@ -388,6 +520,10 @@ function mark_order_paid(int $orderId): void
         }
         $decrementStmt->execute(['qty' => $item['quantity'], 'pid' => $item['product_id'], 'size' => $item['size']]);
     }
+
+    // Envoi du reçu personnalisé ZEROH MOVA (une seule fois, jamais bloquant).
+    require_once __DIR__ . '/mailer.php';
+    zm_send_order_receipt($orderId);
 }
 
 function cart_discount(float $subtotal): float

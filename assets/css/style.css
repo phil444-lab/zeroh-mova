@@ -40,7 +40,7 @@
 }
 
 body {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
   background: var(--zm-black);
   overflow-x: hidden;
 }
@@ -50,7 +50,7 @@ body {
 .zm-main { padding-top: 76px; position: relative; z-index: 1; }
 
 h1, h2, h3, h4, .display-1, .display-2, .display-3, .display-4 {
-  font-family: 'Bebas Neue', 'Inter', sans-serif;
+  font-family: 'Space Grotesk', sans-serif;
   letter-spacing: 1px;
 }
 
@@ -92,8 +92,8 @@ a { transition: color 0.15s ease; }
 }
 
 .zm-brand {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 1.5rem;
+  font-family: 'Gravitas One', sans-serif;
+  font-size: 1.2rem;
   letter-spacing: 2px;
   color: var(--zm-white) !important;
 }
@@ -128,6 +128,9 @@ a { transition: color 0.15s ease; }
 
 .navbar-nav .nav-link:hover { color: var(--zm-white) !important; }
 .navbar-nav .nav-link:hover::after { width: 100%; }
+
+.navbar-nav .nav-link.active { color: var(--zm-orange) !important; font-weight: 800; }
+.navbar-nav .nav-link.active::after { width: 100%; }
 
 .zm-navbar .navbar-toggler { border-color: var(--zm-border); }
 
@@ -218,7 +221,7 @@ a { transition: color 0.15s ease; }
 .zm-hero-video .lead { color: #f5f5f5; }
 
 .zm-hero h1 {
-  font-size: clamp(3.5rem, 12vw, 8rem);
+  font-size: clamp(3rem, 10vw, 6.3rem);
   line-height: 0.95;
   margin-bottom: 24px;
 }
@@ -266,7 +269,7 @@ a { transition: color 0.15s ease; }
 
 .zm-manifesto blockquote {
   font-size: clamp(1.6rem, 4vw, 2.6rem);
-  font-family: 'Bebas Neue', sans-serif;
+  font-family: 'Space Grotesk', sans-serif;
   letter-spacing: 0.5px;
   margin: 0 0 36px;
   color: var(--zm-white);
@@ -335,11 +338,36 @@ a { transition: color 0.15s ease; }
 }
 
 .zm-featured-name {
-  font-family: 'Bebas Neue', sans-serif;
+  font-family: 'Space Grotesk', sans-serif;
   letter-spacing: 1px;
-  font-size: 1.15rem;
+  font-size: 1rem;
   color: var(--zm-white);
 }
+
+/* ---------------- Typo page d'accueil (Gravitas One) ----------------
+   Gravitas One est une police display expressive : on la réserve aux
+   titres et éléments de mise en avant de la home, pas au texte courant. */
+
+.zm-home h1,
+.zm-home h2,
+.zm-home h3,
+.zm-home .zm-eyebrow,
+.zm-home blockquote,
+.zm-home .zm-signature,
+.zm-home .zm-featured-name {
+  font-family: 'Gravitas One', 'Space Grotesk', 'Inter', sans-serif;
+  /* Gravitas One n'existe qu'en graisse 400 : on évite le faux gras
+     synthétique des font-weight 800/900 définis plus haut. */
+  font-weight: 400;
+}
+
+/* ---------------- Tailles réduites sur la page d'accueil ---------------- */
+
+.zm-home .zm-section-title { font-size: clamp(1.7rem, 4.4vw, 2.5rem); }
+.zm-home .zm-eyebrow { font-size: 0.75rem; }
+.zm-home blockquote { font-size: clamp(1.3rem, 3.4vw, 2.1rem); }
+.zm-home .zm-signature { font-size: 0.95rem; }
+.zm-home h3 { font-size: 1.5rem; }
 
 /* ---------------- Bandeau CTA ---------------- */
 
@@ -409,14 +437,34 @@ a { transition: color 0.15s ease; }
 .zm-thumb:hover img.thumb-main { opacity: 0; }
 .zm-thumb:hover img.thumb-alt { opacity: 1; transform: scale(1.06); }
 
-.zm-card .card-body { padding: 20px; }
+.zm-card .card-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
 
 .zm-price {
   color: var(--zm-orange);
   font-weight: 800;
   font-size: 1.15rem;
-  font-family: 'Bebas Neue', sans-serif;
+  font-family: 'Space Grotesk', sans-serif;
   letter-spacing: 1px;
+}
+
+.zm-card .card-body .zm-price {
+  margin-top: auto;
+}
+
+/* Description limitée à 3 lignes : unifie la hauteur des cartes boutique
+   pour que tailles et bouton « Ajouter au panier » s'alignent. */
+.zm-card .card-body p.small {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  min-height: 3.9375rem; /* 3 lignes × 0.875rem × 1.5 */
 }
 
 .size-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
@@ -437,7 +485,56 @@ a { transition: color 0.15s ease; }
 .size-btn.active { border-color: var(--zm-orange); background: var(--zm-orange); color: #000; }
 .size-btn:disabled { opacity: 0.25; cursor: not-allowed; text-decoration: line-through; }
 
-.mini-msg { font-size: 0.78rem; color: var(--zm-c-green); min-height: 1.2em; margin-top: 8px; }
+/* ---------------- Toasts ---------------- */
+
+.zm-toast-container {
+  position: fixed;
+  top: 84px;
+  right: 20px;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 340px;
+  pointer-events: none;
+}
+
+.zm-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--zm-panel);
+  border: 1px solid var(--zm-border);
+  color: var(--zm-white);
+  padding: 12px 16px;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px var(--zm-shadow);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.zm-toast .zm-toast-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.zm-toast .zm-toast-icon::before { line-height: 1; }
+
+.zm-toast.success { border-color: rgba(111,209,122,0.4); }
+.zm-toast.success .zm-toast-icon { background: var(--zm-c-green); color: #000; }
+
+.zm-toast.error { border-color: rgba(242,139,150,0.4); }
+.zm-toast.error .zm-toast-icon { background: var(--zm-c-red); color: #000; }
+
+.zm-toast.warning { border-color: rgba(224,172,63,0.4); }
+.zm-toast.warning .zm-toast-icon { background: var(--zm-c-amber); color: #000; }
 
 /* ---------------- Product detail ---------------- */
 
@@ -479,6 +576,8 @@ a { transition: color 0.15s ease; }
 
 .zm-cart-item {
   display: flex;
+  flex-wrap: wrap;        /* sécurité : la ligne se replie proprement si trop étroite */
+  row-gap: 10px;
   gap: 16px;
   padding: 18px 0;
   border-bottom: 1px solid var(--zm-border);
@@ -487,16 +586,86 @@ a { transition: color 0.15s ease; }
 
 .zm-cart-item img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
 
-@media (max-width: 576px) {
-  .zm-cart-item { flex-wrap: wrap; row-gap: 10px; }
-  .zm-cart-item img { width: 56px; height: 56px; }
-  .zm-cart-item .flex-grow-1 { flex-basis: 0; min-width: 0; }
-  .zm-cart-item > .ms-3 {
-    order: 5;
-    width: 100% !important;
-    margin-left: 0 !important;
-    text-align: right;
+.zm-qty-form {
+  width: auto;            /* le stepper se resserre sur son contenu */
+  justify-content: center;
+  margin: 0 0 0 auto;     /* poussé à droite : libère la place du texte taille + prix */
+}
+
+/* Stepper compact dans le panier (le produit garde ses 44px) */
+.zm-qty-form .zm-qty-btn.btn { width: 38px; height: 38px; }
+.zm-qty-form .zm-qty-value { min-width: 26px; text-align: center; }
+
+/* « Taille L · 25,00 € » : jamais replié sur deux lignes */
+.zm-cart-item .flex-grow-1 .small { white-space: nowrap; }
+
+/* Sélecteur de quantité sur la fiche produit (label au-dessus, contrôles en dessous) */
+.zm-pdp-qty {
+  display: flex;          /* bloc : force le label « Quantité » sur sa propre ligne */
+  width: max-content;     /* ne s'étale pas sur toute la largeur */
+  align-items: center;
+  gap: 8px;               /* − / nombre / + bien serrés */
+  margin-top: 10px;       /* espace respirant sous le label « Quantité » */
+}
+
+.zm-pdp-qty .zm-qty-value {
+  min-width: 36px;
+  text-align: center;
+  font-size: 1.1rem;
+  color: var(--zm-white);
+}
+
+.zm-qty-btn.btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.zm-qty-btn.btn .bi {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.zm-qty-btn.btn[data-step="1"] .bi {
+  transform: translate(-0.1px, -0.1px);
+}
+
+.zm-cart-item .zm-cart-remove {
+  margin-left: 10px;
+}
+
+/* Pied de ligne (prix + corbeille) : sur desktop il est « transparent »
+   (display: contents) — ses enfants se comportent comme des enfants
+   directs de .zm-cart-item ; sur téléphone il devient une ligne dédiée
+   placée sous le stepper quantité (voir le bloc ≤ 576px plus bas). */
+.zm-cart-foot { display: contents; }
+
+.zm-qty-value {
+  min-width: 32px;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+@media (max-width: 575.98px) {
+  .zm-cart-item { row-gap: 10px; }
+  .zm-cart-item img { width: 64px; height: 64px; }
+
+  /* Prix + corbeille : ligne dédiée SOUS le stepper quantité (− / 1 / +),
+     alignés à droite pour rester dans l'axe du stepper */
+  .zm-cart-item .zm-cart-foot {
+    display: flex;
+    flex-basis: 100%;        /* force le passage sur sa propre ligne */
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
   }
+  .zm-cart-item .zm-cart-foot .ms-3 { margin-left: 0; }
+  .zm-cart-item .zm-cart-foot .zm-cart-remove { margin-left: 0; }
 }
 
 .zm-summary {
@@ -557,6 +726,21 @@ a { transition: color 0.15s ease; }
 .zm-timeline-step.done .zm-timeline-dot { background: var(--zm-orange); border-color: var(--zm-orange); color: #000; box-shadow: 0 0 16px rgba(255,106,0,0.5); }
 .zm-timeline-step.done { color: var(--zm-white); }
 
+/* Ligne « Total » de la carte de suivi : label à gauche, prix à droite */
+.zm-track-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--zm-border);
+  font-weight: 900;
+  font-size: 1.2rem;
+  color: var(--zm-orange);
+}
+.zm-track-total span:first-child { color: var(--zm-white); }
+
 /* ---------------- Cards divers ---------------- */
 
 .zm-panel-card {
@@ -570,6 +754,37 @@ table.zm-table { color: var(--zm-white); }
 table.zm-table th { text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.5px; color: var(--zm-grey); border-color: var(--zm-border); }
 table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
+/* ---------------- Pagination (Mon compte) ---------------- */
+
+.zm-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.zm-pagination a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--zm-border);
+  border-radius: 6px;
+  color: var(--zm-white);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.zm-pagination a:hover { border-color: var(--zm-orange); }
+.zm-pagination .active a { background: var(--zm-orange); border-color: var(--zm-orange); color: #000; }
+.zm-pagination .disabled a { opacity: 0.35; pointer-events: none; }
+
 /* ---------------- Footer ---------------- */
 
 .zm-footer {
@@ -581,7 +796,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 }
 
 .zm-footer-logo { width: 40px; filter: drop-shadow(0 0 6px rgba(255,106,0,0.4)); }
-.zm-footer-brand { font-family: 'Bebas Neue', sans-serif; letter-spacing: 3px; font-size: 1.1rem; margin: 0; }
+.zm-footer-brand { font-family: 'Gravitas One', sans-serif; letter-spacing: 3px; font-size: 0.9rem; margin: 0; }
 .zm-footer-tagline { font-style: italic; color: var(--zm-grey); margin: 0; }
 .zm-footer-nav a {
   color: var(--zm-grey);
@@ -607,4 +822,199 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 @media (max-width: 991px) {
   .zm-navbar .navbar-nav { padding-top: 16px; }
   .zm-summary { position: static; }
+}
+
+/* ---------------- Suivi de commande (suivi.php) ---------------- */
+
+/* La carte de suivi reste visible pendant le scroll du tableau à gauche */
+.zm-suivi-sticky { position: sticky; top: 90px; }
+
+@media (max-width: 991.98px) {
+  .zm-suivi-sticky { position: static; }
+}
+
+/* ============================================================
+   RESPONSIVITÉ MOBILE — optimisations tactiles & petits écrans
+   (placées en fin de fichier : surchargent le desktop en cascade)
+   ============================================================ */
+
+/* --- Tablettes & grands téléphones (≤ 768px) --- */
+@media (max-width: 767.98px) {
+
+  /* Navbar */
+  .zm-navbar .zm-brand { font-size: 1.05rem; }
+
+  /* Hero : moins d'espace, texte plus compact */
+  .zm-hero { padding: 88px 0 56px; }
+  .zm-hero .lead { font-size: 1.05rem; }
+
+  /* Sections de la home : respiration réduite */
+  .zm-section { padding: 52px 0; }
+  .zm-section-title { margin-bottom: 24px; }
+  .zm-pillar { padding: 22px 18px; }
+
+  /* Cartes produit (boutique + pièces phares) */
+  .zm-card .card-body { padding: 16px; }
+  .zm-featured-meta { padding: 12px 14px; }
+
+  /* Fiche produit */
+  .zm-price { font-size: 1.35rem; }
+  .size-row .btn { padding: 8px 14px; font-size: 0.85rem; }
+
+  /* Panier : trio quantité légèrement réduit */
+  .zm-qty-btn.btn { width: 38px; height: 38px; }
+  .zm-qty-btn.btn .bi { font-size: 1.2rem; }
+
+  /* Cards génériques moins gonflées */
+  .zm-panel-card, .zm-summary { padding: 20px; }
+
+  /* Suivi : timeline compacte */
+  .zm-timeline { margin: 34px 0 22px; }
+  .zm-timeline-dot { width: 28px; height: 28px; font-size: 0.8rem; }
+  .zm-timeline-step { font-size: 0.58rem; padding: 0 4px; }
+  .zm-track-total { font-size: 1.05rem; }
+
+  /* Toasts : pleine largeur entre les bords */
+  .zm-toast-container { left: 14px; right: 14px; top: 74px; }
+  .zm-toast { width: 100%; }
+
+  /* Footer */
+  .zm-footer { padding: 40px 0 22px; }
+
+  /* Évite le zoom automatique iOS au focus des champs */
+  .form-control, .form-select { font-size: 16px; }
+}
+
+/* --- Téléphones (≤ 576px) --- */
+@media (max-width: 575.98px) {
+
+  /* Navbar */
+  .zm-navbar .zm-brand { font-size: 1rem; }
+
+  /* Hero : CTA pleine largeur */
+  .zm-hero .btn { width: 100%; margin-top: 4px; }
+
+  /* Textes home */
+  .zm-eyebrow { font-size: 0.7rem; }
+  .zm-signature { font-size: 0.85rem; }
+
+  /* Panier : lignes compactes */
+  .zm-cart-item img { width: 64px; height: 64px; }
+  .zm-qty-btn.btn { width: 34px; height: 34px; }
+  .zm-qty-btn.btn .bi { font-size: 1.05rem; }
+  .zm-summary .row-line.total { font-size: 1.1rem; }
+
+  /* Prix et tailles des cartes */
+  .zm-price { font-size: 1.15rem; }
+  .size-row { gap: 6px; }
+
+  /* Timeline ultra compacte */
+  .zm-timeline-dot { width: 24px; height: 24px; }
+  .zm-timeline::before { top: 12px; }
+
+  /* Empty state */
+  .zm-empty { padding: 56px 14px; }
+
+  /* Footer : pastilles socials réduites */
+  .zm-footer-nav a { width: 36px; height: 36px; font-size: 1rem; }
+}
+
+/* ============================================================
+   RESPONSIVITÉ MOBILE — passe 2
+   (tableaux détachés des bords, cibles tactiles plus grandes,
+   galerie produit compacte, hero & sections allégés)
+   ============================================================ */
+
+/* --- Tablettes & grands téléphones (≤ 768px) --- */
+@media (max-width: 767.98px) {
+
+  /* ------------------------------------------------------------
+     Espace latéral global : plus rien ne colle aux bords.
+     1) padding du container relevé (12px → 20px) ;
+     2) gutters des rangées g-4 / g-5 réduits : leurs marges
+        négatives « mangeaient » la marge du container en mobile.
+     ------------------------------------------------------------ */
+  .container { padding-left: 20px; padding-right: 20px; }
+  .row.g-4 { --bs-gutter-x: 1.25rem; }
+  .row.g-5 { --bs-gutter-x: 1.25rem; --bs-gutter-y: 2rem; }
+
+  /* Fiche produit : les images passent côte à côte (2 par ligne),
+     format portrait uniforme — plus de pile verticale interminable */
+  .zm-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .zm-gallery img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    margin: 0;
+  }
+
+  /* Blobs lumineux : plus petits et moins flous → défilement mobile fluide
+     (un flou plein écran fixe est très coûteux sur téléphone) */
+  .glow-blob { filter: blur(50px); }
+  .glow-blob-1 { width: 240px; height: 240px; }
+  .glow-blob-2 { width: 200px; height: 200px; }
+
+  /* Hero vidéo : beaucoup moins haut qu'en desktop */
+  .zm-hero-video { min-height: 460px; padding: 70px 0 44px; }
+
+  /* Sections d'accueil : respirations allégées */
+  .zm-manifesto { padding: 64px 0; }
+  .zm-pillars { padding: 56px 0; }
+  .zm-cta-banner { padding: 64px 0; }
+
+  /* Tableaux publics : boîte contenue qui respire loin des bords */
+  .table-responsive {
+    border: 1px solid var(--zm-border);
+    border-radius: 10px;
+  }
+  table.zm-table th { font-size: 0.74rem; }
+  table.zm-table th,
+  table.zm-table td {
+    padding: 10px 14px;
+    white-space: nowrap;   /* on scrolle en douceur au lieu d'écraser les colonnes */
+  }
+
+  /* Navigation : plus de surface tactile sur les liens */
+  .zm-navbar .navbar-nav .nav-link { padding: 12px 6px; }
+}
+
+/* --- Téléphones (≤ 576px) --- */
+@media (max-width: 575.98px) {
+
+  /* Hero : titre et vidéo à taille humaine */
+  .zm-hero-video { min-height: 400px; padding: 52px 0 28px; }
+  .zm-hero h1 { font-size: clamp(2.3rem, 9vw, 3.2rem); }
+
+  /* Galerie produit : gap plus fin sur très petit écran
+     (la grille 2 colonnes est définie dans le bloc ≤ 768px) */
+  .zm-gallery { gap: 10px; }
+
+  /* Fiche produit : titre un peu moins massif */
+  h1.display-5 { font-size: 2rem; }
+
+  /* Panels & résumé : plus de place utile pour les tableaux
+     scrollables et les lignes de panier */
+  .zm-panel-card, .zm-summary { padding: 16px; }
+
+  /* Boutons de taille : de vraies cibles tactiles (≥ 42 px de large) */
+  .size-btn {
+    padding: 9px 14px;
+    font-size: 0.8rem;
+    min-width: 42px;
+  }
+
+  /* Cartes boutique (pleine largeur ≤ 576px) : description sur 2 lignes,
+     prix plus lisible, bouton d'ajout confortable */
+  .zm-card .card-body { padding: 14px; }
+  .zm-card .card-body p.small {
+    -webkit-line-clamp: 2;
+    min-height: 0;
+    font-size: 0.8rem;
+  }
+  .zm-card .card-body .zm-price { font-size: 1.25rem; }
 }

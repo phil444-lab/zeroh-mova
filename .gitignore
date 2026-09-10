@@ -1,0 +1,22 @@
+# --- PHP ---
+vendor/
+*.log
+
+# --- Config locale avec secrets (ne jamais committer) ---
+includes/config.php
+includes/config.local.php
+.env
+
+# --- Uploads / médias générés ---
+uploads/*
+!uploads/.gitkeep
+
+# --- OS / IDE ---
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*~

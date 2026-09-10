@@ -45,8 +45,14 @@ require __DIR__ . '/includes/site-header.php';
         <?php endforeach; ?>
       </div>
 
+      <label class="form-label">Quantité</label>
+      <div class="zm-pdp-qty mb-4" data-pdp-qty>
+        <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="-1" aria-label="Diminuer la quantité"><i class="bi bi-dash"></i></button>
+        <span class="zm-qty-value fw-bold" data-pdp-qty-value>1</span>
+        <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="1" aria-label="Augmenter la quantité"><i class="bi bi-plus"></i></button>
+      </div>
+
       <button type="button" class="btn btn-brand btn-lg w-100" data-add-btn disabled>Ajouter au panier</button>
-      <div class="mini-msg mt-2"></div>
 
       <p class="mt-4">
         <a href="<?= BASE_URL ?>/panier.php" class="btn btn-brand-outline">Voir mon panier <i class="bi bi-arrow-right ms-1"></i></a>

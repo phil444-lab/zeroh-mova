@@ -36,10 +36,12 @@ Stack : **PHP 8 + MySQL/MariaDB**, **Bootstrap 5** (+ effets AOS / animations), 
 - **Commandes** : suivi et changement de statut, export CSV
 - **Clients** : liste des comptes clients avec total dépensé, export CSV
 - **Codes promo** : création de coupons (%/montant fixe), limite d'usage, date d'expiration, suivi d'utilisation
+- **Expiration automatique** : les commandes « En attente de paiement » de plus de `ORDER_EXPIRY_HOURS` heures (24 h par défaut, `includes/config.php`) passent en « Annulée » au chargement des pages admin (throttlé à 1 exécution/heure). Les commandes payées ne sont jamais touchées, et un paiement validé après coup (webhook tardif) repasse toujours la commande en « Payée ».
 - **Fournisseurs & Achats** : annuaire fournisseurs + historique des commandes d'achat et coûts
 - **Partenaires** : influenceurs, revendeurs, collaborations, avec taux de commission
 - **Dépenses** : suivi par catégorie avec graphique de répartition
 - **Paramètres** : nom de la boutique, frais de port, seuil de stock bas, préfixe des commandes
+- **Tarifs de livraison temps réel (EasyShip)** : comparaison multi-transporteurs (DHL, FedEx, UPS…) dans Admin → Tarifs livraison ; le checkout applique automatiquement le tarif le moins cher (repli sur le forfait en cas d'erreur API)
 - Le stock se décrémente automatiquement à chaque commande payée
 
 ---
@@ -117,6 +119,58 @@ Le paiement passe par Stripe Checkout. Tant que les clés ne sont pas renseigné
    define('STRIPE_PUBLISHABLE_KEY', 'pk_test_...');
    ```
 4. *(Optionnel, pour un suivi fiable même si le client ferme l'onglet)* configurer un webhook Stripe pointant vers `/api/stripe_webhook.php` sur l'événement `checkout.session.completed`, et renseigner `STRIPE_WEBHOOK_SECRET`.
+5. **Reçus email automatiques Stripe** : Stripe envoie son propre reçu par email après chaque paiement réussi (`customer_email` est déjà transmis par `api/create_checkout.php`), si le réglage est activé : Dashboard Stripe → **Settings → Business → Customer emails** → activer **« Successful payments »**. ⚠️ En **mode test**, Stripe n'envoie pas les reçus automatiquement (comportement voulu) — utilise le bouton **« Email receipt to customer »** sur la page du paiement pour tester. Ce reçu vient de Stripe et n'inclut pas le numéro de commande du site.
+
+## Tarifs de livraison temps réel (EasyShip)
+
+Les tarifs de livraison sont calculés en **temps réel** via l'API **EasyShip** (multi-transporteurs :
+DHL, FedEx, UPS…), et le **tarif le moins cher** est appliqué automatiquement au checkout.
+
+**Fonctionnement :**
+
+1. **Admin → Tarifs livraison** : formulaire de destination + poids → tableau comparatif des
+   transporteurs (appel `POST /2024-09/rates`), avec le « moins cher » mis en avant.
+2. **Checkout** : le tarif le moins cher remplace le forfait des Réglages (transporteur, service,
+   devise enregistrés sur la commande). En cas d'erreur API, repli **silencieux** sur le forfait —
+   la vente n'est jamais bloquée.
+3. **Poids** : champ `weight_kg` par produit dans **Admin → Produits** (déf. 0,3 kg,
+   `EASYSHIP_DEFAULT_WEIGHT_KG`). Dimensions par défaut du colis : `EASYSHIP_PARCEL_DIMS`.
+
+**Configuration (`includes/config.php`, bloc « EasyShip ») :**
+
+- `EASYSHIP_API_TOKEN` : préfixe `sand_` = **sandbox** (tarifs illustratifs, noms de transporteurs
+  masqués — comportement normal), préfixe `prod_` = **production** (vrais tarifs). Le domaine API
+  (`public-api-sandbox` / `public-api`) est choisi automatiquement selon le préfixe.
+- L'adresse d'expédition se règle dans **Admin → Réglages** (valeurs prioritaires) ou via `SHIP_FROM`.
+
+**Migration base (poids produits + colonnes transporteur des commandes) :**
+
+```bash
+mysql -u root zeroh_mova_db < database/migration_shipping.sql
+```
+
+> ⚠️ Avec le token `sand_`, EasyShip ne renvoie qu'un échantillon de transporteurs et des
+> montants **illustratifs** (comportement documenté par EasyShip). Passer au token `prod_`
+> pour les vrais prix.
+
+## Reçu personnalisé ZEROH MOVA (envoyé par le site)
+
+En plus du reçu Stripe, le site envoie **son propre reçu de marque** à chaque paiement réussi (carte, Google Pay…), via `includes/mailer.php` :
+
+- Déclenché au point unique où la commande passe en `paid` : `mark_order_paid()` (appelé par le webhook Stripe **et** par `confirmation.php`) → un seul envoi garanti.
+- **Anti-doublon** : la colonne `orders.receipt_sent_at` est remplie après l'envoi ; un reçu n'est jamais envoyé deux fois pour la même commande.
+- **Jamais bloquant** : si l'envoi échoue, le paiement et le webhook continuent normalement (la raison est tracée dans le journal d'erreurs PHP standard du serveur, pas dans un fichier de l'app).
+- **Reçu aux couleurs de la marque** : header sombre avec **logo** (embarqué en image inline CID via `MAIL_LOGO_PATH` dans `includes/config.php` — visible même si le site est hors ligne) et nom **ZEROH MOVA** en **Gravitas One** (web font Google Fonts chargée dans l'email ; repli sur Georgia pour les clients qui bloquent les web fonts, comme Gmail).
+- **Envoi via SMTP** : renseigner `SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS / SMTP_SECURE` dans `includes/config.php` et passer `SMTP_ENABLED = true` (Gmail avec mot de passe d'application, Brevo, OVH…). Sans SMTP activé, l'app utilise `mail()` de PHP, qui ne fonctionne qu'en production via le relay de l'hébergeur.
+- **Identité de marque dans l'email** : logo (`MAIL_LOGO_PATH`) et nom « ZEROH MOVA » embarqués en **images inline (CID)**. Le nom est **rendu en Gravitas One côté serveur** (GD + `assets/fonts/GravitasOne-Regular.ttf`, police OFL — `MAIL_BRAND_FONT`), car Gmail/Outlook suppriment les polices web : l'image garantit la police exacte dans toutes les messageries (repli texte Georgia si GD/TTF indisponible).
+- **Lien « Suivre ma commande »** du reçu : en local il est auto-détecté (ex. `http://localhost:8000/suivi.php?order=…`, même quand l'email est déclenché par le webhook dans `/api/`). En production, renseigner `SITE_URL` dans `includes/config.php` (ex. `define('SITE_URL', 'https://zerohmova.com');`).
+
+Activation :
+```bash
+mysql -u root zeroh_mova_db < database/migration_mail.sql
+```
+
+Expéditeur configurable dans `includes/config.php` (`MAIL_FROM`, `MAIL_FROM_NAME`).
 
 Une fois testé, remplacer les clés `sk_test_...`/`pk_test_...` par les clés `sk_live_...`/`pk_live_...` pour passer en production.
 
@@ -135,7 +189,8 @@ zeroh-mova/
 │   │                      #   fournisseurs, achats, partenaires, dépenses, codes promo, paramètres)
 │   └── includes/          # layout + authentification admin
 ├── api/                   # endpoints AJAX/POST (panier, coupons, Stripe, webhook)
-├── includes/              # config, connexion DB (PDO), fonctions communes, client Stripe
+├── includes/              # config, connexion DB (PDO), fonctions communes, client Stripe,
+│   │                      #   client EasyShip (tarifs de livraison temps réel)
 ├── assets/
 │   ├── css/               # style.css (site public), admin.css (back-office)
 │   ├── js/                # main.js (panier)
@@ -143,7 +198,9 @@ zeroh-mova/
 │   └── videos/            # vidéo de fond du Hero
 └── database/
     ├── schema.sql          # schéma complet pour une installation neuve
-    └── migration_v2.sql    # migration pour une base déjà existante
+    ├── migration_v2.sql    # migration pour une base déjà existante
+    ├── migration_mail.sql  # colonne orders.receipt_sent_at (reçu email unique)
+    └── migration_shipping.sql  # poids produits + colonnes shipping_carrier/service/rate_id/currency
 ```
 
 ---
@@ -153,8 +210,8 @@ zeroh-mova/
 Idées pour aller plus loin :
 
 **Paiement & commandes**
-- Envoi réel d'emails transactionnels (confirmation de commande, changement de statut, relance panier abandonné) — actuellement aucun email n'est envoyé, seul un message est affiché à l'écran
-- Génération de factures PDF téléchargeables
+- Envoi d'emails transactionnels complémentaires (changement de statut de commande, relance panier abandonné) — le **reçu de commande** est déjà implémenté (voir « Reçu personnalisé ZEROH MOVA »)
+- Génération de factures PDF téléchargeables (le reçu actuel n'est pas une facture fiscale)
 - Remboursements directement depuis l'admin (API Stripe Refunds)
 - Plusieurs moyens de paiement (PayPal, virement, paiement à la livraison)
 - Voir les moyens de paiements en Afrique (Wave, Momo)

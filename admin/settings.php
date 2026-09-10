@@ -10,6 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     set_setting('shipping_fee', (string) (float) str_replace(',', '.', $_POST['shipping_fee'] ?? '4.90'));
     set_setting('free_shipping_threshold', (string) (float) str_replace(',', '.', $_POST['free_shipping_threshold'] ?? '150'));
     set_setting('low_stock_threshold', (string) (int) ($_POST['low_stock_threshold'] ?? 3));
+
     $saved = true;
 }
 
@@ -18,7 +19,7 @@ require __DIR__ . '/includes/layout-header.php';
 
 <h1 class="h3 mb-4">Paramètres</h1>
 
-<?php if ($saved): ?><div class="alert alert-success">Paramètres enregistrés.</div><?php endif; ?>
+<?php if ($saved): $toasts[] = ['message' => 'Paramètres enregistrés.', 'variant' => 'success']; endif; ?>
 
 <form method="post" class="panel" style="max-width:600px;">
   <?= csrf_field() ?>

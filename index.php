@@ -108,12 +108,4 @@ require __DIR__ . '/includes/site-header.php';
 </section>
 <?php endif; ?>
 
-<section class="zm-cta-banner">
-  <div class="container text-center" data-aos="zoom-in">
-    <p class="zm-eyebrow">◆ Rejoins le mouvement</p>
-    <h2>Prêt à ne <span class="gradient-text">plus douter</span> ?</h2>
-    <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand btn-lg mt-3">Découvrir la collection <i class="bi bi-arrow-right ms-1"></i></a>
-  </div>
-</section>
-
 <?php require __DIR__ . '/includes/site-footer.php'; ?>

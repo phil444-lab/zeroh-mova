@@ -96,9 +96,11 @@ function stripe_create_checkout_session(array $lines, string $successUrl, string
     if ($discountEuros > 0) {
         $coupon = stripe_create_one_time_coupon($discountEuros);
         $params['discounts'][0]['coupon'] = $coupon['id'];
-    } else {
-        $params['allow_promotion_codes'] = false;
     }
+    // Sans remise : on n'envoie PAS allow_promotion_codes. L'API Stripe refuse les
+    // booléens PHP (http_build_query() transforme false en "0" => erreur
+    // "Invalid boolean: 0"). Le paramètre vaut false par défaut côté Stripe,
+    // ce qui est le comportement voulu : les codes promo sont gérés par le site.
 
     return stripe_request('POST', 'checkout/sessions', $params);
 }

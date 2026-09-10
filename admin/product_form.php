@@ -24,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $description = trim($_POST['description'] ?? '');
     $price = (float) str_replace(',', '.', $_POST['price'] ?? '0');
     $costPrice = (float) str_replace(',', '.', $_POST['cost_price'] ?? '0');
+    $weightKg = round(max(0.01, (float) str_replace(',', '.', $_POST['weight_kg'] ?? '0.3')), 3);
     $active = isset($_POST['active']) ? 1 : 0;
 
     if (!$name || $price <= 0) {
@@ -42,12 +43,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
         }
 
         if ($product) {
-            $stmt = $pdo->prepare('UPDATE products SET name=:name, slug=:slug, description=:description, price=:price, cost_price=:cost_price, active=:active WHERE id=:id');
-            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'cost_price' => $costPrice, 'active' => $active, 'id' => $product['id']]);
+            $stmt = $pdo->prepare('UPDATE products SET name=:name, slug=:slug, description=:description, price=:price, cost_price=:cost_price, weight_kg=:weight_kg, active=:active WHERE id=:id');
+            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'cost_price' => $costPrice, 'weight_kg' => $weightKg, 'active' => $active, 'id' => $product['id']]);
             $productId = $product['id'];
         } else {
-            $stmt = $pdo->prepare('INSERT INTO products (name, slug, description, price, cost_price, active) VALUES (:name, :slug, :description, :price, :cost_price, :active)');
-            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'cost_price' => $costPrice, 'active' => $active]);
+            $stmt = $pdo->prepare('INSERT INTO products (name, slug, description, price, cost_price, weight_kg, active) VALUES (:name, :slug, :description, :price, :cost_price, :weight_kg, :active)');
+            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'cost_price' => $costPrice, 'weight_kg' => $weightKg, 'active' => $active]);
             $productId = (int) $pdo->lastInsertId();
         }
 
@@ -101,9 +102,7 @@ require __DIR__ . '/includes/layout-header.php';
 
 <h1 class="h3 mb-4"><?= $product ? 'Modifier ' . e($product['name']) : 'Nouveau produit' ?></h1>
 
-<?php if (!empty($_GET['saved'])): ?>
-  <div class="alert alert-success">Produit enregistré.</div>
-<?php endif; ?>
+<?php if (!empty($_GET['saved'])): $toasts[] = ['message' => 'Produit enregistré.', 'variant' => 'success']; endif; ?>
 <?php if ($error): ?>
   <div class="alert alert-danger"><?= e($error) ?></div>
 <?php endif; ?>
@@ -118,15 +117,20 @@ require __DIR__ . '/includes/layout-header.php';
   <textarea name="description" class="form-control mb-3" rows="4"><?= e($product['description'] ?? $_POST['description'] ?? '') ?></textarea>
 
   <div class="row g-3 mb-3">
-    <div class="col-md-4">
+    <div class="col-md-3">
       <label class="form-label">Prix de vente (€)</label>
       <input type="text" name="price" class="form-control" required value="<?= e((string) ($product['price'] ?? '')) ?>">
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
       <label class="form-label">Coût de revient (€)</label>
       <input type="text" name="cost_price" class="form-control" value="<?= e((string) ($product['cost_price'] ?? '0')) ?>">
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
+      <label class="form-label">Poids (kg)</label>
+      <input type="text" name="weight_kg" class="form-control" value="<?= e((string) ($product['weight_kg'] ?? '0.3')) ?>">
+      <div class="form-text">Utilisé pour les tarifs de livraison (déf. 0,3 kg).</div>
+    </div>
+    <div class="col-md-3">
       <label class="form-label">Statut</label>
       <div class="form-check form-switch mt-2">
         <input class="form-check-input" type="checkbox" name="active" id="activeSwitch" <?= ($product['active'] ?? 1) ? 'checked' : '' ?>>

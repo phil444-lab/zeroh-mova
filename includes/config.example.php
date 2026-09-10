@@ -1,0 +1,77 @@
+<?php
+// Configuration générale du site ZEROH MOVA — EXEMPLE (à copier vers includes/config.php).
+// Ne jamais committer de vraies clés API ici : renseignez vos secrets
+// uniquement dans votre copie locale includes/config.php (ou config.local.php / .env).
+
+// --- Base de données ---
+define('DB_HOST', 'localhost');
+define('DB_NAME', 'zeroh_mova_db');
+define('DB_USER', 'root');
+define('DB_PASS', '');
+
+// --- Site ---
+define('SITE_NOM', 'ZEROH MOVA');
+define('DEVISE', '€');
+define('BASE_URL', '');
+// URL absolue du site, utilisée dans les emails (lien « Suivre ma commande »
+// du reçu). En local, laisse vide : le lien est auto-détecté depuis la requête
+// (http://localhost:8000, sous-dossier, etc.). En production, renseigne
+// l'URL publique, ex : define('SITE_URL', 'https://zerohmova.com');
+define('ORDER_EXPIRY_HOURS', 24);
+define('SITE_URL', '');
+
+// --- Stripe ---
+// Remplace ces valeurs par tes propres clés Stripe (mode test d'abord : https://dashboard.stripe.com/test/apikeys)
+define('STRIPE_SECRET_KEY', 'sk_test_REMPLACE_MOI');
+define('STRIPE_PUBLISHABLE_KEY', 'pk_test_REMPLACE_MOI');
+define('STRIPE_WEBHOOK_SECRET', 'whsec_REMPLACE_MOI');
+
+// --- Expédition ---
+// L'adresse d'expédition (point de départ des colis) est enregistrée en base
+// via Admin → Tarifs de livraison (table settings, clés ship_from_*).
+// Aucune valeur en dur ici : voir includes/functions.php → ship_from_address().
+
+// --- EasyShip (tarifs de livraison temps réel — multi-transporteurs) ---
+// Token de compte : préfixe « sand_ » = sandbox (tarifs illustratifs),
+// préfixe « prod_ » = production (vrais tarifs). Ne jamais exposer côté client.
+define('EASYSHIP_API_TOKEN', 'REMPLACE_MOI');
+
+// Poids par défaut d'un article (kg) quand le produit n'a pas de poids renseigné.
+define('EASYSHIP_DEFAULT_WEIGHT_KG', 0.3);
+
+// Dimensions par défaut du colis (cm) — exigées par l'API pour chaque article.
+define('EASYSHIP_PARCEL_DIMS', ['length' => 30, 'width' => 22, 'height' => 4]);
+
+// Devise de facturation demandée à l'API (le compte EasyShip est en EUR).
+define('EASYSHIP_OUTPUT_CURRENCY', 'EUR');
+
+// --- Shippo (second agrégateur multi-transporteurs, parallèle à EasyShip) ---
+// Préfixe « shippo_test_ » = mode test (tarifs simulés), « shippo_live_ » =
+// production. Doc : docs.goshippo.com. Ne jamais exposer côté client.
+define('SHIPPO_API_TOKEN', 'REMPLACE_MOI');
+
+// --- E-mail (reçus de commande) ---
+define('MAIL_FROM', 'contact@example.com');
+define('MAIL_FROM_NAME', 'ZEROH MOVA');
+define('MAIL_LOGO_PATH', __DIR__ . '/../assets/images/logo.jpeg');
+define('MAIL_BRAND_FONT', __DIR__ . '/../assets/fonts/GravitasOne-Regular.ttf');
+
+// --- SMTP (envoi réel des reçus) ---
+define('SMTP_ENABLED', true);
+define('SMTP_HOST', 'smtp.gmail.com');
+define('SMTP_PORT', 587);
+define('SMTP_USER', 'REMPLACE_MOI');
+define('SMTP_PASS', 'REMPLACE_MOI');
+define('SMTP_SECURE', 'tls');   // 'tls' = STARTTLS (port 587), 'ssl' = implicite (port 465), '' = aucun
+define('SMTP_TIMEOUT', 10);     // secondes
+
+// --- Session ---
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+// --- Erreurs (désactiver display_errors en production) ---
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+
+date_default_timezone_set('Europe/Paris');

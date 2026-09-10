@@ -31,7 +31,7 @@ require __DIR__ . '/includes/layout-header.php';
 
 <h1 class="h3 mb-4">Commande <?= e($order['order_number']) ?></h1>
 
-<?php if ($saved): ?><div class="alert alert-success">Statut mis à jour.</div><?php endif; ?>
+<?php if ($saved): $toasts[] = ['message' => 'Statut mis à jour.', 'variant' => 'success']; endif; ?>
 
 <div class="panel" style="max-width:800px;">
   <p class="mb-1"><strong><?= e($order['full_name']) ?></strong> — <?= e($order['email']) ?> — <?= e($order['phone']) ?></p>
@@ -63,6 +63,9 @@ require __DIR__ . '/includes/layout-header.php';
     <div class="d-flex justify-content-between text-success small"><span>Remise</span><span>&minus;<?= format_prix((float) $order['discount_amount']) ?></span></div>
   <?php endif; ?>
   <div class="d-flex justify-content-between text-secondary small mb-2"><span>Livraison</span><span><?= format_prix((float) $order['shipping_fee']) ?></span></div>
+  <?php if (!empty($order['shipping_service']) || !empty($order['shipping_carrier'])): ?>
+    <div class="d-flex justify-content-between text-secondary small mb-2"><span>Transporteur</span><span><?= e(trim(($order['shipping_carrier'] ?? '') . ' — ' . ($order['shipping_service'] ?? ''), ' —')) ?></span></div>
+  <?php endif; ?>
   <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2" style="border-color:var(--zm-border) !important; color:var(--zm-orange);"><span>Total</span><span><?= format_prix((float) $order['total']) ?></span></div>
 
   <form method="post" class="mt-4 d-flex gap-2 align-items-center">

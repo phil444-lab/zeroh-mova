@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+expire_stale_orders(); // annule les commandes en attente expirées (throttlé 1x/h)
 $titre_page = 'Tableau de bord — Admin';
 $active_nav = 'dashboard';
 
@@ -29,7 +30,7 @@ require __DIR__ . '/includes/layout-header.php';
     <i class="bi bi-exclamation-triangle-fill fs-4"></i>
     <div>
       <strong><?= count($lowStock) ?> taille(s) en stock bas.</strong>
-      <a href="<?= BASE_URL ?>/admin/products.php" class="text-decoration-underline" style="color:#f28b96;">Voir les produits →</a>
+      <a href="<?= BASE_URL ?>/admin/products.php" class="text-decoration-underline" style="color:#f28b96;">Voir les produits <i class="bi bi-arrow-right"></i></a>
     </div>
   </div>
 <?php endif; ?>
@@ -108,7 +109,7 @@ require __DIR__ . '/includes/layout-header.php';
             <td><?= date('d/m/Y H:i', strtotime($o['created_at'])) ?></td>
             <td><span class="badge-status <?= badge_couleur_statut($o['status']) ?>"><?= libelle_statut($o['status']) ?></span></td>
             <td><?= format_prix((float) $o['total']) ?></td>
-            <td><a href="<?= BASE_URL ?>/admin/order_view.php?id=<?= (int) $o['id'] ?>" class="text-decoration-none" style="color:var(--zm-orange);">Voir →</a></td>
+            <td><a href="<?= BASE_URL ?>/admin/order_view.php?id=<?= (int) $o['id'] ?>" class="text-decoration-none" style="color:var(--zm-orange);">Voir <i class="bi bi-arrow-right"></i></a></td>
           </tr>
         <?php endforeach; ?>
         <?php if (empty($recentOrders)): ?>

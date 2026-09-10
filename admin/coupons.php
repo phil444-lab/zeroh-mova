@@ -47,7 +47,7 @@ require __DIR__ . '/includes/layout-header.php';
   <button class="btn btn-brand" onclick="openCouponModal()"><i class="bi bi-plus-lg"></i> Nouveau code</button>
 </div>
 
-<?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
+<?php if ($error): $toasts[] = ['message' => e($error), 'variant' => 'danger', 'delay' => 6000]; endif; ?>
 
 <div class="panel">
   <div class="table-responsive">

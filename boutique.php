@@ -21,7 +21,7 @@ require __DIR__ . '/includes/site-header.php';
           $img = $images[0]['path'] ?? null;
           $imgAlt = $images[1]['path'] ?? null;
         ?>
-        <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="<?= $i * 50 ?>">
+        <div class="col-sm-6 col-lg-3" data-aos="fade-up" data-aos-delay="<?= $i * 50 ?>">
           <div class="zm-card" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
             <a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="zm-thumb">
               <?php if ($img): ?>
@@ -41,7 +41,6 @@ require __DIR__ . '/includes/site-header.php';
                 <?php endforeach; ?>
               </div>
               <button type="button" class="btn btn-brand btn-sm w-100" data-add-btn disabled>Ajouter au panier</button>
-              <div class="mini-msg"></div>
             </div>
           </div>
         </div>
