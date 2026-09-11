@@ -1,0 +1,9 @@
+.git
+.gitignore
+.env.local
+*.log
+node_modules
+.DS_Store
+.vscode
+.idea
+mysql_data
