@@ -3,7 +3,7 @@ require_once __DIR__ . '/../includes/functions.php';
 $titre_page = 'Connexion — ' . SITE_NOM;
 
 if (is_customer_logged_in()) {
-    redirect(BASE_URL . '/account/dashboard.php');
+    redirect(BASE_URL . '/index.php');
 }
 
 $error = null;
@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
 
     if ($customer && password_verify($password, $customer['password_hash'])) {
         $_SESSION['customer_id'] = (int) $customer['id'];
-        redirect(BASE_URL . '/account/dashboard.php');
+        redirect(BASE_URL . '/index.php');
     } else {
         $error = "Email ou mot de passe incorrect.";
     }

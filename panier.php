@@ -62,6 +62,19 @@ $freeShipping = is_free_shipping($total);
 $customer = current_customer();
 $coupon = $_SESSION['coupon'] ?? null;
 
+// Charger les adresses sauvegardées du client
+$addresses = [];
+if ($customer) {
+    $stmt = db()->prepare(
+        'SELECT id, label, full_name, phone, address, district, city, postal_code, country, is_default
+        FROM customer_addresses
+        WHERE customer_id = :cid
+        ORDER BY is_default DESC, created_at DESC'
+    );
+    $stmt->execute(['cid' => $customer['id']]);
+    $addresses = $stmt->fetchAll();
+}
+
 $error = $_SESSION['checkout_error'] ?? null;
 unset($_SESSION['checkout_error']);
 $couponError = $_SESSION['coupon_error'] ?? null;
@@ -149,50 +162,159 @@ require __DIR__ . '/includes/site-header.php';
         <form method="post" action="<?= BASE_URL ?>/api/create_checkout.php" class="mt-4">
           <?= csrf_field() ?>
 
-          <label class="form-label">Nom complet</label>
-          <input type="text" name="full_name" class="form-control mb-3" required value="<?= e($customer['name'] ?? '') ?>">
+          <!-- Sélection du type de livraison -->
+          <?php if (!empty($addresses)): ?>
+            <div class="mb-4">
+              <label class="form-label fw-bold mb-3">Adresse de livraison</label>
+              <div class="btn-group w-100 mb-4" role="group">
+                <input type="radio" class="btn-check" name="address_choice" id="use-saved" value="saved" checked>
+                <label class="btn btn-outline-brand" for="use-saved">
+                  <i class="bi bi-check-circle me-2"></i>Utiliser l'adresse sauvegardée
+                </label>
 
-          <label class="form-label">Email</label>
-          <input type="email" name="email" class="form-control mb-3" required value="<?= e($customer['email'] ?? '') ?>">
+                <input type="radio" class="btn-check" name="address_choice" id="use-other" value="other">
+                <label class="btn btn-outline-brand" for="use-other">
+                  <i class="bi bi-pencil me-2"></i>Utiliser une autre adresse
+                </label>
+              </div>
 
-          <label class="form-label">Téléphone</label>
-          <input type="tel" name="phone" class="form-control mb-3" required value="<?= e($customer['phone'] ?? '') ?>">
+              <!-- Affichage adresse sauvegardée -->
+              <div id="saved-address-display" class="mb-4" style="background:rgba(46,160,67,0.1); border:1px solid rgba(46,160,67,0.3); border-radius:8px; padding:16px;">
+                <?php $addr = $addresses[0]; ?>
+                <div class="mb-2">
+                  <strong style="color:var(--zm-orange);"><?= e($addr['label']) ?></strong>
+                </div>
+                <div class="small">
+                  <div><?= e($addr['full_name']) ?></div>
+                  <div><?= e($addr['address']) ?></div>
+                  <div><?= e($addr['postal_code']) ?> <?= e($addr['city']) ?>, <?= e($addr['country']) ?></div>
+                  <div class="mt-2 text-secondary"><?= e($addr['phone']) ?></div>
+                </div>
+              </div>
 
-          <label class="form-label">Adresse de livraison</label>
-          <input type="text" name="address" class="form-control mb-3" required>
-
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <label class="form-label">Pays</label>
-              <input type="text" name="country" id="ship-country" class="form-control" required value="<?= e($customer['country'] ?? '') ?>">
+              <!-- Hidden radio pour la sauvegarde du formulaire -->
+              <input type="hidden" name="address_id" id="address_id_hidden" value="<?= $addresses[0]['id'] ?>">
+              <?php foreach ($addresses as $addr): ?>
+                <input type="hidden" class="address-data" data-id="<?= $addr['id'] ?>"
+                       data-full-name="<?= e($addr['full_name']) ?>"
+                       data-phone="<?= e($addr['phone']) ?>"
+                       data-address="<?= e($addr['address']) ?>"
+                       data-city="<?= e($addr['city']) ?>"
+                       data-postal="<?= e($addr['postal_code']) ?>"
+                       data-country="<?= e($addr['country']) ?>">
+              <?php endforeach; ?>
             </div>
-            <div class="col-6">
-              <label class="form-label">Ville</label>
-              <input type="text" name="city" id="ship-city" class="form-control" required>
+          <?php endif; ?>
+
+          <!-- Formulaire adresse -->
+          <div id="address-form">
+            <label class="form-label">Nom complet du destinataire <span class="text-danger">*</span></label>
+            <input type="text" name="full_name" id="full-name-input" class="form-control mb-3" required value="<?= e($customer['name'] ?? '') ?>">
+
+            <label class="form-label">Email <span class="text-danger">*</span></label>
+            <input type="email" name="email" class="form-control mb-3" required value="<?= e($customer['email'] ?? '') ?>">
+
+            <label class="form-label">Téléphone <span class="text-danger">*</span></label>
+            <input type="tel" name="phone" id="phone-input" class="form-control mb-3" required value="<?= e($customer['phone'] ?? '') ?>">
+
+            <label class="form-label">Adresse de livraison <span class="text-danger">*</span></label>
+            <input type="text" name="address" id="address-input" class="form-control mb-3" required>
+
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label">Pays <span class="text-danger">*</span></label>
+                <input type="text" name="country" id="ship-country" class="form-control" required value="<?= e($customer['country'] ?? 'France') ?>">
+              </div>
+              <div class="col-6">
+                <label class="form-label">Ville <span class="text-danger">*</span></label>
+                <input type="text" name="city" id="ship-city" class="form-control" required>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label" for="ship-postal">Code postal <span class="text-danger">*</span></label>
+                <input type="text" name="postal_code" id="ship-postal" class="form-control"<?= $freeShipping ? '' : ' required' ?>>
+              </div>
             </div>
           </div>
 
-          <div class="row g-2 mb-2">
-            <div class="col-6">
-              <label class="form-label">État / Province <span class="text-secondary">(Optionnel)</span></label>
-              <input type="text" name="state" id="ship-state" class="form-control">
-            </div>
-            <div class="col-6">
-              <label class="form-label">Quartier <span class="text-secondary">(optionnel)</span></label>
-              <input type="text" name="district" class="form-control">
-            </div>
-          </div>
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <label class="form-label" for="ship-postal">Code postal <span class="text-secondary" id="ship-postal-hint"><?= $freeShipping ? '(optionnel — livraison offerte)' : '(requis)' ?></span></label>
-              <input type="text" name="postal_code" id="ship-postal" class="form-control"<?= $freeShipping ? '' : ' required' ?>>
-            </div>
-          </div>
           <input type="hidden" name="shipping_fee_applied" id="shipping-fee-applied" value="">
            <button type="button" id="checkout-btn" data-state="apply" class="btn btn-brand w-100 btn-lg" disabled>Appliquer les frais</button>
            <p class="small text-secondary mt-2 mb-0 text-center" id="shipping-hint"></p>
           <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Paiement sécurisé par Stripe. Aucun compte requis.</p>
         </form>
+
+        <script>
+        function fillAddressFromData(data) {
+          if (data) {
+            document.getElementById('full-name-input').value = data.dataset.fullName;
+            document.getElementById('phone-input').value = data.dataset.phone;
+            document.getElementById('address-input').value = data.dataset.address;
+            document.getElementById('ship-city').value = data.dataset.city;
+            document.getElementById('ship-postal').value = data.dataset.postal;
+            document.getElementById('ship-country').value = data.dataset.country;
+          }
+        }
+
+        function clearAddressFields() {
+          document.getElementById('full-name-input').value = '';
+          document.getElementById('phone-input').value = '';
+          document.getElementById('address-input').value = '';
+          document.getElementById('ship-city').value = '';
+          document.getElementById('ship-postal').value = '';
+          document.getElementById('ship-country').value = '';
+        }
+
+        // Gestion des deux options
+        const useSavedBtn = document.getElementById('use-saved');
+        const useOtherBtn = document.getElementById('use-other');
+        const savedDisplay = document.getElementById('saved-address-display');
+        const addressForm = document.getElementById('address-form');
+
+        function disableAddressFields(disabled) {
+          document.querySelectorAll('#address-form input, #address-form select').forEach(field => {
+            field.disabled = disabled;
+            if (disabled) {
+              field.style.opacity = '0.6';
+              field.style.cursor = 'not-allowed';
+            } else {
+              field.style.opacity = '1';
+              field.style.cursor = 'auto';
+            }
+          });
+        }
+
+        if (useSavedBtn && useOtherBtn) {
+          useSavedBtn.addEventListener('change', () => {
+            if (useSavedBtn.checked) {
+              savedDisplay.style.display = 'block';
+              addressForm.style.display = 'none';
+              disableAddressFields(true);
+              // Pré-remplir avec l'adresse sauvegardée
+              const savedData = document.querySelector('.address-data');
+              if (savedData) {
+                fillAddressFromData(savedData);
+              }
+            }
+          });
+
+          useOtherBtn.addEventListener('change', () => {
+            if (useOtherBtn.checked) {
+              savedDisplay.style.display = 'none';
+              addressForm.style.display = 'block';
+              disableAddressFields(false);
+              clearAddressFields();
+            }
+          });
+        }
+
+        // Pré-remplir au chargement
+        const savedData = document.querySelector('.address-data');
+        if (savedData) {
+          fillAddressFromData(savedData);
+        }
+        </script>
       </div>
     </div>
   </div>

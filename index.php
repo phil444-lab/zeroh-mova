@@ -3,7 +3,19 @@ require_once __DIR__ . '/includes/functions.php';
 $titre_page = 'ZEROH MOVA — Zéro excuse, zéro doute';
 $featured = array_slice(get_products(), 0, 3);
 require __DIR__ . '/includes/site-header.php';
+
+$registerWarning = $_SESSION['register_warning'] ?? null;
+unset($_SESSION['register_warning']);
 ?>
+
+<?php if ($registerWarning): ?>
+  <div class="container mt-3">
+    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+      <i class="bi bi-exclamation-triangle"></i> <?= e($registerWarning) ?>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  </div>
+<?php endif; ?>
 
 <section class="zm-hero zm-hero-video">
   <video class="zm-hero-video-bg" autoplay muted loop playsinline poster="<?= BASE_URL ?>/assets/images/logo.jpeg">
