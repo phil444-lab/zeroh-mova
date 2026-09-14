@@ -187,6 +187,17 @@ function easyship_origin_address(): array
 {
     $from = function_exists('ship_from_address') ? ship_from_address() : [];
 
+    // Fallback sur les constantes config.php
+    if (empty($from)) {
+        $from = [
+            'name' => defined('SITE_NOM') ? SITE_NOM : '',
+            'address_line1' => defined('SHIP_FROM_ADDRESS') ? SHIP_FROM_ADDRESS : '',
+            'city' => defined('SHIP_FROM_CITY') ? SHIP_FROM_CITY : '',
+            'postal_code' => defined('SHIP_FROM_POSTAL_CODE') ? SHIP_FROM_POSTAL_CODE : '',
+            'country_code' => defined('SHIP_FROM_COUNTRY') ? SHIP_FROM_COUNTRY : '',
+        ];
+    }
+
     return [
         'name'          => (string) ($from['name'] ?? (defined('SITE_NOM') ? SITE_NOM : '')),
         'phone'         => (string) ($from['phone'] ?? ''),

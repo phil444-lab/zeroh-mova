@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/shipping.php';
+require_once __DIR__ . '/../includes/google_maps.php';
 
 // ---------------------------------------------------------------------
 // Citation de livraison temps réel (page panier) — EasyShip.
@@ -38,6 +39,15 @@ if ($city === '' || $postalCode === '' || $countryInput === '') {
 }
 if ($country === '') {
     quote_response(['ok' => false, 'error' => 'Pays non reconnu (« ' . $countryInput . ' »). Utilise son nom (ex. Bénin) ou un code à 2 lettres (ex. BJ).']);
+}
+
+// Valider l'adresse avec Google Maps
+$address = trim($_POST['address'] ?? '');
+if ($address !== '') {
+    $addressCheck = validate_address($address, $city, $postalCode, $countryInput);
+    if (!$addressCheck['valid']) {
+        quote_response(['ok' => false, 'error' => $addressCheck['error'] ?? 'Adresse invalide.']);
+    }
 }
 
 $subtotal = cart_subtotal();

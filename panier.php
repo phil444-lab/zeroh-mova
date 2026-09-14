@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
 
+// Initialiser le token CSRF en session
+csrf_token();
+
 // Retour de paiement (Stripe) : on récupère la commande mémorisée à la
 // création de la session pour déterminer quoi faire du panier.
 //  - payée → on vide panier + coupon (une seule fois).
@@ -207,7 +210,7 @@ require __DIR__ . '/includes/site-header.php';
           <?php endif; ?>
 
           <!-- Formulaire adresse -->
-          <div id="address-form">
+          <div id="address-form" style="display: none;">
             <label class="form-label">Nom complet du destinataire <span class="text-danger">*</span></label>
             <input type="text" name="full_name" id="full-name-input" class="form-control mb-3" required value="<?= e($customer['name'] ?? '') ?>">
 
@@ -240,12 +243,53 @@ require __DIR__ . '/includes/site-header.php';
           </div>
 
           <input type="hidden" name="shipping_fee_applied" id="shipping-fee-applied" value="">
-           <button type="button" id="checkout-btn" data-state="apply" class="btn btn-brand w-100 btn-lg" disabled>Appliquer les frais</button>
+           <button type="button" id="checkout-btn" data-state="apply" class="btn btn-brand w-100 btn-lg" disabled>Renseigne ton adresse</button>
            <p class="small text-secondary mt-2 mb-0 text-center" id="shipping-hint"></p>
           <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Paiement sécurisé par Stripe. Aucun compte requis.</p>
         </form>
 
         <script>
+        // Google Places Autocomplete
+        function initAddressAutocomplete(inputId) {
+          const input = document.getElementById(inputId);
+          if (!input || typeof google === 'undefined') return;
+
+          const autocomplete = new google.maps.places.Autocomplete(input, {
+            types: ['geocode'],
+            language: 'fr'
+          });
+
+          autocomplete.addListener('place_changed', () => {
+            const place = autocomplete.getPlace();
+            if (!place.geometry) return;
+
+            let address = '', city = '', postalCode = '', country = '';
+
+            place.address_components?.forEach(component => {
+              const types = component.types;
+              if (types.includes('street_number')) {
+                address = component.long_name + ' ' + address;
+              } else if (types.includes('route')) {
+                address += component.long_name;
+              } else if (types.includes('postal_town') || types.includes('locality')) {
+                city = component.long_name;
+              } else if (types.includes('postal_code')) {
+                postalCode = component.long_name;
+              } else if (types.includes('country')) {
+                country = component.long_name;
+              }
+            });
+
+            document.getElementById('address-input').value = address.trim();
+            document.getElementById('ship-city').value = city;
+            document.getElementById('ship-postal').value = postalCode;
+            document.getElementById('ship-country').value = country;
+
+            // Déclencher le calcul automatique
+            setTimeout(calculateShippingAuto, 300);
+          });
+        }
+
         function fillAddressFromData(data) {
           if (data) {
             document.getElementById('full-name-input').value = data.dataset.fullName;
@@ -266,12 +310,6 @@ require __DIR__ . '/includes/site-header.php';
           document.getElementById('ship-country').value = '';
         }
 
-        // Gestion des deux options
-        const useSavedBtn = document.getElementById('use-saved');
-        const useOtherBtn = document.getElementById('use-other');
-        const savedDisplay = document.getElementById('saved-address-display');
-        const addressForm = document.getElementById('address-form');
-
         function disableAddressFields(disabled) {
           document.querySelectorAll('#address-form input, #address-form select').forEach(field => {
             field.disabled = disabled;
@@ -285,16 +323,99 @@ require __DIR__ . '/includes/site-header.php';
           });
         }
 
+        // Auto-calcul des frais de livraison avec debounce
+        let shippingDebounceTimer = null;
+        const shippingFields = ['ship-country', 'ship-city', 'ship-postal'];
+
+        function calculateShippingAuto() {
+          const country = document.getElementById('ship-country').value.trim();
+          const city = document.getElementById('ship-city').value.trim();
+          const postalCode = document.getElementById('ship-postal').value.trim();
+
+          if (!country || !city || !postalCode) {
+            return;
+          }
+
+          const shippingBtn = document.getElementById('checkout-btn');
+          const shippingHint = document.getElementById('shipping-hint');
+
+          shippingBtn.disabled = true;
+          shippingBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Calcul...';
+          shippingHint.textContent = '';
+
+          const formData = new FormData();
+          formData.append('csrf_token', document.querySelector('input[name="csrf_token"]').value);
+          formData.append('country', country);
+          formData.append('city', city);
+          formData.append('postal_code', postalCode);
+          formData.append('full_name', document.getElementById('full-name-input').value);
+          formData.append('address', document.getElementById('address-input').value);
+          formData.append('phone', document.getElementById('phone-input').value);
+          formData.append('state', '');
+
+          fetch('<?= BASE_URL ?>/api/shipping_quote.php', {
+            method: 'POST',
+            body: formData
+          })
+          .then(r => r.json())
+          .then(data => {
+            console.log('[SHIPPING RESPONSE]', data);
+            if (data.ok) {
+              document.getElementById('sum-shipping').textContent = data.shipping ? '<?= DEVISE ?> ' + parseFloat(data.shipping).toFixed(2) : '—';
+              document.getElementById('sum-total').textContent = '<?= DEVISE ?> ' + parseFloat(data.total).toFixed(2);
+
+              if (data.carrier) {
+                document.getElementById('shipping-carrier').textContent = data.carrier;
+                document.getElementById('shipping-carrier').style.display = 'block';
+              }
+
+              document.getElementById('shipping-fee-applied').value = data.shipping || '';
+              shippingBtn.disabled = false;
+              shippingBtn.innerHTML = '<i class="bi bi-check-circle me-2"></i>Passer au paiement';
+              shippingBtn.dataset.state = 'pay';
+            } else {
+              shippingBtn.disabled = false;
+              shippingBtn.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>Erreur calcul';
+              const errorMsg = data.error || 'Erreur lors du calcul';
+              shippingHint.innerHTML = '<strong style="color:#dc3545; font-size:0.95rem;">⚠️ ' + errorMsg + '</strong>';
+            }
+          })
+          .catch(err => {
+            console.error(err);
+            shippingBtn.disabled = false;
+            shippingBtn.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>Erreur';
+            shippingHint.textContent = 'Erreur réseau. Réessaie.';
+            shippingHint.style.color = '#dc3545';
+          });
+        }
+
+        shippingFields.forEach(fieldId => {
+          const field = document.getElementById(fieldId);
+          if (field) {
+            field.addEventListener('blur', () => {
+              clearTimeout(shippingDebounceTimer);
+              shippingDebounceTimer = setTimeout(calculateShippingAuto, 300);
+            });
+          }
+        });
+
+        // Gestion des deux options (attendre que le DOM soit chargé)
+        document.addEventListener('DOMContentLoaded', () => {
+        const useSavedBtn = document.getElementById('use-saved');
+        const useOtherBtn = document.getElementById('use-other');
+        const savedDisplay = document.getElementById('saved-address-display');
+        const addressForm = document.getElementById('address-form');
+
         if (useSavedBtn && useOtherBtn) {
           useSavedBtn.addEventListener('change', () => {
             if (useSavedBtn.checked) {
               savedDisplay.style.display = 'block';
               addressForm.style.display = 'none';
               disableAddressFields(true);
-              // Pré-remplir avec l'adresse sauvegardée
               const savedData = document.querySelector('.address-data');
               if (savedData) {
                 fillAddressFromData(savedData);
+                setTimeout(calculateShippingAuto, 100);
               }
             }
           });
@@ -305,15 +426,37 @@ require __DIR__ . '/includes/site-header.php';
               addressForm.style.display = 'block';
               disableAddressFields(false);
               clearAddressFields();
+              document.getElementById('sum-shipping').textContent = '—';
+              document.getElementById('shipping-fee-applied').value = '';
+              document.getElementById('checkout-btn').disabled = true;
+              document.getElementById('checkout-btn').innerHTML = 'Renseigne ton adresse';
             }
           });
         }
 
-        // Pré-remplir au chargement
+        // Initialiser l'autocomplete
+        if (document.getElementById('address-input')) {
+          initAddressAutocomplete('address-input');
+        }
+
+        // Pré-remplir et calculer au chargement
         const savedData = document.querySelector('.address-data');
         if (savedData) {
           fillAddressFromData(savedData);
+          setTimeout(calculateShippingAuto, 100);
         }
+
+        // Gestion du clic sur le bouton de paiement
+        const checkoutBtn = document.getElementById('checkout-btn');
+        if (checkoutBtn) {
+          checkoutBtn.addEventListener('click', () => {
+            if (checkoutBtn.dataset.state === 'pay') {
+              // Soumettre le formulaire
+              document.querySelector('form[action$="create_checkout.php"]').submit();
+            }
+          });
+        }
+        });
         </script>
       </div>
     </div>

@@ -3,8 +3,18 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/stripe.php';
 require_once __DIR__ . '/../includes/shipping.php';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify($_POST['csrf_token'] ?? null)) {
-    redirect(BASE_URL . '/panier.php');
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    die('❌ Méthode non autorisée (attendu POST)');
+}
+
+$csrf_from_post = $_POST['csrf_token'] ?? null;
+$csrf_from_session = $_SESSION['csrf_token'] ?? null;
+
+if (!csrf_verify($csrf_from_post)) {
+    die('<h1 style="color:red;">❌ TOKEN CSRF INVALIDE</h1>' .
+        '<p>POST: ' . ($csrf_from_post ? substr($csrf_from_post, 0, 10) . '...' : 'ABSENT') . '</p>' .
+        '<p>SESSION: ' . ($csrf_from_session ? substr($csrf_from_session, 0, 10) . '...' : 'ABSENT') . '</p>' .
+        '<p><a href="' . BASE_URL . '/panier.php">Retour au panier</a></p>');
 }
 
 $lines = cart_lines();
@@ -213,44 +223,12 @@ try {
     redirect(BASE_URL . '/panier.php');
 }
 
-$stripeLines = [];
-foreach ($lines as $line) {
-    $stripeLines[] = [
-        'name' => $line['name'] . ' — Taille ' . $line['size'],
-        'unit_price' => $line['price'],
-        'quantity' => $line['qty'],
-    ];
-}
-if ($shipping > 0) {
-    $stripeLines[] = ['name' => 'Livraison', 'unit_price' => $shipping, 'quantity' => 1];
-}
+// Mémorise la commande en attente de paiement : si le client revient sur
+// le panier après avoir payé sans passer par la page Confirmation, le
+// panier sera vidé à ce moment-là (voir panier.php).
+$_SESSION['pending_order'] = $orderNumber;
 
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
-$origin = $protocol . $_SERVER['HTTP_HOST'] . BASE_URL;
-
-try {
-    $session = stripe_create_checkout_session(
-        $stripeLines,
-        $origin . '/confirmation.php?session_id={CHECKOUT_SESSION_ID}&order=' . urlencode($orderNumber),
-        $origin . '/panier.php',
-        $email,
-        $discount
-    );
-
-    $update = $pdo->prepare('UPDATE orders SET stripe_session_id = :sid WHERE id = :id');
-    $update->execute(['sid' => $session['id'], 'id' => $orderId]);
-
-    // Mémorise la commande en attente de paiement : si le client revient sur
-    // le panier après avoir payé sans passer par la page Confirmation, le
-    // panier sera vidé à ce moment-là (voir panier.php).
-    $_SESSION['pending_order'] = $orderNumber;
-
-    // IMPORTANT : le panier n'est PAS vidé ici. Le client peut revenir de
-    // Stripe sans avoir payé (« Retour ») — dans ce cas il doit retrouver son
-    // panier intact. Le panier n'est vidé qu'à la confirmation effective du
-    // paiement (confirmation.php ou panier.php si la commande est payée).
-    redirect($session['url']);
-} catch (StripeException $e) {
-    $_SESSION['checkout_error'] = 'Paiement momentanément indisponible : ' . $e->getMessage();
-    redirect(BASE_URL . '/panier.php');
-}
+// IMPORTANT : le panier n'est PAS vidé ici. Le client peut revenir sans
+// avoir payé — dans ce cas il doit retrouver son panier intact. Le panier
+// n'est vidé qu'à la confirmation effective du paiement (confirmation.php).
+redirect(BASE_URL . '/payment-method.php?order=' . urlencode($orderNumber));

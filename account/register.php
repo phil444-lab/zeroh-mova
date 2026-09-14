@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/google_maps.php';
 $titre_page = 'Créer un compte — ' . SITE_NOM;
 
 if (is_customer_logged_in()) {
@@ -20,7 +21,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
 
     if (!$name || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 6) {
         $error = "Merci de renseigner un nom, un email valide et un mot de passe d'au moins 6 caractères.";
-    } else {
+    } elseif ($address !== '' && ($city !== '' || $postal_code !== '' || $country !== 'France')) {
+        // Valider l'adresse si au moins un champ est rempli
+        $addressCheck = validate_address($address, $city, $postal_code, $country);
+        if (!$addressCheck['valid']) {
+            $error = $addressCheck['error'] ?? 'Adresse invalide.';
+        }
+    }
+
+    if (!$error) {
         $stmt = db()->prepare('SELECT id FROM customers WHERE email = :email');
         $stmt->execute(['email' => $email]);
         if ($stmt->fetch()) {
@@ -111,7 +120,7 @@ require __DIR__ . '/../includes/site-header.php';
       </div>
 
       <label class="form-label">Adresse <span class="text-danger">*</span> <span class="text-secondary" style="font-weight:normal;">(pour sauvegarder)</span></label>
-      <input type="text" name="address" class="form-control mb-3" value="<?= e($_POST['address'] ?? '') ?>" placeholder="Rue, avenue...">
+      <input type="text" name="address" id="register-address-input" class="form-control mb-3" value="<?= e($_POST['address'] ?? '') ?>" placeholder="Rue, avenue...">
 
       <div class="row g-2 mb-3">
         <div class="col-6">
@@ -132,5 +141,47 @@ require __DIR__ . '/../includes/site-header.php';
     <p class="mt-3 small">Déjà un compte ? <a href="<?= BASE_URL ?>/account/login.php" class="text-decoration-none" style="color:var(--zm-orange);">Se connecter</a></p>
   </div>
 </div>
+
+<script>
+// Google Places Autocomplete pour l'inscription
+function initRegisterAddressAutocomplete() {
+  const input = document.getElementById('register-address-input');
+  if (!input || typeof google === 'undefined') return;
+
+  const autocomplete = new google.maps.places.Autocomplete(input, {
+    types: ['geocode'],
+    language: 'fr'
+  });
+
+  autocomplete.addListener('place_changed', () => {
+    const place = autocomplete.getPlace();
+    if (!place.geometry) return;
+
+    let address = '', city = '', postalCode = '', country = 'France';
+
+    place.address_components?.forEach(component => {
+      const types = component.types;
+      if (types.includes('street_number')) {
+        address = component.long_name + ' ' + address;
+      } else if (types.includes('route')) {
+        address += component.long_name;
+      } else if (types.includes('postal_town') || types.includes('locality')) {
+        city = component.long_name;
+      } else if (types.includes('postal_code')) {
+        postalCode = component.long_name;
+      } else if (types.includes('country')) {
+        country = component.long_name;
+      }
+    });
+
+    document.querySelector('input[name="address"]').value = address.trim();
+    document.querySelector('input[name="city"]').value = city;
+    document.querySelector('input[name="postal_code"]').value = postalCode;
+    document.querySelector('input[name="country"]').value = country;
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initRegisterAddressAutocomplete);
+</script>
 
 <?php require __DIR__ . '/../includes/site-footer.php'; ?>

@@ -109,3 +109,48 @@ function stripe_retrieve_session(string $sessionId): array
 {
     return stripe_request('GET', 'checkout/sessions/' . urlencode($sessionId));
 }
+
+function stripe_verify_webhook_signature(string $payload, string $sig_header): array
+{
+    if (!defined('STRIPE_WEBHOOK_SECRET') || STRIPE_WEBHOOK_SECRET === '' || str_contains(STRIPE_WEBHOOK_SECRET, 'REMPLACE_MOI')) {
+        throw new StripeException('STRIPE_WEBHOOK_SECRET non configuré');
+    }
+
+    if (empty($sig_header)) {
+        throw new StripeException('En-tête de signature manquant');
+    }
+
+    // Format: t=timestamp,v1=signature
+    $parts = [];
+    foreach (explode(',', $sig_header) as $part) {
+        [$key, $value] = explode('=', $part, 2) + [1 => null];
+        $parts[$key] = $value;
+    }
+
+    $timestamp = $parts['t'] ?? null;
+    $signature = $parts['v1'] ?? null;
+
+    if (!$timestamp || !$signature) {
+        throw new StripeException('Format de signature invalide');
+    }
+
+    // Vérifier que le timestamp n'est pas trop ancien (5 minutes)
+    if (time() - (int) $timestamp > 300) {
+        throw new StripeException('Signature expirée (plus de 5 minutes)');
+    }
+
+    // Vérifier la signature HMAC
+    $signed_content = $timestamp . '.' . $payload;
+    $expected_sig = hash_hmac('sha256', $signed_content, STRIPE_WEBHOOK_SECRET);
+
+    if ($expected_sig !== $signature) {
+        throw new StripeException('Signature invalide');
+    }
+
+    $event = json_decode($payload, true);
+    if (!$event) {
+        throw new StripeException('Payload JSON invalide');
+    }
+
+    return $event;
+}

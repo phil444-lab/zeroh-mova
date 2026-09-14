@@ -32,6 +32,9 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
 
 <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=22">
 <link rel="icon" href="<?= BASE_URL ?>/assets/images/logo.jpeg">
+<?php if (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== 'REMPLACE_MOI'): ?>
+<script src="https://maps.googleapis.com/maps/api/js?key=<?= htmlspecialchars(GOOGLE_MAPS_API_KEY, ENT_QUOTES) ?>&libraries=places&language=fr"></script>
+<?php endif; ?>
 </head>
 <body>
 
