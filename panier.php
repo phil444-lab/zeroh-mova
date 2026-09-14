@@ -410,7 +410,7 @@ require __DIR__ . '/includes/site-header.php';
           useSavedBtn.addEventListener('change', () => {
             if (useSavedBtn.checked) {
               savedDisplay.style.display = 'block';
-              addressForm.style.display = 'none';
+              addressForm.style.display = 'block';  // Garder visible pour soumettre
               disableAddressFields(true);
               const savedData = document.querySelector('.address-data');
               if (savedData) {
