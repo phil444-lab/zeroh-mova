@@ -39,18 +39,18 @@ if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$phone || !$add
 $subtotal = cart_subtotal();
 $discount = cart_discount($subtotal);
 // Livraison : 100 % temps réel EasyShip — aucun forfait fixe, ni ici ni en
-// repli. La livraison offerte (net >= seuil des Réglages, frais = 0 €) est
-// l'unique cas sans appel API. Le montant est calculé ci-dessous par l'API
-// et ajouté au total payé via Stripe.
+// repli. is_free_shipping() renvoie false, SAUF masquage temporaire des frais
+// (ZM_SHIPPING_ENABLED = false dans includes/config.php — tests de paiement) :
+// la livraison est alors traitée comme offerte (0 €, aucun appel API, code
+// postal non requis). Sinon le montant est calculé par l'API et ajouté au
+// total payé via Stripe.
 $net = max(0, $subtotal - $discount);
 $freeShipping = is_free_shipping($net);
 $shipping = 0.0;
 $total = $net;
 $couponCode = $_SESSION['coupon']['code'] ?? null;
 
-// Code postal requis UNIQUEMENT si la livraison n'est pas offerte (il sert
-// au calcul des frais temps réel). En cas de livraison offerte, il est
-// optionnel — le client peut payer directement (champ hidden = "free").
+// Code postal requis : il sert au calcul des frais temps réel.
 if (!$freeShipping && $postalCode === '') {
     $_SESSION['checkout_error'] = 'Code postal requis pour calculer les frais de livraison.';
     redirect(BASE_URL . '/panier.php');

@@ -9,12 +9,8 @@ unset($_SESSION['register_warning']);
 ?>
 
 <?php if ($registerWarning): ?>
-  <div class="container mt-3">
-    <div class="alert alert-warning alert-dismissible fade show" role="alert">
-      <i class="bi bi-exclamation-triangle"></i> <?= e($registerWarning) ?>
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-  </div>
+  <?php // Message flash serveur rendu en toast (data-zm-flash, voir main.js). ?>
+  <div data-zm-flash="<?= e($registerWarning) ?>" data-zm-flash-type="warning" hidden></div>
 <?php endif; ?>
 
 <section class="zm-hero zm-hero-video">

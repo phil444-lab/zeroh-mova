@@ -127,7 +127,7 @@ require __DIR__ . '/includes/site-header.php';
           <input type="email" name="email" class="form-control mb-4" placeholder="<?= $customer ? 'Uniquement pour une commande invité' : '' ?>" <?= $customer ? '' : 'required' ?> value="<?= e($_POST['email'] ?? '') ?>">
           <button type="submit" class="btn btn-brand">Rechercher</button>
         </form>
-        <?php if ($error): ?><div class="alert alert-danger mt-3 mb-0"><?= e($error) ?></div><?php endif; ?>
+        <?php if ($error): ?><div data-zm-flash="<?= e($error) ?>" data-zm-flash-type="error" hidden></div><?php endif; ?>
       </div>
     </div>
 

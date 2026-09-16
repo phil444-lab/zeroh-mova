@@ -91,9 +91,7 @@ require __DIR__ . '/includes/layout-header.php';
 
 <?php if ($saved_from): $toasts[] = ['message' => "Adresse d'expédition enregistrée.", 'variant' => 'success']; endif; ?>
 
-<?php if ($rate_error): ?>
-  <div class="alert alert-danger"><?= e($rate_error) ?></div>
-<?php endif; ?>
+<?php if ($rate_error): $toasts[] = ['message' => e($rate_error), 'variant' => 'danger', 'delay' => 6000]; endif; ?>
 
 <div class="row g-4 mb-4">
   <div class="col-12">

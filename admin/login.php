@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
       <h1 style="font-family:'Bebas Neue',sans-serif; letter-spacing:3px;" class="h3 mb-0">ZEROH MOVA</h1>
       <p class="text-secondary small text-uppercase" style="letter-spacing:1px;">Espace admin</p>
     </div>
-    <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
+    <?php if ($error): $toasts[] = ['message' => e($error), 'variant' => 'danger', 'delay' => 6000]; endif; ?>
     <form method="post">
       <?= csrf_field() ?>
       <label class="form-label">Identifiant</label>
@@ -54,5 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     </form>
   </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<?php require __DIR__ . '/includes/toasts.php'; ?>
 </body>
 </html>

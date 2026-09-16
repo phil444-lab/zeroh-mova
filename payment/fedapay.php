@@ -19,6 +19,14 @@ if (!$order_data) {
 
 $titre_page = 'Paiement FedaPay — ' . SITE_NOM;
 
+// Mode sandbox : la méthode « Momo Test » de FedaPay n'approuve que le numéro
+// de test dédié +229 0166000001 (0166000001 au format local). Tout autre
+// numéro est systématiquement décliné (status « declined » sans code d'erreur).
+// On pré-remplit donc le champ avec ce numéro en sandbox ; en production, on
+// part du téléphone saisi à la commande.
+$isSandbox = defined('FEDAPAY_SECRET_KEY') && strpos(FEDAPAY_SECRET_KEY, 'sk_sandbox_') === 0;
+$defaultPhone = $isSandbox ? '0166000001' : (string) ($order_data['phone'] ?? '');
+
 require __DIR__ . '/../includes/site-header.php';
 ?>
 
@@ -54,24 +62,16 @@ require __DIR__ . '/../includes/site-header.php';
     <!-- Formulaire FedaPay -->
     <form id="fedapay-form">
       <?= csrf_field() ?>
-      <div class="mb-3">
-        <label class="form-label">Opérateur Mobile Money</label>
-        <select name="operator" id="operator" class="form-select" required>
-          <option value="">-- Sélectionne un opérateur --</option>
-          <option value="mtn">MTN Mobile Money</option>
-          <option value="moov">Moov Money</option>
-          <option value="orange">Orange Money</option>
-          <option value="vodafone">Vodafone Cash</option>
-        </select>
-      </div>
 
       <div class="mb-3">
-        <label class="form-label">Numéro de téléphone</label>
-        <input type="tel" name="phone" id="phone" class="form-control" placeholder="Exemple: 237654321098" required>
-        <small class="text-secondary">Au format international (code pays + numéro)</small>
+        <label class="form-label">Numéro de téléphone Mobile Money</label>
+        <input type="tel" name="phone" id="phone" class="form-control"
+               value="<?= htmlspecialchars($defaultPhone, ENT_QUOTES) ?>"
+               placeholder="<?= $isSandbox ? '0166000001' : '+229 01 66 00 00 01' ?>" required>
+        <small class="text-secondary d-block mt-1">Format local (ex : 0166000001) ou international (+229 0166000001).</small>
       </div>
 
-      <div id="error-message" class="alert alert-danger" role="alert" style="display:none;"></div>
+      
 
       <button type="submit" id="submit-btn" class="btn btn-brand w-100 btn-lg">
         <span id="button-text">Payer <?= DEVISE ?> <?= number_format($order_data['total'], 2, ',', ' ') ?></span>
@@ -100,14 +100,11 @@ document.getElementById('fedapay-form').addEventListener('submit', async (e) => 
   const submitBtn = document.getElementById('submit-btn');
   const buttonText = document.getElementById('button-text');
   const spinner = document.getElementById('spinner');
-  const errorDiv = document.getElementById('error-message');
 
   submitBtn.disabled = true;
   spinner.style.display = 'inline-block';
   buttonText.style.display = 'none';
-  errorDiv.style.display = 'none';
 
-  const operator = document.getElementById('operator').value;
   const phone = document.getElementById('phone').value;
 
   const response = await fetch('<?= BASE_URL ?>/api/process_payment.php', {
@@ -116,7 +113,6 @@ document.getElementById('fedapay-form').addEventListener('submit', async (e) => 
     body: new URLSearchParams({
       payment_method: 'fedapay',
       order: '<?= htmlspecialchars($orderNumber, ENT_QUOTES) ?>',
-      operator: operator,
       phone: phone,
       csrf_token: document.querySelector('input[name="csrf_token"]').value || ''
     })
@@ -125,15 +121,12 @@ document.getElementById('fedapay-form').addEventListener('submit', async (e) => 
   const result = await response.json();
 
   if (result.ok) {
-    if (result.redirect_url) {
-      // Rediriger vers FedaPay
-      window.location.href = result.redirect_url;
-    } else {
-      window.location.href = '<?= BASE_URL ?>/confirmation.php';
-    }
+    // 1) Page de paiement FedaPay (hosted checkout) ; 2) sinon confirmation
+    window.location.href = result.redirect_url || result.fallback_url || '<?= BASE_URL ?>/confirmation.php';
   } else {
-    errorDiv.textContent = result.error || 'Erreur de paiement';
-    errorDiv.style.display = 'block';
+    // Erreur affichée en toast (showToast, main.js) plutôt qu'un bloc
+    // d'alerte statique dans la page.
+    if (typeof showToast === 'function') showToast(result.error || 'Erreur de paiement', 'error');
     submitBtn.disabled = false;
     spinner.style.display = 'none';
     buttonText.style.display = 'inline';

@@ -8,7 +8,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     set_setting('shop_name', trim($_POST['shop_name'] ?? SITE_NOM));
     set_setting('order_prefix', trim($_POST['order_prefix'] ?? 'ZM'));
     set_setting('shipping_fee', (string) (float) str_replace(',', '.', $_POST['shipping_fee'] ?? '4.90'));
-    set_setting('free_shipping_threshold', (string) (float) str_replace(',', '.', $_POST['free_shipping_threshold'] ?? '150'));
     set_setting('low_stock_threshold', (string) (int) ($_POST['low_stock_threshold'] ?? 3));
 
     $saved = true;
@@ -30,16 +29,8 @@ require __DIR__ . '/includes/layout-header.php';
   <label class="form-label">Préfixe des numéros de commande</label>
   <input type="text" name="order_prefix" class="form-control mb-3" value="<?= e(get_setting('order_prefix', 'ZM')) ?>">
 
-  <div class="row g-3 mb-3">
-    <div class="col">
-      <label class="form-label">Frais de livraison (€)</label>
-      <input type="text" name="shipping_fee" class="form-control" value="<?= e(get_setting('shipping_fee', '4.90')) ?>">
-    </div>
-    <div class="col">
-      <label class="form-label">Livraison offerte dès (€)</label>
-      <input type="text" name="free_shipping_threshold" class="form-control" value="<?= e(get_setting('free_shipping_threshold', '150')) ?>">
-    </div>
-  </div>
+  <label class="form-label">Frais de livraison (€)</label>
+  <input type="text" name="shipping_fee" class="form-control mb-3" value="<?= e(get_setting('shipping_fee', '4.90')) ?>">
 
   <label class="form-label">Seuil d'alerte stock bas</label>
   <input type="number" name="low_stock_threshold" class="form-control mb-4" min="0" value="<?= e(get_setting('low_stock_threshold', '3')) ?>">

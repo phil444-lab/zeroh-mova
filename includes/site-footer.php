@@ -29,6 +29,6 @@
 <script>
   AOS.init({ duration: 700, once: true, offset: 60 });
 </script>
-<script src="<?= BASE_URL ?>/assets/js/main.js?v=8"></script>
+<script src="<?= BASE_URL ?>/assets/js/main.js?v=10"></script>
 </body>
 </html>

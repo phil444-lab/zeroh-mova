@@ -103,9 +103,7 @@ require __DIR__ . '/includes/layout-header.php';
 <h1 class="h3 mb-4"><?= $product ? 'Modifier ' . e($product['name']) : 'Nouveau produit' ?></h1>
 
 <?php if (!empty($_GET['saved'])): $toasts[] = ['message' => 'Produit enregistré.', 'variant' => 'success']; endif; ?>
-<?php if ($error): ?>
-  <div class="alert alert-danger"><?= e($error) ?></div>
-<?php endif; ?>
+<?php if ($error): $toasts[] = ['message' => e($error), 'variant' => 'danger', 'delay' => 6000]; endif; ?>
 
 <form method="post" enctype="multipart/form-data" class="panel" style="max-width:720px;">
   <?= csrf_field() ?>

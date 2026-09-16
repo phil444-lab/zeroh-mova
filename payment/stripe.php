@@ -89,13 +89,19 @@ fetch('<?= BASE_URL ?>/api/process_payment.php', {
   if (data.ok && data.session_url) {
     window.location.href = data.session_url;
   } else {
-    alert('Erreur: ' + (data.error || 'Impossible de créer la session'));
-    window.location.href = '<?= BASE_URL ?>/payment-method.php?order=<?= urlencode($orderNumber) ?>';
+    // Toast au lieu d'un alert() natif ; redirection différée sinon le
+    // toast disparaît instantanément à la navigation.
+    if (typeof showToast === 'function') showToast('Erreur : ' + (data.error || 'Impossible de créer la session'), 'error');
+    setTimeout(function () {
+      window.location.href = '<?= BASE_URL ?>/payment-method.php?order=<?= urlencode($orderNumber) ?>';
+    }, 1800);
   }
 })
 .catch(err => {
-  alert('Erreur: ' + err.message);
-  window.location.href = '<?= BASE_URL ?>/payment-method.php?order=<?= urlencode($orderNumber) ?>';
+  if (typeof showToast === 'function') showToast('Erreur : ' + err.message, 'error');
+  setTimeout(function () {
+    window.location.href = '<?= BASE_URL ?>/payment-method.php?order=<?= urlencode($orderNumber) ?>';
+  }, 1800);
 });
 </script>
 

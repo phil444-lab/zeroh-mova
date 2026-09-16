@@ -6,10 +6,21 @@ services:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: zeroh_mova_db
     ports:
-      - "3306:3306"
+      - "3307:3306" # 3306 est déjà pris par WAMP sur la machine hôte ; accès externe via 3307
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    # Client mysql en UTF-8 : sans cela, il lit schema.sql en latin1 (aucune locale
+    # dans le conteneur) et double-encode les accents (« PiÃ¨ce » au lieu de « Pièce »).
+    # Passe par "configs" (mode 0444) car MySQL ignore les .cnf world-writable,
+    # ce que sont tous les bind-mounts Windows.
+    configs:
+      - source: mysql_client_charset
+        target: /etc/mysql/conf.d/charset.cnf
+        mode: 0444
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       timeout: 20s
@@ -53,3 +64,8 @@ volumes:
 networks:
   zeroh_network:
     driver: bridge
+
+configs:
+  # Fichier lu par le client mysql (entrypoint Docker inclus) : force l'UTF-8
+  mysql_client_charset:
+    file: ./database/charset.cnf

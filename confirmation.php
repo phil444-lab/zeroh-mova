@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/stripe.php';
+require_once __DIR__ . '/includes/fedapay.php';
 
 $titre_page = 'Confirmation de commande — ' . SITE_NOM;
 $orderNumber = $_GET['order'] ?? '';
@@ -11,26 +12,68 @@ $stmt->execute(['n' => $orderNumber]);
 $order = $stmt->fetch();
 
 $error = null;
+// État du retour FedaPay : 'declined' | 'canceled' | 'pending' | 'mismatch' | null.
+// null = paiement déjà confirmé (webhook) ou flux Stripe.
+$fedapayRetour = null;
 
 if (!$order) {
     $error = "Commande introuvable.";
-} elseif ($order['payment_status'] !== 'paid') {
-    if (!$sessionId || $sessionId !== $order['stripe_session_id']) {
-        $error = "Impossible de vérifier ce paiement.";
+} elseif ($order['payment_status'] === 'paid') {
+    // Déjà confirmé côté serveur (ex. : webhook FedaPay/Stripe arrivé avant le
+    // retour navigateur) : page de succès directement.
+} elseif ($order['fedapay_transaction_id'] !== null && isset($_GET['id'])) {
+    // Retour du client depuis la page de paiement FedaPay : FedaPay ajoute
+    // « id » et « status » au callback_url. Le statut passé dans l'URL n'est
+    // PAS fiable (doc officielle) : on revérifie le statut réel via l'API.
+    $fedapayId = (string) $_GET['id'];
+
+    if ($fedapayId !== (string) $order['fedapay_transaction_id']) {
+        $fedapayRetour = 'mismatch';
+        $error = "Le paiement ne correspond pas à cette commande.";
     } else {
-        try {
-            $session = stripe_retrieve_session($sessionId);
-            if (($session['payment_status'] ?? '') === 'paid') {
-                mark_order_paid((int) $order['id']);
-                $order['status'] = 'paid';
-                $order['payment_status'] = 'paid';
-            } else {
-                $error = "Le paiement n'a pas encore été confirmé par Stripe.";
+        $transaction = fedapay_retrieve_transaction($fedapayId);
+
+        if (!$transaction) {
+            // API injoignable : la confirmation arrivera par le webhook
+            // (webhooks/fedapay.php marque la commande payée côté serveur).
+            $fedapayRetour = 'pending';
+        } else {
+            switch ($transaction['status'] ?? '') {
+                case 'approved':
+                    mark_order_paid((int) $order['id']);
+                    $order['status'] = 'paid';
+                    $order['payment_status'] = 'paid';
+                    break;
+                case 'declined':
+                    // Reflète le refus en base si le webhook n'est pas encore passé.
+                    if ($order['payment_status'] === 'pending') {
+                        db()->prepare("UPDATE orders SET payment_status = 'failed' WHERE id = :id")->execute(['id' => $order['id']]);
+                    }
+                    $fedapayRetour = 'declined';
+                    break;
+                case 'canceled':
+                    $fedapayRetour = 'canceled';
+                    break;
+                default:
+                    $fedapayRetour = 'pending';
             }
-        } catch (StripeException $e) {
-            $error = "Vérification du paiement impossible : " . $e->getMessage();
         }
     }
+} elseif ($sessionId && $sessionId === $order['stripe_session_id']) {
+    try {
+        $session = stripe_retrieve_session($sessionId);
+        if (($session['payment_status'] ?? '') === 'paid') {
+            mark_order_paid((int) $order['id']);
+            $order['status'] = 'paid';
+            $order['payment_status'] = 'paid';
+        } else {
+            $error = "Le paiement n'a pas encore été confirmé par Stripe.";
+        }
+    } catch (StripeException $e) {
+        $error = "Vérification du paiement impossible : " . $e->getMessage();
+    }
+} else {
+    $error = "Impossible de vérifier ce paiement.";
 }
 
 // Paiement confirmé (via cette page ou déjà marqué par le webhook) :
@@ -47,8 +90,31 @@ require __DIR__ . '/includes/site-header.php';
 
 <div class="container zm-section" style="padding-top:60px; max-width:640px;">
   <?php if ($error): ?>
-    <div class="alert alert-danger"><?= e($error) ?></div>
+    <div data-zm-flash="<?= e($error) ?>" data-zm-flash-type="error" hidden></div>
     <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand">Retour à la boutique</a>
+  <?php elseif ($fedapayRetour === 'declined'): ?>
+    <div class="zm-panel-card text-center" data-aos="zoom-in">
+      <div class="display-3 text-danger mb-3"><i class="bi bi-x-octagon"></i></div>
+      <h1 class="h4">Paiement refusé</h1>
+      <p class="text-secondary">Le paiement Mobile Money de la commande <strong><?= e($order['order_number']) ?></strong> a été refusé. Aucun montant n'a été débité.</p>
+      <p class="text-secondary small mb-4">Ta commande reste en attente : tu peux réessayer tout de suite.</p>
+      <a href="<?= BASE_URL ?>/payment/fedapay.php?order=<?= urlencode($order['order_number']) ?>" class="btn btn-brand">Réessayer le paiement</a>
+      <a href="<?= BASE_URL ?>/payment-method.php?order=<?= urlencode($order['order_number']) ?>" class="btn btn-outline-secondary btn-sm ms-2">Changer de mode</a>
+    </div>
+  <?php elseif ($fedapayRetour === 'canceled'): ?>
+    <div class="zm-panel-card text-center" data-aos="zoom-in">
+      <div class="display-3 text-warning mb-3"><i class="bi bi-slash-circle"></i></div>
+      <h1 class="h4">Paiement annulé</h1>
+      <p class="text-secondary">Tu as quitté la page de paiement avant la fin. La commande <strong><?= e($order['order_number']) ?></strong> est toujours en attente.</p>
+      <a href="<?= BASE_URL ?>/payment/fedapay.php?order=<?= urlencode($order['order_number']) ?>" class="btn btn-brand mt-2">Reprendre le paiement</a>
+    </div>
+  <?php elseif ($fedapayRetour === 'pending'): ?>
+    <div class="zm-panel-card text-center" data-aos="zoom-in">
+      <div class="display-3 text-warning mb-3"><i class="bi bi-hourglass-split"></i></div>
+      <h1 class="h4">Paiement en cours de vérification</h1>
+      <p class="text-secondary">La confirmation du paiement de la commande <strong><?= e($order['order_number']) ?></strong> est en cours. Elle est validée automatiquement en quelques secondes.</p>
+      <a href="<?= BASE_URL ?>/suivi.php" class="btn btn-brand mt-2">Suivre ma commande</a>
+    </div>
   <?php else: ?>
     <div class="zm-panel-card text-center" data-aos="zoom-in">
       <div class="display-3 text-success mb-3"><i class="bi bi-check-circle"></i></div>

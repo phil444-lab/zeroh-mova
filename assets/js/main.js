@@ -170,8 +170,7 @@ function updateSummary(res) {
   if (note) note.style.display = 'none';
   if (t) t.textContent = formatPrice(net);
   zmCheckoutState();
-  // Pas de devis auto ici : l'utilisateur reclique « Appliquer les frais »
-  // (sauf livraison offerte, deja geree par zmCheckoutState).
+  // Pas de devis auto ici : l'utilisateur reclique « Appliquer les frais ».
 }
 
 function showToast(message, type) {
@@ -208,6 +207,20 @@ function showToast(message, type) {
     if (container.contains(toast)) container.removeChild(toast);
   }, 2600);
 }
+
+// ---------------------------------------------------------------------
+// Messages flash serveur (session) : rendus en toast au chargement.
+// Les pages déposent un div invisible <div data-zm-flash="message"
+// data-zm-flash-type="error"> au lieu d'un bloc d'alerte statique dans
+// le flux de la page (ex. erreurs de checkout, code promo, suivi).
+// ---------------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', function () {
+  var flashes = document.querySelectorAll('[data-zm-flash]');
+  for (var i = 0; i < flashes.length; i++) {
+    showToast(flashes[i].getAttribute('data-zm-flash'),
+      flashes[i].getAttribute('data-zm-flash-type') || 'info');
+  }
+});
 
 // ---------------------------------------------------------------------
 // Suivi de commande : la carte à droite se remplit sans recharger la page
@@ -294,40 +307,39 @@ function zmQuoteReady() {
 function zmCheckoutState() {
   // Etat unique du bouton : 'apply' (Appliquer les frais, inactif si
   // adresse incomplete) ou 'pay' (Payer maintenant, actif). Source de
-  // verite : window.zmQuoteShipping (nombre) ou livraison offerte (seuil).
-  // Jamais les deux a la fois.
+  // verite : window.zmQuoteShipping (nombre). Jamais les deux a la fois.
   var btn = document.getElementById('checkout-btn');
   var hidden = document.getElementById('shipping-fee-applied');
   var hint = document.getElementById('shipping-hint');
   if (!btn) return;
-  var hasQuote = (typeof window.zmQuoteShipping === 'number');
-  var free = zmIsFreeShipping();
-
-  // Le code postal n'est requis QUE pour calculer les frais. En livraison
-  // offerte il devient optionnel : on retire son attribut required + libelle.
-  var postal = document.getElementById('ship-postal');
-  var postalHint = document.getElementById('ship-postal-hint');
-  if (postal) {
-    if (free) {
-      postal.removeAttribute('required');
-      if (postalHint) postalHint.textContent = '(optionnel — livraison offerte)';
-    } else {
-      postal.setAttribute('required', '');
-      if (postalHint) postalHint.textContent = '(requis)';
-    }
-  }
-
-  if (hasQuote || free) {
+  // Livraison masquée (ZM_SHIPPING_ENABLED = false, config.php) : pas de
+  // devis ni de calcul — le bouton passe directement à « Payer maintenant ».
+  if (window.zmShippingEnabled === false) {
     btn.dataset.state = 'pay';
     btn.type = 'submit';
     btn.textContent = 'Payer maintenant';
     btn.disabled = false;
-    if (hidden) hidden.value = free ? 'free' : String(window.zmQuoteShipping);
-    if (hint) {
-      hint.textContent = free
-        ? 'Livraison offerte — Paiement autorisé'
-        : 'Frais appliqués — Paiement autorisé';
-    }
+    if (hidden) hidden.value = '0';
+    if (hint) hint.textContent = '';
+    return;
+  }
+  var hasQuote = (typeof window.zmQuoteShipping === 'number');
+
+  // Le code postal est requis pour calculer les frais de livraison.
+  var postal = document.getElementById('ship-postal');
+  var postalHint = document.getElementById('ship-postal-hint');
+  if (postal) {
+    postal.setAttribute('required', '');
+    if (postalHint) postalHint.textContent = '(requis)';
+  }
+
+  if (hasQuote) {
+    btn.dataset.state = 'pay';
+    btn.type = 'submit';
+    btn.textContent = 'Payer maintenant';
+    btn.disabled = false;
+    if (hidden) hidden.value = String(window.zmQuoteShipping);
+    if (hint) hint.textContent = 'Frais appliqués — Paiement autorisé';
   } else {
     btn.dataset.state = 'apply';
     btn.type = 'button';
@@ -343,21 +355,12 @@ function zmCheckoutState() {
 }
 
 function zmInvalidateQuote() {
+  // Livraison masquée (tests de paiement) : rien à invalider — on réaffirme
+  // simplement l'état « Payer » du bouton.
+  if (window.zmShippingEnabled === false) { zmCheckoutState(); return; }
   // L'adresse a change : l'ancien devis n'est plus valable, on repart sur
   // l'etat initial (bouton « Appliquer les frais », lignes Livraison/Total
-  // reinitialisees) sauf livraison offerte.
-  if (zmIsFreeShipping()) {
-    window.zmQuoteShipping = null;
-    var sh = document.getElementById('sum-shipping');
-    var t = document.getElementById('sum-total');
-    var note = document.getElementById('shipping-carrier');
-    if (sh) sh.textContent = formatPrice(0);
-    if (note) { note.textContent = 'Livraison offerte'; note.style.display = ''; }
-    var subEl = document.getElementById('sum-subtotal');
-    if (t && subEl) t.textContent = subEl.textContent;
-    zmCheckoutState();
-    return;
-  }
+  // reinitialisees).
   window.zmQuoteShipping = null;
   var sh2 = document.getElementById('sum-shipping');
   var note2 = document.getElementById('shipping-carrier');
@@ -367,26 +370,6 @@ function zmInvalidateQuote() {
   if (note2) note2.style.display = 'none';
   if (t2 && subEl2) t2.textContent = subEl2.textContent;
   zmCheckoutState();
-}
-
-function zmIsFreeShipping() {
-  // Livraison offerte (seule exception) : net >= seuil des Reglages.
-  var wrap = document.querySelector('.zm-summary');
-  var threshold = wrap ? parseFloat(wrap.getAttribute('data-free-shipping-threshold')) : NaN;
-  if (isNaN(threshold)) return false;
-  var subEl = document.getElementById('sum-subtotal');
-  var discEl = document.getElementById('sum-discount-val');
-  function parsePrice(txt) {
-    if (!txt) return 0;
-    var t = txt.replace(/[^\d,.\-]/g, '').replace(/\u00A0/g, '').replace(/ /g, '');
-    // Format fr : "1 234,56" -> "1234.56"
-    t = t.replace(/\./g, '').replace(',', '.');
-    var n = parseFloat(t);
-    return isNaN(n) ? 0 : n;
-  }
-  var sub = parsePrice(subEl ? subEl.textContent : '');
-  var disc = parsePrice(discEl ? discEl.textContent : '');
-  return (sub - disc) >= threshold;
 }
 
 function zmQuoteApply(res) {
@@ -431,6 +414,8 @@ function zmSetQuoting(loading) {
 }
 
 function zmRefreshQuote(immediate) {
+  // Livraison masquée (tests de paiement) : aucun appel de devis.
+  if (window.zmShippingEnabled === false) return;
   var form = document.querySelector('form[action*="create_checkout"]');
   if (!form || !zmQuoteReady()) return;
 
@@ -509,8 +494,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       });
     }
-    // Garde-fou : soumission (Entree, JS force) sans frais appliques et hors
-    // livraison offerte = bloquee — le backend recalculera de toute facon.
+    // Garde-fou : soumission (Entree, JS force) sans frais appliques = bloquee
+    // — le backend recalculera de toute facon.
     form.addEventListener('submit', function (ev) {
       zmCheckoutState();
       var btn = document.getElementById('checkout-btn');
@@ -520,7 +505,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     });
   }
-  // Etat initial : bouton « Appliquer les frais » grise (sauf offerte).
+  // Etat initial : bouton « Appliquer les frais » grise.
   window.zmQuoteShipping = null;
   zmCheckoutState();
 });

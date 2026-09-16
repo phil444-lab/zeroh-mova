@@ -23,26 +23,87 @@ if (!$data) {
     exit;
 }
 
-// Vérifier la signature (optionnel mais recommandé)
-// FedaPay envoie un hash HMAC-SHA1 dans le header X-Signature
-// Vérifier: hash_hmac('sha1', $payload, SECRET_KEY) === X-Signature
-$signature = $_SERVER['HTTP_X_SIGNATURE'] ?? '';
-if (!defined('FEDAPAY_SECRET_KEY') || !$signature) {
-    error_log('[FEDAPAY WEBHOOK] Missing signature or secret key');
-    // On continue quand même pour tester, mais en prod vérifier strictement
+// Vérification de la signature FedaPay
+// FedaPay envoie le header « X-FEDAPAY-SIGNATURE » (format « t=<timestamp>,s=<hmac> »),
+// avec hmac = HMAC-SHA256("<timestamp>.<payload>", FEDAPAY_WEBHOOK_SECRET).
+$signature = $_SERVER['HTTP_X_FEDAPAY_SIGNATURE'] ?? '';
+
+function verify_fedapay_signature(string $payload, string $header, string $secret, int $tolerance = 300): bool
+{
+    if (!$header || $secret === '') {
+        return false;
+    }
+    // Format officiel FedaPay (SDK PHP) : « t=<timestamp>,s=<hmac> »
+    // avec hmac = HMAC-SHA256("<timestamp>.<payload>", secret)
+    $parts = [];
+    foreach (explode(',', $header) as $chunk) {
+        [$k, $v] = array_pad(explode('=', $chunk, 2), 2, '');
+        $parts[trim($k)] = trim($v);
+    }
+
+    // Cas 1 : format officiel « t=...,s=... »
+    if (isset($parts['t'], $parts['s']) && is_numeric($parts['t'])) {
+        $timestamp = (int) $parts['t'];
+        if (abs(time() - $timestamp) > $tolerance) {
+            return false; // Timestamp hors tolérance (rejeu)
+        }
+        $expected = hash_hmac('sha256', $timestamp . '.' . $payload, $secret);
+        return hash_equals($expected, $parts['s']);
+    }
+
+    // Cas 2 (repli) : simple HMAC brut du payload (sha256 ou sha1), sans timestamp
+    return hash_equals(hash_hmac('sha256', $payload, $secret), $header)
+        || hash_equals(hash_hmac('sha1', $payload, $secret), $header);
+}
+
+if (!verify_fedapay_signature($payload, $signature, FEDAPAY_WEBHOOK_SECRET)) {
+    error_log('[FEDAPAY WEBHOOK] Signature invalide ou absente — requête rejetée. Header reçu : ' . ($signature ?: '(aucun)'));
+    http_response_code(401);
+    echo json_encode(['error' => 'Invalid signature']);
+    exit;
 }
 
 try {
-    if (isset($data['event'])) {
-        $event_type = $data['event']['type'] ?? null;
-        $transaction = $data['event']['entity'] ?? null;
+    // Structure d'un webhook FedaPay (doc officielle) :
+    // {"id":..., "klass":"v1/event", "name":"transaction.approved", "entity":{...transaction...}}
+    // Le type d'événement est dans « name » (racine), pas « event.type ».
+    $event_type = $data['name'] ?? $data['event']['type'] ?? null; // compat ancien format
+    $transaction = $data['entity'] ?? $data['event']['entity'] ?? null;
 
-        if ($event_type === 'transaction.approved' && $transaction) {
-            handle_transaction_approved($transaction);
-        } elseif ($event_type === 'transaction.completed' && $transaction) {
-            handle_transaction_completed($transaction);
-        } elseif ($event_type === 'transaction.declined' && $transaction) {
-            handle_transaction_declined($transaction);
+    // Tracer chaque événement reçu pour le debug (visible dans docker logs).
+    // Les champs « mode », « last_error_code », « last_error_message »,
+    // « declined_at » et « payment_method_id » sont les seuls indices que
+    // FedaPay fournit pour comprendre un refus (souvent tous vides en sandbox).
+    error_log('[FEDAPAY WEBHOOK] Événement reçu : ' . json_encode([
+        'type' => $event_type ?? '(inconnu)',
+        'entity' => is_array($transaction) ? [
+            'id' => $transaction['id'] ?? null,
+            'status' => $transaction['status'] ?? null,
+            'reference' => $transaction['reference'] ?? null,
+            'mode' => $transaction['mode'] ?? null,
+            'last_error_code' => $transaction['last_error_code'] ?? null,
+            'last_error_message' => $transaction['last_error_message'] ?? null,
+            'declined_at' => $transaction['declined_at'] ?? null,
+            'payment_method_id' => $transaction['payment_method_id'] ?? null,
+            'order_number' => $transaction['custom_metadata']['order_number'] ?? null,
+        ] : null,
+    ]));
+
+    if ($event_type && $transaction) {
+        switch ($event_type) {
+            case 'transaction.approved':
+            case 'transaction.completed':
+                handle_transaction_approved($transaction);
+                break;
+            case 'transaction.declined':
+                handle_transaction_declined($transaction);
+                break;
+            case 'transaction.canceled':
+            case 'transaction.created':
+            case 'transaction.updated':
+            case 'transaction.transferred':
+                // Journalisés via le log d'événement ci-dessus ; rien à faire.
+                break;
         }
     }
 
@@ -57,21 +118,34 @@ try {
 function handle_transaction_approved($transaction)
 {
     $transactionId = $transaction['id'] ?? null;
-    $reference = $transaction['reference'] ?? null; // Notre order_number
+    // ⚠️ « reference » de FedaPay est SA propre référence (trx_...), pas notre
+    // numéro de commande. Notre n° est dans custom_metadata.order_number.
+    $orderNumber = $transaction['custom_metadata']['order_number'] ?? null;
 
-    if (!$transactionId || !$reference) {
-        error_log('[FEDAPAY WEBHOOK] Missing transaction ID or reference');
+    if (!$transactionId) {
+        error_log('[FEDAPAY WEBHOOK] Missing transaction ID');
         return;
     }
 
-    // Chercher la commande par reference (order_number)
-    $stmt = db()->prepare('SELECT id FROM orders WHERE order_number = :ref LIMIT 1');
-    $stmt->execute(['ref' => $reference]);
+    // 1) Retrouver la commande par l'ID de transaction FedaPay (stocké à la
+    //    création du paiement dans process_payment.php) — source la plus fiable.
+    $order = null;
+    $stmt = db()->prepare('SELECT id FROM orders WHERE fedapay_transaction_id = :tid LIMIT 1');
+    $stmt->execute(['tid' => $transactionId]);
     $order = $stmt->fetch();
+
+    // 2) Repli : numéro de commande transmis dans custom_metadata.
+    if (!$order && $orderNumber) {
+        $stmt = db()->prepare('SELECT id FROM orders WHERE order_number = :ref LIMIT 1');
+        $stmt->execute(['ref' => $orderNumber]);
+        $order = $stmt->fetch();
+    }
 
     if ($order) {
         mark_order_paid((int) $order['id']);
-        error_log('[FEDAPAY WEBHOOK] Order ' . $reference . ' marked as paid (transaction ' . $transactionId . ')');
+        error_log('[FEDAPAY WEBHOOK] Order ' . ($orderNumber ?: '(?)') . ' marked as paid (transaction ' . $transactionId . ')');
+    } else {
+        error_log('[FEDAPAY WEBHOOK] Aucune commande pour transaction ' . $transactionId . ' / order_number ' . ($orderNumber ?: '(absent)'));
     }
 }
 
@@ -83,8 +157,49 @@ function handle_transaction_completed($transaction)
 
 function handle_transaction_declined($transaction)
 {
+    $transactionId = $transaction['id'] ?? null;
+    // ⚠️ « reference » de FedaPay est SA propre référence (trx_...), pas notre
+    // numéro de commande. Notre n° est dans custom_metadata.order_number.
     $reference = $transaction['reference'] ?? null;
-    if ($reference) {
-        error_log('[FEDAPAY WEBHOOK] Transaction declined for order ' . $reference);
+    $orderNumber = $transaction['custom_metadata']['order_number'] ?? null;
+
+    // Le refus arrive de la page de paiement FedaPay (simulation « momo_test »
+    // en sandbox). FedaPay ne fournit presque jamais de code d'erreur.
+    error_log('[FEDAPAY WEBHOOK] Transaction refusée : reference=' . ($reference ?? '(?)')
+        . ' mode=' . ($transaction['mode'] ?? '(?)')
+        . ' last_error_code=' . var_export($transaction['last_error_code'] ?? null, true)
+        . ' last_error_message=' . var_export($transaction['last_error_message'] ?? null, true)
+        . ' payment_method_id=' . ($transaction['payment_method_id'] ?? '(?)')
+        . ' declined_at=' . ($transaction['declined_at'] ?? '(?)'));
+
+    if (!$transactionId) {
+        error_log('[FEDAPAY WEBHOOK] Missing transaction ID');
+        return;
+    }
+
+    // 1) Retrouver la commande par l'ID de transaction FedaPay (stocké à la
+    //    création du paiement) — source la plus fiable.
+    $stmt = db()->prepare('SELECT id, payment_status FROM orders WHERE fedapay_transaction_id = :tid LIMIT 1');
+    $stmt->execute(['tid' => $transactionId]);
+    $order = $stmt->fetch();
+
+    // 2) Repli : numéro de commande transmis dans custom_metadata.
+    if (!$order && $orderNumber) {
+        $stmt = db()->prepare('SELECT id, payment_status FROM orders WHERE order_number = :ref LIMIT 1');
+        $stmt->execute(['ref' => $orderNumber]);
+        $order = $stmt->fetch();
+    }
+
+    if (!$order) {
+        error_log('[FEDAPAY WEBHOOK] Aucune commande pour transaction ' . $transactionId . ' / order_number ' . ($orderNumber ?: '(absent)'));
+        return;
+    }
+
+    // Reflète le refus dans la base (payment_status « failed »), SANS toucher à
+    // order.status qui reste « pending_payment » : le client peut réessayer.
+    // Une nouvelle tentative réussie repassera la commande en « paid ».
+    if (($order['payment_status'] ?? '') !== 'paid') {
+        db()->prepare("UPDATE orders SET payment_status = 'failed' WHERE id = :id")->execute(['id' => $order['id']]);
+        error_log('[FEDAPAY WEBHOOK] Commande ' . ($orderNumber ?: $order['id']) . ' : payment_status = failed (paiement refusé, réessayable).');
     }
 }

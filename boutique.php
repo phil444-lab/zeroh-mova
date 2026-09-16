@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
 $titre_page = 'Boutique — ' . SITE_NOM;
-$products = get_products();
+$products = get_products(true); // tri : prix croissant
 require __DIR__ . '/includes/site-header.php';
 ?>
 

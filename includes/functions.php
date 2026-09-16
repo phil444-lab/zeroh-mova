@@ -118,12 +118,14 @@ function ship_from_address(): array
 /**
  * Annule automatiquement les commandes « En attente de paiement » créées il y a
  * plus de ORDER_EXPIRY_HOURS heures (checkouts abandonnés : client parti chez
- * Stripe sans payer). Retourne le nombre de commandes annulées.
+ * Stripe/FedaPay sans payer, ou paiement Mobile Money refusé jamais relancé).
+ * Retourne le nombre de commandes annulées.
  *
- * Sécurité : ne touche qu'aux commandes dont payment_status = 'pending' — une
- * commande déjà payée ne peut jamais être annulée ici. Et si un paiement
- * arrivait malgré tout après annulation (webhook tardif), mark_order_paid()
- * repasserait la commande en 'paid' : l'argent encaissé prime toujours.
+ * Sécurité : ne touche qu'aux commandes dont payment_status est 'pending' ou
+ * 'failed' (refusé) — une commande déjà payée ne peut jamais être annulée ici.
+ * Et si un paiement arrivait malgré tout après annulation (webhook tardif),
+ * mark_order_paid() repasserait la commande en 'paid' : l'argent encaissé prime
+ * toujours.
  *
  * Throttlée à une exécution par heure (table settings) pour ne rien coûter
  * aux chargements de page. Appelée depuis les pages admin.
@@ -141,7 +143,7 @@ function expire_stale_orders(): int
     $stmt = db()->prepare(
         "UPDATE orders SET status = 'cancelled'
           WHERE status = 'pending_payment'
-            AND payment_status = 'pending'
+            AND payment_status IN ('pending', 'failed')
             AND created_at < DATE_SUB(NOW(), INTERVAL :hours HOUR)"
     );
     $stmt->execute(['hours' => $hours]);
@@ -322,9 +324,12 @@ function zm_render_tracking_card(array $order, array $items): string
 // Produits
 // ---------------------------------------------------------------------
 
-function get_products(): array
+function get_products(bool $price_asc = false): array
 {
-    return db()->query('SELECT * FROM products WHERE active = 1 ORDER BY id ASC')->fetchAll();
+    // Par défaut : ordre de création (utilisé par les pièces phares de l'accueil).
+    // La boutique trie du prix le plus bas au plus élevé (id en tie-break).
+    $order = $price_asc ? 'ORDER BY price ASC, id ASC' : 'ORDER BY id ASC';
+    return db()->query("SELECT * FROM products WHERE active = 1 $order")->fetchAll();
 }
 
 function get_product_by_slug(string $slug): ?array
@@ -448,18 +453,22 @@ function cart_subtotal(): float
     return $total;
 }
 
-function free_shipping_threshold(): float
-{
-    return (float) get_setting('free_shipping_threshold', '150');
-}
-
 /**
- * Livraison offerte dès que le net (sous-total − réduction) atteint le seuil
- * des Réglages. Seule exception au devis EasyShip obligatoire.
+ * Livraison offerte : RÈGLE RETIRÉE. Les frais de port s'appliquent toujours,
+ * quelle que soit la commande (le seuil « offerte dès X € » a été supprimé).
+ * La fonction est conservée pour ne pas casser les branches existantes
+ * (panier, create_checkout, shipping_quote) qui testent ce cas.
+ *
+ * Masquage temporaire (tests de paiement) : ZM_SHIPPING_ENABLED = false dans
+ * includes/config.php → la livraison est traitée comme « offerte » (0 €) :
+ * aucun appel EasyShip/Shippo, code postal non requis, total sans frais.
  */
 function is_free_shipping(float $net): bool
 {
-    return $net >= free_shipping_threshold();
+    if (defined('ZM_SHIPPING_ENABLED') && !ZM_SHIPPING_ENABLED) {
+        return true; // Livraison masquée → traitée comme offerte (0 €)
+    }
+    return false;
 }
 
 // ---------------------------------------------------------------------

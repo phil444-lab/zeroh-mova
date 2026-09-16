@@ -26,6 +26,16 @@ define('STRIPE_SECRET_KEY', 'sk_test_REMPLACE_MOI');
 define('STRIPE_PUBLISHABLE_KEY', 'pk_test_REMPLACE_MOI');
 define('STRIPE_WEBHOOK_SECRET', 'whsec_REMPLACE_MOI');
 
+// --- FedaPay (paiement Mobile Money) ---
+// Clé secrète API : https://dashboard.fedapay.com → Paramètres → API.
+// Clé de TEST en sandbox (préfixe « sk_sandbox_ »), « sk_live_ » en production.
+define('FEDAPAY_SECRET_KEY', 'sk_sandbox_REMPLACE_MOI');
+// Secret du endpoint webhook (préfixe « wh_ », dashboard FedaPay → Paramètres →
+// Webhooks) : sert à vérifier la signature « X-FEDAPAY-SIGNATURE » des
+// notifications (webhooks/fedapay.php). Vide = signature non vérifiée, la
+// transaction est alors revérifiée via l'API. À renseigner en production.
+define('FEDAPAY_WEBHOOK_SECRET', '');
+
 // --- Expédition ---
 // L'adresse d'expédition (point de départ des colis) est enregistrée en base
 // via Admin → Tarifs de livraison (table settings, clés ship_from_*).

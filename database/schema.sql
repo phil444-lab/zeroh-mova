@@ -133,6 +133,7 @@ CREATE TABLE orders (
     payment_status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
     receipt_sent_at TIMESTAMP NULL DEFAULT NULL,
     stripe_session_id VARCHAR(255) NULL,
+    fedapay_transaction_id BIGINT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,

@@ -4,16 +4,17 @@ require_once __DIR__ . '/includes/functions.php';
 // Initialiser le token CSRF en session
 csrf_token();
 
-// Retour de paiement (Stripe) : on récupère la commande mémorisée à la
-// création de la session pour déterminer quoi faire du panier.
+// Retour de paiement (Stripe ou FedaPay) : on récupère la commande mémorisée
+// à la création de la session pour déterminer quoi faire du panier.
 //  - payée → on vide panier + coupon (une seule fois).
-//  - annulée / abandonnée → on SUPPRIME la commande fantôme en base
+//  - annulée / refusée / abandonnée → on SUPPRIME la commande fantôme en base
 //    (jamais payée ; ses order_items partent en CASCADE). Elle ne doit pas
 //    rester en « En attente de paiement » dans l'admin.
-//  - webhook Stripe en retard → interrogé ici pour trancher.
+//  - webhook en retard → l'API du PSP (Stripe/FedaPay) est interrogée ici
+//    pour trancher : une commande réellement payée n'est JAMAIS supprimée.
 $pendingOrder = $_SESSION['pending_order'] ?? null;
 if ($pendingOrder !== null) {
-    $poStmt = db()->prepare('SELECT id, payment_status, status, stripe_session_id FROM orders WHERE order_number = :n');
+    $poStmt = db()->prepare('SELECT id, payment_status, status, stripe_session_id, fedapay_transaction_id FROM orders WHERE order_number = :n');
     $poStmt->execute(['n' => $pendingOrder]);
     $po = $poStmt->fetch() ?: null;
 
@@ -38,14 +39,45 @@ if ($pendingOrder !== null) {
             }
         }
 
+        // FedaPay : même logique que Stripe — on interroge l'API pour trancher
+        // avant toute suppression (le webhook peut arriver après le retour au
+        // panier, et le statut passé dans l'URL n'est pas fiable).
+        if (!$poPaid && !empty($po['fedapay_transaction_id'])) {
+            require_once __DIR__ . '/includes/fedapay.php';
+            $tx = fedapay_retrieve_transaction($po['fedapay_transaction_id']);
+            if ($tx === null) {
+                // API FedaPay injoignable : PRUDENCE — on ne supprime rien
+                // (expire_stale_orders() annulera de toute façon après
+                // ORDER_EXPIRY_HOURS). On vide simplement la mémoire.
+                $po = null;
+            } elseif (($tx['status'] ?? '') === 'approved') {
+                // Payée mais webhook en retard : l'argent encaissé prime, on
+                // confirme la commande au lieu de la supprimer.
+                mark_order_paid((int) $po['id']);
+                $poPaid = true;
+            } elseif (in_array($tx['status'] ?? '', ['declined', 'canceled'], true)) {
+                // Refusée ou annulée côté FedaPay : le retour au panier signe
+                // l'abandon du flux → la garde ci-dessous supprime la commande
+                // fantôme (même comportement que pour Stripe).
+            } else {
+                // Transaction encore « pending » : on ne supprime PAS. En Mobile
+                // Money, la demande de confirmation peut encore être validée sur
+                // le téléphone APRÈS fermeture de la page FedaPay — supprimer la
+                // commande perdrait un paiement réel. Le webhook (transaction
+                // declined après expiration côté FedaPay) ou expire_stale_orders()
+                // à 24 h trancheront.
+                $po = null;
+            }
+        }
+
         if ($poPaid) {
             cart_clear();
             unset($_SESSION['coupon']);
-        } elseif ($po !== null && ($po['payment_status'] ?? '') === 'pending') {
-            // Paiement annulé ou abandonné : la commande n'a aucun sens en
-            // base. La garde WHERE évite de toucher une commande qui aurait
+        } elseif ($po !== null && in_array($po['payment_status'] ?? '', ['pending', 'failed'], true)) {
+            // Paiement annulé, refusé ou abandonné : la commande n'a aucun sens
+            // en base. La garde WHERE évite de toucher une commande qui aurait
             // été payée/avancée entre-temps.
-            db()->prepare('DELETE FROM orders WHERE id = :id AND status = "pending_payment" AND payment_status = "pending"')
+            db()->prepare('DELETE FROM orders WHERE id = :id AND status = "pending_payment" AND payment_status IN ("pending", "failed")')
                 ->execute(['id' => $po['id']]);
         }
     }
@@ -59,9 +91,11 @@ $discount = cart_discount($subtotal);
 // Livraison : calculée en TEMPS RÉEL via EasyShip dès que le client renseigne
 // pays / ville / code postal (api/shipping_quote.php). Plus de forfait fixe
 // affiché par défaut — le total final est recalculé côté serveur au paiement.
+// Masquage temporaire (ZM_SHIPPING_ENABLED = false, config.php) : ligne
+// Livraison et code postal cachés ci-dessous, livraison traitée comme
+// offerte (0 €) — total = sous-total − réduction.
 $shipping = null;
 $total = max(0, $subtotal - $discount);
-$freeShipping = is_free_shipping($total);
 $customer = current_customer();
 $coupon = $_SESSION['coupon'] ?? null;
 
@@ -84,7 +118,10 @@ $couponError = $_SESSION['coupon_error'] ?? null;
 unset($_SESSION['coupon_error']);
 
 require __DIR__ . '/includes/site-header.php';
+// Interrupteur JS : le calcul des frais de livraison est-il actif ?
+// (ZM_SHIPPING_ENABLED = false dans includes/config.php → masquage temporaire)
 ?>
+<script>window.zmShippingEnabled = <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? 'true' : 'false' ?>;</script>
 
 <div class="container zm-section" style="padding-top:60px;">
   <p class="zm-breadcrumb">
@@ -95,7 +132,7 @@ require __DIR__ . '/includes/site-header.php';
   <h1 class="zm-section-title" data-aos="fade-up">Mon panier</h1>
 
   <?php if ($error): ?>
-    <div class="alert alert-danger"><?= e($error) ?></div>
+    <div data-zm-flash="<?= e($error) ?>" data-zm-flash-type="error" hidden></div>
   <?php endif; ?>
 
   <?php if (empty($lines)): ?>
@@ -136,7 +173,7 @@ require __DIR__ . '/includes/site-header.php';
 
     <div class="col-lg-6">
               <?php if ($couponError): ?>
-          <div class="alert alert-danger py-2 small"><?= e($couponError) ?></div>
+          <div data-zm-flash="<?= e($couponError) ?>" data-zm-flash-type="error" hidden></div>
         <?php endif; ?>
 
         <?php if ($coupon): ?>
@@ -155,10 +192,10 @@ require __DIR__ . '/includes/site-header.php';
           </form>
         <?php endif; ?>
 
-        <div class="zm-summary" data-free-shipping-threshold="<?= (float) get_setting('free_shipping_threshold', '150') ?>">
+        <div class="zm-summary">
         <div class="row-line"><span>Sous-total</span><span id="sum-subtotal"><?= format_prix($subtotal) ?></span></div>
         <div class="row-line text-success" id="sum-discount" style="<?= $discount > 0 ? '' : 'display:none;' ?>"><span>Réduction</span><span id="sum-discount-val">&minus;<?= format_prix($discount) ?></span></div>
-        <div class="row-line"><span>Livraison</span><span id="sum-shipping">—</span></div>
+        <div class="row-line" <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? '' : 'style="display:none;"' // masquage temporaire (tests de paiement) ?>><span>Livraison</span><span id="sum-shipping">—</span></div>
         <div class="small text-secondary" id="shipping-carrier" style="display:none;"></div>
         <div class="row-line total"><span>Total</span><span id="sum-total"><?= format_prix($total) ?></span></div>
 
@@ -234,17 +271,17 @@ require __DIR__ . '/includes/site-header.php';
               </div>
             </div>
 
-            <div class="row g-2 mb-3">
+            <div class="row g-2 mb-3" <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? '' : 'style="display:none;"' // code postal : requis uniquement pour le calcul des frais ?>>
               <div class="col-6">
                 <label class="form-label" for="ship-postal">Code postal <span class="text-danger">*</span></label>
-                <input type="text" name="postal_code" id="ship-postal" class="form-control"<?= $freeShipping ? '' : ' required' ?>>
+                <input type="text" name="postal_code" id="ship-postal" class="form-control" <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? 'required' : '' ?>>
               </div>
             </div>
           </div>
 
           <input type="hidden" name="shipping_fee_applied" id="shipping-fee-applied" value="">
            <button type="button" id="checkout-btn" data-state="apply" class="btn btn-brand w-100 btn-lg" disabled>Renseigne ton adresse</button>
-           <p class="small text-secondary mt-2 mb-0 text-center" id="shipping-hint"></p>
+           <p class="small text-secondary mt-2 mb-0 text-center" id="shipping-hint" <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? '' : 'style="display:none;"' // masquage temporaire (tests de paiement) ?>></p>
           <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Paiement sécurisé par Stripe. Aucun compte requis.</p>
         </form>
 
@@ -328,6 +365,8 @@ require __DIR__ . '/includes/site-header.php';
         const shippingFields = ['ship-country', 'ship-city', 'ship-postal'];
 
         function calculateShippingAuto() {
+          // Livraison masquée (tests de paiement) : aucun appel de devis.
+          if (window.zmShippingEnabled === false) return;
           const country = document.getElementById('ship-country').value.trim();
           const city = document.getElementById('ship-city').value.trim();
           const postalCode = document.getElementById('ship-postal').value.trim();
@@ -410,8 +449,14 @@ require __DIR__ . '/includes/site-header.php';
           useSavedBtn.addEventListener('change', () => {
             if (useSavedBtn.checked) {
               savedDisplay.style.display = 'block';
-              addressForm.style.display = 'block';  // Garder visible pour soumettre
-              disableAddressFields(true);
+              // Le formulaire « autre adresse » est masqué : l'adresse
+              // sauvegardée est réinjectée dans les champs, qui restent
+              // actifs (masqués mais soumis avec le formulaire).
+              addressForm.style.display = 'none';
+              // JAMAIS disabled : un champ désactivé n'est jamais soumis
+              // (cause du bug « pays et ville requis » au retour sur
+              // l'adresse sauvegardée).
+              disableAddressFields(false);
               const savedData = document.querySelector('.address-data');
               if (savedData) {
                 fillAddressFromData(savedData);
@@ -426,10 +471,14 @@ require __DIR__ . '/includes/site-header.php';
               addressForm.style.display = 'block';
               disableAddressFields(false);
               clearAddressFields();
-              document.getElementById('sum-shipping').textContent = '—';
-              document.getElementById('shipping-fee-applied').value = '';
-              document.getElementById('checkout-btn').disabled = true;
-              document.getElementById('checkout-btn').innerHTML = 'Renseigne ton adresse';
+              // Réinitialisation du devis : uniquement si le calcul des frais
+              // est actif (masqué → le bouton « Payer » reste directement actif).
+              if (window.zmShippingEnabled !== false) {
+                document.getElementById('sum-shipping').textContent = '—';
+                document.getElementById('shipping-fee-applied').value = '';
+                document.getElementById('checkout-btn').disabled = true;
+                document.getElementById('checkout-btn').innerHTML = 'Renseigne ton adresse';
+              }
             }
           });
         }

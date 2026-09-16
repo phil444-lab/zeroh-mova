@@ -110,11 +110,10 @@ function handle_stripe_payment($orderNumber, $order)
 
 function handle_fedapay_payment($orderNumber, $order)
 {
-    $operator = $_POST['operator'] ?? '';
-    $phone = $_POST['phone'] ?? '';
+    $phone = trim($_POST['phone'] ?? '');
 
-    if (!$operator || !$phone) {
-        echo json_encode(['ok' => false, 'error' => 'Opérateur et numéro requis']);
+    if (!$phone) {
+        echo json_encode(['ok' => false, 'error' => 'Numéro de téléphone requis']);
         exit;
     }
 
@@ -123,19 +122,85 @@ function handle_fedapay_payment($orderNumber, $order)
         exit;
     }
 
+    // Normalisation du numéro : on ne garde que les chiffres, sans le « + ».
+    // Formats acceptés : 0166000001 (local Bénin 10 chiffres, 2024+),
+    // 66000001 (ancien format 8 chiffres), 2290166000001 / 01166000001
+    // (+ indicatif), +2290166000001.
+    $digits = preg_replace('/\D+/', '', $phone);
+    if (strpos($digits, '229') === 0) {
+        $digits = substr($digits, 3);
+    }
+    if (strlen($digits) === 8) {
+        // Ancien format 8 chiffres -> nouveau format 10 chiffres Bénin :
+        // les mobiles commencent par 01/02/03 + ancien préfixe opérateur.
+        // 66/67/68 (MTN), 61/62 (Moov/Celtiis) -> préfixe « 01 » par défaut.
+        $digits = '01' . $digits;
+    }
+    if (strlen($digits) !== 10) {
+        echo json_encode(['ok' => false, 'error' => 'Numéro invalide. Format attendu : 0166000001 (ou +229 0166000001).']);
+        exit;
+    }
+
+    $isSandbox = strpos(FEDAPAY_SECRET_KEY, 'sk_sandbox_') === 0;
+    if ($isSandbox) {
+        // Sandbox FedaPay : la méthode « Momo Test » n'approuve QUE le numéro
+        // de test dédié +229 0166000001. Tout autre numéro est décliné sans
+        // code d'erreur (vérifié : 0166000001 = approved, 66000001 et
+        // 62000001 = declined). On force donc ce numéro en sandbox.
+        if ($digits !== '0166000001') {
+            $digits = '0166000001';
+        }
+        error_log('[FEDAPAY] Sandbox : numéro forcé au numéro de test 0166000001 (soumis : ' . $phone . ')');
+    }
+
     try {
+        // Origine du site (comme dans handle_stripe_payment) pour les URLs de retour
+        $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+        $origin = $protocol . $_SERVER['HTTP_HOST'] . BASE_URL;
+
+        // Client complet (recommandé par la doc FedaPay) : la page de paiement
+        // affiche sinon « Unknown Unknown » et peut rester bloquée.
+        $nameParts = preg_split('/\s+/', trim((string) $order['full_name']), 2) ?: [];
+        $firstname = $nameParts[0] ?? 'Client';
+        $lastname  = $nameParts[1] ?? 'ZEROH MOVA';
+
         // Créer une transaction FedaPay
+        // Montant : les prix du site sont en EUR, mais FedaPay facture le Mobile
+        // Money en XOF → conversion au taux fixe officiel (1 EUR = 655,957 XOF).
+        $currencyIso = defined('FEDAPAY_CURRENCY') ? FEDAPAY_CURRENCY : 'XOF';
+        $amountEur = (float) $order['total'];
+        if ($currencyIso === 'XOF') {
+            $amount = (int) round($amountEur * (defined('FEDAPAY_EUR_TO_XOF') ? FEDAPAY_EUR_TO_XOF : 655.957));
+        } else {
+            $amount = (int) ceil($amountEur);
+        }
+        error_log('[FEDAPAY] Montant : ' . $amountEur . ' EUR -> ' . $amount . ' ' . $currencyIso);
+
         $payload = [
             'description' => 'Commande ' . $orderNumber,
-            'amount' => (int) ceil((float) $order['total']),
+            'amount' => $amount,
+            // ATTENTION : les méthodes Mobile Money du sandbox sont en XOF.
+            // Pour tester avec les numéros de test FedaPay, laisser FEDAPAY_CURRENCY
+            // à 'XOF' dans includes/config.php (EUR ne fonctionne qu'avec la carte).
             'currency' => [
-                'iso' => 'EUR'
+                'iso' => defined('FEDAPAY_CURRENCY') ? FEDAPAY_CURRENCY : 'XOF'
             ],
             'customer' => [
+                'firstname' => $firstname,
+                'lastname'  => $lastname,
+                'email'     => $order['email'],
                 'phone_number' => [
-                    'number' => $phone
+                    'number'  => $digits,
+                    'country' => defined('FEDAPAY_PHONE_COUNTRY') ? FEDAPAY_PHONE_COUNTRY : 'bj'
                 ]
-            ]
+            ],
+            // URL où FedaPay renvoie le NAVIGATEUR du client après le paiement
+            // (redirection navigateur : localhost fonctionne en dev, pas besoin de ngrok)
+            'callback_url' => $origin . '/confirmation.php?order=' . urlencode($orderNumber),
+            // Pour rapprocher la transaction FedaPay de notre commande
+            'custom_metadata' => [
+                'order_number' => $orderNumber
+            ],
         ];
 
         error_log('[FEDAPAY] Payload: ' . json_encode($payload));
@@ -146,8 +211,9 @@ function handle_fedapay_payment($orderNumber, $order)
             'Authorization: Bearer ' . FEDAPAY_SECRET_KEY,
         ];
 
-        error_log('[FEDAPAY] Secret Key: ' . substr(FEDAPAY_SECRET_KEY, 0, 20) . '...');
-        error_log('[FEDAPAY] Headers: ' . json_encode($headers));
+        error_log('[FEDAPAY] Secret Key: ' . substr(FEDAPAY_SECRET_KEY, 0, 14) . '...');
+        // Ne JAMAIS logger l'en-tête complet : il contient la clé secrète en clair.
+        error_log('[FEDAPAY] Headers: [Content-Type: application/json, Authorization: Bearer ' . substr(FEDAPAY_SECRET_KEY, 0, 14) . '...]');
 
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
@@ -192,7 +258,9 @@ function handle_fedapay_payment($orderNumber, $order)
 
             echo json_encode([
                 'ok' => true,
-                'redirect_url' => $origin . '/confirmation.php?order=' . urlencode($orderNumber),
+                // Rediriger le client vers la page de paiement FedaPay (hosted checkout)
+                'redirect_url' => $transaction['payment_url'] ?? null,
+                'fallback_url' => $origin . '/confirmation.php?order=' . urlencode($orderNumber),
             ]);
         } else {
             echo json_encode([
