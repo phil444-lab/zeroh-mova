@@ -10,13 +10,23 @@ Quick local development with Docker. Everything runs in containers (no local PHP
 ## Quick Start
 
 ```bash
-cd /Users/hcodo/Desktop/zeroh-mova
+cd zeroh-mova
 
-# Start everything
+# 1. Première installation : créer la configuration locale (non versionnée)
+cp includes/config.example.php includes/config.php        # macOS / Linux
+# copy includes\config.example.php includes\config.php    # Windows (PowerShell / cmd)
+
+# 2. Démarrer les conteneurs
 docker-compose up
 ```
 
 Open **http://localhost:8000** in your browser.
+
+> **Étape 1 une seule fois.** `includes/config.php` contient tes clés API et n'est pas versionné : le modèle à jour est `includes/config.example.php`. Sans clés, le catalogue, le panier et l'admin fonctionnent ; seuls le paiement en ligne et l'envoi des reçus restent inactifs.
+>
+> Si le fichier est absent, le site affiche une page **« Configuration manquante »** avec la commande exacte à exécuter, au lieu d'une erreur PHP illisible.
+>
+> Les identifiants MySQL de Docker (`DB_HOST=mysql`, `DB_USER=root`, `DB_PASS=root`) sont injectés par les variables d'environnement du conteneur : il n'y a **rien à configurer** côté base.
 
 ---
 

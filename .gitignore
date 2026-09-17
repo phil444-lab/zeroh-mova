@@ -7,6 +7,9 @@ includes/config.php
 includes/config.local.php
 .env
 
+# Le modèle de configuration, lui, EST versionné (il ne contient aucun secret) :
+!includes/config.example.php
+
 # --- Uploads / médias générés ---
 uploads/*
 !uploads/.gitkeep

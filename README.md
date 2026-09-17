@@ -63,7 +63,27 @@ git clone <url-du-repo> zeroh-mova
 cd zeroh-mova
 ```
 
-**1. Créer la base de données**
+**1. Créer la configuration**
+
+`includes/config.php` n'est **pas versionné** (il contient tes clés API et tes mots de passe) : chaque installation part du modèle versionné `includes/config.example.php`.
+
+```bash
+# macOS / Linux
+cp includes/config.example.php includes/config.php
+```
+
+```powershell
+# Windows (PowerShell ou cmd)
+copy includes\config.example.php includes\config.php
+```
+
+Ouvre ensuite `includes/config.php` et remplace les `REMPLACE_MOI` par tes propres clés (Stripe, FedaPay, EasyShip, Shippo, SMTP). **Aucune clé n'est obligatoire pour démarrer** : le catalogue, le panier et le back-office fonctionnent ; seuls le paiement en ligne et l'envoi des reçus restent inactifs.
+
+> 💡 **Sous Docker**, ce fichier doit exister *avant* le `docker-compose up` (le dossier du projet est monté dans le conteneur) : la même commande, lancée à la racine du projet, suffit.
+>
+> Si tu l'oublies, l'application affiche une page « Configuration manquante » avec la commande exacte à exécuter — au lieu d'une erreur fatale illisible.
+
+**2. Créer la base de données**
 
 ```bash
 mysql -u root -e "SOURCE database/schema.sql"
@@ -93,9 +113,9 @@ mysql -u root -e "SOURCE database/schema.sql"
 2. Écris le SQL ensuite (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ADD COLUMN`, seed avec garde `WHERE NOT EXISTS`…).
 3. C'est tout : `migrate.php` la découvre automatiquement, et le **dashboard admin affiche une bannière** tant que des migrations sont en attente.
 
-**2. Configurer la connexion**
+**3. Configurer la connexion**
 
-Ouvre [`includes/config.php`](includes/config.php) et adapte si besoin :
+Dans `includes/config.php`, adapte si besoin :
 
 ```php
 define('DB_HOST', 'localhost');
@@ -106,7 +126,9 @@ define('DB_PASS', '');
 
 Par défaut ces valeurs correspondent à une installation MySQL locale standard (XAMPP/MAMP/WAMP : `root` sans mot de passe).
 
-**3. Lancer le serveur**
+> 🐳 **Sous Docker**, rien à changer : ces quatre valeurs sont automatiquement remplacées par les variables d'environnement du conteneur (`DB_HOST=mysql`, `DB_USER=root`, `DB_PASS=root`). Le même `config.php` fonctionne donc en local **et** sous Docker.
+
+**4. Lancer le serveur**
 
 ```bash
 php -S localhost:8000
@@ -193,7 +215,9 @@ Expéditeur configurable dans `includes/config.php` (`MAIL_FROM`, `MAIL_FROM_NAM
 
 Une fois testé, remplacer les clés `sk_test_...`/`pk_test_...` par les clés `sk_live_...`/`pk_live_...` pour passer en production.
 
-⚠️ **`includes/config.php` est suivi par Git.** Avant d'y mettre de vraies clés Stripe live, passe le dépôt GitHub en privé ou sors les secrets dans un fichier ignoré par Git.
+✅ **`includes/config.php` n'est pas suivi par Git** (voir [`.gitignore`](.gitignore)) : tes secrets restent en local. Le modèle versionné est `includes/config.example.php` — **pense à le tenir à jour** quand tu ajoutes une constante de configuration (nouvelle clé API, nouveau réglage…), sinon les autres installations ne l'auront pas.
+
+⚠️ **Historique Git.** Avant le commit `ab2857e`, `includes/config.php` a été versionné : des clés réelles y sont donc encore lisibles dans l'historique du dépôt (token EasyShip `prod_`, mot de passe d'application Gmail, clés Stripe / FedaPay / Shippo de test). Si le dépôt a été partagé ou poussé sur GitHub, **régénère ces clés** depuis leurs dashboards respectifs.
 
 ---
 
@@ -208,8 +232,9 @@ zeroh-mova/
 │   │                      #   fournisseurs, achats, partenaires, dépenses, codes promo, paramètres)
 │   └── includes/          # layout + authentification admin
 ├── api/                   # endpoints AJAX/POST (panier, coupons, Stripe, webhook)
-├── includes/              # config, connexion DB (PDO), fonctions communes, client Stripe,
-│   │                      #   client EasyShip (tarifs de livraison temps réel)
+├── includes/              # config.example.php (modèle à copier en config.php — non versionné),
+│   │                      #   connexion DB (PDO), moteur de migrations, fonctions communes,
+│   │                      #   client Stripe, client EasyShip (tarifs de livraison temps réel)
 ├── assets/
 │   ├── css/               # style.css (site public), admin.css (back-office)
 │   ├── js/                # main.js (panier)

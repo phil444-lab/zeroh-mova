@@ -35,6 +35,26 @@ define('FEDAPAY_SECRET_KEY', 'sk_sandbox_REMPLACE_MOI');
 // notifications (webhooks/fedapay.php). Vide = signature non vérifiée, la
 // transaction est alors revérifiée via l'API. À renseigner en production.
 define('FEDAPAY_WEBHOOK_SECRET', '');
+// Devise envoyée à FedaPay. ⚠️ En sandbox, les méthodes Mobile Money (MTN, Moov,
+// Orange, numéros de test) sont en XOF : une transaction en EUR peut rester
+// bloquée sur la page de paiement (« Vérification des détails… » → /404).
+// Passer à 'EUR' en production si tu actives le paiement par carte.
+define('FEDAPAY_CURRENCY', 'XOF');
+// Code pays du numéro de téléphone du client pour FedaPay (format ISO 3166-1
+// alpha-2, minuscule). 'bj' = Bénin.
+define('FEDAPAY_PHONE_COUNTRY', 'bj');
+// Conversion EUR → XOF pour FedaPay : le franc CFA est arrimé à l'euro à taux
+// fixe officiel (1 EUR = 655,957 XOF). Les prix du site sont en EUR mais le
+// Mobile Money (sandbox comme production) facture en XOF.
+define('FEDAPAY_EUR_TO_XOF', 655.957);
+
+// --- Livraison (masquage temporaire des frais — tests de paiement) ---
+// false = calcul des frais de livraison MASQUÉ : la livraison est traitée comme
+// « offerte » (0 €) partout — ligne Livraison et code postal cachés sur le
+// panier, aucun appel EasyShip/Shippo au checkout, total = sous-total −
+// réduction. Rien n'est supprimé : remettre true pour réactiver le calcul
+// temps réel (bouton « Appliquer les frais », code postal requis).
+define('ZM_SHIPPING_ENABLED', false);
 
 // --- Expédition ---
 // L'adresse d'expédition (point de départ des colis) est enregistrée en base
@@ -50,7 +70,7 @@ define('EASYSHIP_API_TOKEN', 'REMPLACE_MOI');
 define('EASYSHIP_DEFAULT_WEIGHT_KG', 0.3);
 
 // Dimensions par défaut du colis (cm) — exigées par l'API pour chaque article.
-define('EASYSHIP_PARCEL_DIMS', ['length' => 30, 'width' => 22, 'height' => 4]);
+define('EASYSHIP_PARCEL_DIMS', ['length' => 20, 'width' => 10, 'height' => 3]);
 
 // Devise de facturation demandée à l'API (le compte EasyShip est en EUR).
 define('EASYSHIP_OUTPUT_CURRENCY', 'EUR');
