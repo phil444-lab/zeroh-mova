@@ -324,11 +324,20 @@ function zm_render_tracking_card(array $order, array $items): string
 // Produits
 // ---------------------------------------------------------------------
 
-function get_products(bool $price_asc = false): array
+function get_products(bool $price_asc = false, ?int $categoryId = null): array
 {
     // Par défaut : ordre de création (utilisé par les pièces phares de l'accueil).
     // La boutique trie du prix le plus bas au plus élevé (id en tie-break).
+    // $categoryId : filtre boutique par catégorie (DISTINCT car la liaison
+    // produit↔catégorie est plusieurs-à-plusieurs).
     $order = $price_asc ? 'ORDER BY price ASC, id ASC' : 'ORDER BY id ASC';
+    if ($categoryId !== null) {
+        $stmt = db()->prepare("SELECT DISTINCT p.* FROM products p
+            JOIN product_categories pc ON pc.product_id = p.id
+            WHERE p.active = 1 AND pc.category_id = :category_id $order");
+        $stmt->execute(['category_id' => $categoryId]);
+        return $stmt->fetchAll();
+    }
     return db()->query("SELECT * FROM products WHERE active = 1 $order")->fetchAll();
 }
 
@@ -358,6 +367,71 @@ function get_product_sizes(int $productId): array
     $stmt = db()->prepare("SELECT * FROM product_sizes WHERE product_id = :id ORDER BY FIELD(size,'XS','S','M','L','XL')");
     $stmt->execute(['id' => $productId]);
     return $stmt->fetchAll();
+}
+
+// ---------------------------------------------------------------------
+// Catégories (boutique — liaison plusieurs-à-plusieurs avec les produits)
+// ---------------------------------------------------------------------
+
+/**
+ * Toutes les catégories, triées (ordre manuel puis alphabétique).
+ * product_count compte les produits ACTIFS (ce que voit la boutique publique).
+ */
+function get_categories(): array
+{
+    return db()->query('SELECT c.*, (SELECT COUNT(*) FROM product_categories pc
+            JOIN products p ON p.id = pc.product_id
+            WHERE pc.category_id = c.id AND p.active = 1) AS product_count
+        FROM categories c
+        ORDER BY c.sort_order ASC, c.name ASC')->fetchAll();
+}
+
+function get_category_by_slug(string $slug): ?array
+{
+    $stmt = db()->prepare('SELECT * FROM categories WHERE slug = :slug');
+    $stmt->execute(['slug' => $slug]);
+    return $stmt->fetch() ?: null;
+}
+
+function get_product_categories(int $productId): array
+{
+    $stmt = db()->prepare('SELECT c.id, c.name, c.slug FROM categories c
+        JOIN product_categories pc ON pc.category_id = c.id
+        WHERE pc.product_id = :id
+        ORDER BY c.sort_order ASC, c.name ASC');
+    $stmt->execute(['id' => $productId]);
+    return $stmt->fetchAll();
+}
+
+/** IDs des catégories d'un produit (pour cocher les cases du formulaire admin). */
+function get_product_category_ids(int $productId): array
+{
+    return array_map('intval', array_column(get_product_categories($productId), 'id'));
+}
+
+/**
+ * Remplace les catégories d'un produit (formulaire admin : cases à cocher).
+ * Atomique : suppression puis réinsertion dans une transaction. Les IDs qui
+ * n'existent plus en base sont simplement ignorés.
+ */
+function set_product_categories(int $productId, array $categoryIds): void
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $categoryIds))));
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('DELETE FROM product_categories WHERE product_id = :id')->execute(['id' => $productId]);
+        if ($ids) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $pdo->prepare("INSERT IGNORE INTO product_categories (product_id, category_id)
+                SELECT ?, c.id FROM categories c WHERE c.id IN ($placeholders)");
+            $stmt->execute(array_merge([$productId], $ids));
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -533,6 +607,45 @@ function mark_order_paid(int $orderId): void
     // Envoi du reçu personnalisé ZEROH MOVA (une seule fois, jamais bloquant).
     require_once __DIR__ . '/mailer.php';
     zm_send_order_receipt($orderId);
+}
+/**
+ * Annule une commande encore en attente de paiement (abandon confirmé du
+ * client : fermeture de la page de paiement, transaction annulée...).
+ *
+ * IMPORTANT : la ligne est CONSERVÉE, jamais supprimée. Si le paiement finit
+ * malgré tout par aboutir (ex. validation du push Mobile Money APRÈS
+ * fermeture de la page FedaPay), le webhook FedaPay repassera la commande
+ * en « payée » via mark_order_paid(), qui n'exclut que le statut 'paid'.
+ * La garde WHERE garantit qu'on ne touche jamais une commande déjà payée
+ * ou avancée par l'admin.
+ */
+function cancel_pending_order(int $orderId): bool
+{
+    // Même convention que expire_stale_orders() : seul le statut de COMMANDE
+    // passe à 'cancelled'. On ne touche pas à payment_status (colonne ENUM
+    // ('pending','paid','failed','refunded') sans valeur 'cancelled') ; il
+    // reste 'pending' ou 'failed'. La commande reste ressuscitable par
+    // mark_order_paid() si un paiement aboutit finalement.
+    $stmt = db()->prepare("UPDATE orders SET status = 'cancelled'
+        WHERE id = :id AND status = 'pending_payment'
+          AND payment_status IN ('pending', 'failed')");
+    $stmt->execute(['id' => $orderId]);
+    return $stmt->rowCount() > 0;
+}
+
+/**
+ * Condition SQL (à chaîner après un WHERE) définissant les commandes visibles
+ * par le CLIENT dans son historique (suivi.php « Mes commandes »).
+ *
+ * On y masque les checkouts abandonnés : jamais payés ET annulés. Ces lignes
+ * sont volontairement CONSERVÉES en base (voir cancel_pending_order()) pour
+ * qu'un paiement Mobile Money validé après coup puisse ressusciter la commande
+ * — elle réapparaît alors automatiquement ici (mark_order_paid -> 'paid').
+ * L'admin, lui, voit TOUJOURS toutes les commandes (audit + filtres statut).
+ */
+function sql_client_visible_orders(): string
+{
+    return "NOT (status = 'cancelled' AND payment_status IN ('pending', 'failed'))";
 }
 
 function cart_discount(float $subtotal): float

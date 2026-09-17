@@ -44,14 +44,17 @@ if ($customer) {
     $perPage = 6;
     $page = max(1, (int) ($_GET['page'] ?? 1));
 
-    $countStmt = db()->prepare('SELECT COUNT(*) FROM orders WHERE customer_id = :id');
+    // Historique client : on masque les checkouts abandonnés (jamais payés et
+    // annulés) — voir sql_client_visible_orders(). L'admin voit tout.
+    $visible = sql_client_visible_orders();
+    $countStmt = db()->prepare("SELECT COUNT(*) FROM orders WHERE customer_id = :id AND $visible");
     $countStmt->execute(['id' => $customer['id']]);
     $totalOrders = (int) $countStmt->fetchColumn();
     $totalPages = max(1, (int) ceil($totalOrders / $perPage));
     $page = min($page, $totalPages);
     $offset = ($page - 1) * $perPage;
 
-    $stmt = db()->prepare('SELECT * FROM orders WHERE customer_id = :id ORDER BY created_at DESC LIMIT :lim OFFSET :off');
+    $stmt = db()->prepare("SELECT * FROM orders WHERE customer_id = :id AND $visible ORDER BY created_at DESC LIMIT :lim OFFSET :off");
     $stmt->bindValue(':id', (int) $customer['id'], PDO::PARAM_INT);
     $stmt->bindValue(':lim', $perPage, PDO::PARAM_INT);
     $stmt->bindValue(':off', $offset, PDO::PARAM_INT);

@@ -20,10 +20,10 @@ require __DIR__ . '/includes/layout-header.php';
 <div class="panel">
   <div class="table-responsive">
     <table class="table table-admin">
-      <thead><tr><th>Image</th><th>Nom</th><th>Prix</th><th>Coût</th><th>Stock (par taille)</th><th>Statut</th><th></th></tr></thead>
+      <thead><tr><th>Image</th><th>Nom</th><th>Catégories</th><th>Prix</th><th>Coût</th><th>Stock (par taille)</th><th>Statut</th><th></th></tr></thead>
       <tbody>
         <?php foreach ($products as $p): ?>
-          <?php $images = get_product_images($p['id']); $sizes = get_product_sizes($p['id']); ?>
+          <?php $images = get_product_images($p['id']); $sizes = get_product_sizes($p['id']); $pCats = get_product_categories($p['id']); ?>
           <tr>
             <td>
               <?php if (!empty($images)): ?>
@@ -31,6 +31,15 @@ require __DIR__ . '/includes/layout-header.php';
               <?php endif; ?>
             </td>
             <td><?= e($p['name']) ?></td>
+            <td>
+              <?php if ($pCats): ?>
+                <?php foreach ($pCats as $pc): ?>
+                  <span class="badge-status badge-gray"><?= e($pc['name']) ?></span>
+                <?php endforeach; ?>
+              <?php else: ?>
+                <span class="text-secondary">—</span>
+              <?php endif; ?>
+            </td>
             <td><?= format_prix((float) $p['price']) ?></td>
             <td class="text-secondary"><?= format_prix((float) $p['cost_price']) ?></td>
             <td>
@@ -45,7 +54,7 @@ require __DIR__ . '/includes/layout-header.php';
           </tr>
         <?php endforeach; ?>
         <?php if (empty($products)): ?>
-          <tr><td colspan="7" class="text-secondary">Aucun produit.</td></tr>
+          <tr><td colspan="8" class="text-secondary">Aucun produit.</td></tr>
         <?php endif; ?>
       </tbody>
     </table>

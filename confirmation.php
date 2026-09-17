@@ -27,6 +27,20 @@ if (!$order) {
     // PAS fiable (doc officielle) : on revérifie le statut réel via l'API.
     $fedapayId = (string) $_GET['id'];
 
+    // « close=true » est ajouté par FedaPay quand le client FERME la page de
+    // paiement sans terminer. Ce n'est PAS une preuve qu'aucun débit n'a été
+    // déclenché (un push Mobile Money peut être en cours et validé plus tard
+    // sur le téléphone) : on annule donc la commande (statut explicite au lieu
+    // d'un « en attente » fantôme), mais la ligne reste en base — un paiement
+    // aboutissant après coup la fera automatiquement repasser en « payée ».
+    $fermeture = in_array(strtolower((string) ($_GET['close'] ?? '')), ['true', '1'], true);
+    $annulerCommande = function () use (&$order): void {
+        if (cancel_pending_order((int) $order['id'])) {
+            error_log('[FEDAPAY] Commande ' . $order['order_number'] . ' : abandon du paiement (close=true) -> annulée.');
+        }
+        $order['status'] = 'cancelled';
+    };
+
     if ($fedapayId !== (string) $order['fedapay_transaction_id']) {
         $fedapayRetour = 'mismatch';
         $error = "Le paiement ne correspond pas à cette commande.";
@@ -36,7 +50,14 @@ if (!$order) {
         if (!$transaction) {
             // API injoignable : la confirmation arrivera par le webhook
             // (webhooks/fedapay.php marque la commande payée côté serveur).
-            $fedapayRetour = 'pending';
+            // Si le client a en plus fermé la page (close=true), on annule la
+            // commande — le webhook la ressuscitera si le paiement aboutit.
+            if ($fermeture) {
+                $annulerCommande();
+                $fedapayRetour = 'canceled';
+            } else {
+                $fedapayRetour = 'pending';
+            }
         } else {
             switch ($transaction['status'] ?? '') {
                 case 'approved':
@@ -52,10 +73,20 @@ if (!$order) {
                     $fedapayRetour = 'declined';
                     break;
                 case 'canceled':
+                    // FedaPay a annulé/expiré la transaction : plus aucun
+                    // paiement possible, annulation définitive de la commande.
+                    $annulerCommande();
                     $fedapayRetour = 'canceled';
                     break;
                 default:
-                    $fedapayRetour = 'pending';
+                    // Transaction encore « pending » : si le client a fermé la
+                    // page (close=true) on considère le paiement abandonné.
+                    if ($fermeture) {
+                        $annulerCommande();
+                        $fedapayRetour = 'canceled';
+                    } else {
+                        $fedapayRetour = 'pending';
+                    }
             }
         }
     }
@@ -104,9 +135,11 @@ require __DIR__ . '/includes/site-header.php';
   <?php elseif ($fedapayRetour === 'canceled'): ?>
     <div class="zm-panel-card text-center" data-aos="zoom-in">
       <div class="display-3 text-warning mb-3"><i class="bi bi-slash-circle"></i></div>
-      <h1 class="h4">Paiement annulé</h1>
-      <p class="text-secondary">Tu as quitté la page de paiement avant la fin. La commande <strong><?= e($order['order_number']) ?></strong> est toujours en attente.</p>
+      <h1 class="h4">Paiement non finalisé</h1>
+      <p class="text-secondary">Tu as quitté la page de paiement avant la fin : la commande <strong><?= e($order['order_number']) ?></strong> a été annulée. Aucun montant n'a été débité.</p>
+      <p class="text-secondary small mb-4">Un paiement validé après coup sur ton téléphone reconfirmerait automatiquement la commande.</p>
       <a href="<?= BASE_URL ?>/payment/fedapay.php?order=<?= urlencode($order['order_number']) ?>" class="btn btn-brand mt-2">Reprendre le paiement</a>
+      <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-outline-secondary btn-sm ms-2">Retour à la boutique</a>
     </div>
   <?php elseif ($fedapayRetour === 'pending'): ?>
     <div class="zm-panel-card text-center" data-aos="zoom-in">

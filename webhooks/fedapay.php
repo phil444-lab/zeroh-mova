@@ -198,7 +198,12 @@ function handle_transaction_declined($transaction)
     // Reflète le refus dans la base (payment_status « failed »), SANS toucher à
     // order.status qui reste « pending_payment » : le client peut réessayer.
     // Une nouvelle tentative réussie repassera la commande en « paid ».
-    if (($order['payment_status'] ?? '') !== 'paid') {
+    // Ne JAMAIS écraser un paiement déjà encaissé ('paid') ni un remboursement
+    // ('refunded'). Une commande annulée (abandon du client) garde ici son
+    // payment_status, qu'un refus tardif peut basculer en 'failed' sans impact :
+    // son statut de commande reste 'cancelled', et un paiement réellement abouti
+    // la repasserait de toute façon en 'paid' via le webhook « approved ».
+    if (!in_array($order['payment_status'] ?? '', ['paid', 'refunded'], true)) {
         db()->prepare("UPDATE orders SET payment_status = 'failed' WHERE id = :id")->execute(['id' => $order['id']]);
         error_log('[FEDAPAY WEBHOOK] Commande ' . ($orderNumber ?: $order['id']) . ' : payment_status = failed (paiement refusé, réessayable).');
     }

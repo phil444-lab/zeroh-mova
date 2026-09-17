@@ -106,6 +106,39 @@ CROSS JOIN (
 ) s;
 
 -- ---------------------------------------------------------------------
+-- Catégories boutique (plusieurs-à-plusieurs : un produit peut être
+-- rattaché à plusieurs catégories — Hommes + Colliers, etc.)
+-- ---------------------------------------------------------------------
+CREATE TABLE categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    slug VARCHAR(120) NOT NULL UNIQUE,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE product_categories (
+    product_id INT NOT NULL,
+    category_id INT NOT NULL,
+    PRIMARY KEY (product_id, category_id),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+INSERT INTO categories (name, slug, sort_order) VALUES
+('Hommes', 'hommes', 1),
+('Femmes', 'femmes', 2),
+('Colliers', 'colliers', 3),
+('Bonnets', 'bonnets', 4);
+
+-- Pièces seed : mixité Hommes + Femmes (démonstration du multi-catégories)
+INSERT INTO product_categories (product_id, category_id)
+SELECT p.id, c.id
+FROM products p
+JOIN categories c ON c.slug IN ('hommes', 'femmes')
+WHERE p.slug IN ('orange-in-black', 'red-in-white', 'pink-in-white', 'camo-in-white');
+
+-- ---------------------------------------------------------------------
 -- Commandes (invité ou compte client)
 -- ---------------------------------------------------------------------
 CREATE TABLE orders (

@@ -17,6 +17,8 @@ if ($product) {
     }
 }
 $images = $product ? get_product_images($product['id']) : [];
+$allCategories = db()->query('SELECT id, name FROM categories ORDER BY sort_order ASC, name ASC')->fetchAll();
+$productCatIds = $product ? get_product_category_ids($product['id']) : [];
 $error = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ?? null)) {
@@ -59,6 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
             $stock = max(0, (int) ($_POST['stock'][$size] ?? 0));
             $sizeStmt->execute(['pid' => $productId, 'size' => $size, 'stock' => $stock, 'stock2' => $stock]);
         }
+
+        // Catégories (plusieurs-à-plusieurs : remplacement atomique)
+        set_product_categories($productId, $_POST['categories'] ?? []);
 
         // Suppression d'images existantes
         if (!empty($_POST['delete_images']) && is_array($_POST['delete_images'])) {
@@ -113,6 +118,21 @@ require __DIR__ . '/includes/layout-header.php';
 
   <label class="form-label">Description</label>
   <textarea name="description" class="form-control mb-3" rows="4"><?= e($product['description'] ?? $_POST['description'] ?? '') ?></textarea>
+
+  <label class="form-label">Catégories <span class="text-secondary">(plusieurs choix possibles)</span></label>
+  <?php if ($allCategories): ?>
+    <div class="d-flex flex-wrap gap-3 mb-4">
+      <?php foreach ($allCategories as $cat): ?>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="categories[]" value="<?= (int) $cat['id'] ?>"
+                 id="cat<?= (int) $cat['id'] ?>" <?= in_array((int) $cat['id'], $productCatIds, true) ? 'checked' : '' ?>>
+          <label class="form-check-label" for="cat<?= (int) $cat['id'] ?>"><?= e($cat['name']) ?></label>
+        </div>
+      <?php endforeach; ?>
+    </div>
+  <?php else: ?>
+    <p class="text-secondary small mb-4">Aucune catégorie — <a href="<?= BASE_URL ?>/admin/categories.php" style="color:var(--zm-orange);">en créer une</a>.</p>
+  <?php endif; ?>
 
   <div class="row g-3 mb-3">
     <div class="col-md-3">

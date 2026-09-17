@@ -1,5 +1,6 @@
 -- Migration — table settings : garantir l'unicité de setting_key
 -- ---------------------------------------------------------------------
+-- @check: SELECT (SELECT COUNT(*) FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND table_name = 'settings' AND constraint_type = 'PRIMARY KEY') > 0 AS applied
 -- Symptôme : à chaque enregistrement (ex. adresse d'expédition sur la page
 -- Admin → Tarifs de livraison), une NOUVELLE ligne était ajoutée au lieu de
 -- mettre à jour l'existante. Cause : la table réelle a été créée sans

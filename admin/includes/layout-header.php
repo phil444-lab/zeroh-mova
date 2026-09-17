@@ -35,6 +35,7 @@ $lowStockCount = count_low_stock_items();
         <i class="bi bi-box-seam"></i> Produits
         <?php if ($lowStockCount > 0): ?><span class="count-pill"><?= $lowStockCount ?></span><?php endif; ?>
       </a>
+      <a href="<?= BASE_URL ?>/admin/categories.php" class="nav-link <?= ($active_nav ?? '') === 'categories' ? 'active' : '' ?>"><i class="bi bi-tags"></i> Catégories</a>
 
       <div class="nav-section-title">Ventes</div>
       <a href="<?= BASE_URL ?>/admin/orders.php" class="nav-link <?= ($active_nav ?? '') === 'orders' ? 'active' : '' ?>"><i class="bi bi-receipt"></i> Commandes</a>

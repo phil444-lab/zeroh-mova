@@ -509,3 +509,35 @@ document.addEventListener('DOMContentLoaded', function () {
   window.zmQuoteShipping = null;
   zmCheckoutState();
 });
+
+/* ============================================================
+   FICHE PRODUIT — galerie bornee a la hauteur des details
+   La colonne d'images (gauche) ne depasse jamais la hauteur de
+   la colonne de details (droite) : max-height synchronise via
+   ResizeObserver, scroll interne fin si plus d'images.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var gallery = document.querySelector('[data-pdp-gallery]');
+  var details = document.querySelector('[data-pdp-details]');
+  if (!gallery || !details || typeof ResizeObserver === 'undefined') {
+    return; // sans JS ou page non concernee : empilement vertical standard
+  }
+
+  function zmSyncGalleryHeight() {
+    if (window.innerWidth < 992) {
+      gallery.style.maxHeight = ''; // mobile : grille 2 colonnes compacte
+      return;
+    }
+    var h = details.offsetHeight;
+    if (h > 0) {
+      gallery.style.maxHeight = Math.round(h) + 'px';
+    }
+  }
+
+  new ResizeObserver(zmSyncGalleryHeight).observe(details);
+  window.addEventListener('resize', zmSyncGalleryHeight);
+  window.addEventListener('load', zmSyncGalleryHeight);
+  zmSyncGalleryHeight();
+})();

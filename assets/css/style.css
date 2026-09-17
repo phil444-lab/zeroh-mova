@@ -143,6 +143,109 @@ a { transition: color 0.15s ease; }
   margin-left: 2px;
 }
 
+/* Sous-menu « Boutique » : liste des catégories au survol */
+
+.zm-nav-boutique { position: relative; }
+
+.zm-cat-menu {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  min-width: 224px;
+  background: rgba(12, 12, 14, 0.97);
+  border: 1px solid var(--zm-border);
+  border-radius: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+}
+
+.zm-cat-menu-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  color: var(--zm-grey);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.18s ease, color 0.18s ease, padding-left 0.18s ease;
+}
+
+.zm-cat-menu-link:hover,
+.zm-cat-menu-link.active {
+  background: var(--zm-overlay-soft);
+  color: var(--zm-white);
+  padding-left: 16px;
+}
+
+.zm-cat-menu-link.active { color: var(--zm-orange); }
+
+.zm-cat-menu-count {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--zm-orange);
+  background: rgba(255, 106, 0, 0.12);
+  border: 1px solid rgba(255, 106, 0, 0.3);
+  border-radius: 20px;
+  padding: 1px 8px;
+  min-width: 26px;
+  text-align: center;
+}
+
+/* Desktop : ouverture au survol du lien Boutique */
+@media (min-width: 992px) {
+  .zm-cat-menu {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%) translateY(-6px);
+    margin-top: 8px;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1060;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+
+  /* Pont invisible : évite que le menu se referme quand la souris traverse l'espace */
+  .zm-nav-boutique::before {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; top: 100%;
+    height: 12px;
+  }
+
+  .zm-nav-boutique:hover .zm-cat-menu,
+  .zm-nav-boutique:focus-within .zm-cat-menu {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Mobile / tablette : la liste s'intègre au menu replié (pas de survol au tactile) */
+@media (max-width: 991.98px) {
+  .zm-cat-menu {
+    position: static;
+    display: block;
+    min-width: 0;
+    margin: 4px 0 8px 14px;
+    padding: 0 0 0 6px;
+    background: transparent;
+    border: none;
+    border-left: 2px solid var(--zm-border);
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .zm-cat-menu-link { padding: 7px 10px; font-size: 0.8rem; }
+}
+
+
 /* ---------------- Boutons ---------------- */
 
 .btn-brand {
@@ -537,6 +640,36 @@ a { transition: color 0.15s ease; }
 .zm-toast.warning .zm-toast-icon { background: var(--zm-c-amber); color: #000; }
 
 /* ---------------- Product detail ---------------- */
+
+/* Desktop : galerie en grille 2 colonnes, bornée à la hauteur de la
+   colonne de détails (max-height posé par main.js), scroll interne fin
+   si le produit a plus d'images que la hauteur n'en affiche. */
+@media (min-width: 992px) {
+  .zm-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-content: start;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--zm-border) transparent;
+    padding-right: 6px;
+  }
+
+  .zm-gallery img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    margin-bottom: 0;
+    border-radius: 10px;
+    border: 1px solid var(--zm-border);
+  }
+
+  .zm-gallery::-webkit-scrollbar { width: 6px; }
+  .zm-gallery::-webkit-scrollbar-track { background: transparent; }
+  .zm-gallery::-webkit-scrollbar-thumb { background: var(--zm-border); border-radius: 3px; }
+}
 
 .zm-gallery img {
   width: 100%;

@@ -69,10 +69,29 @@ cd zeroh-mova
 mysql -u root -e "SOURCE database/schema.sql"
 ```
 
-> Si tu pars d'une base déjà existante (mise à jour d'une ancienne version du projet), applique aussi la migration :
+> Si tu pars d'une base déjà existante (mise à jour d'une ancienne version du projet), applique simplement :
+>
+> **En local :**
 > ```bash
-> mysql -u root zeroh_mova_db < database/migration_v2.sql
+> php database/migrate.php
 > ```
+>
+> **Sous Docker** (base dans le conteneur, pas le MySQL local) :
+> ```bash
+> docker-compose exec php php database/migrate.php
+> ```
+>
+> Le runner applique automatiquement les migrations manquantes, détecte les bases anciennes (dont la structure est déjà à jour mais qui n'ont pas de traçage) et enregistre ce qui a été fait dans la table `schema_migrations`. Vérifier l'état sans rien appliquer : `php database/migrate.php --list`.
+
+### Ajouter une nouvelle migration
+
+1. Crée `database/migration_<sujet>.sql` — en première ligne utile, ajoute la directive de détection :
+   ```sql
+   -- @check: SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'ma_colonne') AS applied
+   ```
+   (la requête doit renvoyer `1` quand la migration est DÉJÀ appliquée — elle sert aux bases créées avant l'introduction du traçage)
+2. Écris le SQL ensuite (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ADD COLUMN`, seed avec garde `WHERE NOT EXISTS`…).
+3. C'est tout : `migrate.php` la découvre automatiquement, et le **dashboard admin affiche une bannière** tant que des migrations sont en attente.
 
 **2. Configurer la connexion**
 
@@ -198,9 +217,9 @@ zeroh-mova/
 │   └── videos/            # vidéo de fond du Hero
 └── database/
     ├── schema.sql          # schéma complet pour une installation neuve
-    ├── migration_v2.sql    # migration pour une base déjà existante
-    ├── migration_mail.sql  # colonne orders.receipt_sent_at (reçu email unique)
-    └── migration_shipping.sql  # poids produits + colonnes shipping_carrier/service/rate_id/currency
+    ├── migrate.php         # runner CLI des migrations : php database/migrate.php
+    ├── migration_*.sql     # migrations incrémentales (auto-détectées par migrate.php)
+    └── (traçage : table schema_migrations créée en base par le runner)
 ```
 
 ---

@@ -28,12 +28,12 @@ require __DIR__ . '/includes/site-header.php';
     <span class="current"><?= e($product['name']) ?></span>
   </p>
   <div class="row g-5">
-    <div class="col-lg-6 zm-gallery" data-aos="fade-right">
+    <div class="col-lg-6 zm-gallery" data-aos="fade-right" data-pdp-gallery>
       <?php foreach ($images as $img): ?>
         <img src="<?= BASE_URL . '/' . e($img['path']) ?>" alt="<?= e($product['name']) ?>">
       <?php endforeach; ?>
     </div>
-    <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
+    <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>" data-pdp-details>
       <h1 class="display-5"><?= e($product['name']) ?></h1>
       <span class="zm-price fs-3 d-block mb-3"><?= format_prix((float) $product['price']) ?></span>
       <p class="text-secondary"><?= nl2br(e($product['description'])) ?></p>

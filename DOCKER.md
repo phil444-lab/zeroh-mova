@@ -60,6 +60,19 @@ docker-compose exec mysql mysql -u root -proot zeroh_mova_db
 
 ### Database & PhpMyAdmin
 
+#### Migrations (à lancer après un `git pull` qui ajoute des fichiers `database/migration_*.sql`)
+
+```bash
+# Applique les migrations manquantes (traçage automatique en base)
+docker-compose exec php php database/migrate.php
+
+# Voir l'état sans rien appliquer
+docker-compose exec php php database/migrate.php --list
+```
+
+> Le dashboard admin affiche une bannière d'alerte tant que des migrations sont en attente.
+> En local sans Docker : `php database/migrate.php`.
+
 **Open PhpMyAdmin (Database GUI):**
 
 ```bash

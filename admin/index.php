@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../includes/migrations.php';
 expire_stale_orders(); // annule les commandes en attente expirées (throttlé 1x/h)
 $titre_page = 'Tableau de bord — Admin';
 $active_nav = 'dashboard';
@@ -10,6 +11,7 @@ $revenueChart = kpi_revenue_by_day(30);
 $statusChart = kpi_orders_by_status();
 $topProducts = kpi_top_products(5);
 $lowStock = get_low_stock_items();
+$pendingMigrations = migrations_pending();
 
 $recentOrders = $pdo->query('SELECT * FROM orders ORDER BY created_at DESC LIMIT 8')->fetchAll();
 
@@ -24,6 +26,19 @@ require __DIR__ . '/includes/layout-header.php';
 ?>
 
 <h1 class="h3 mb-4">Tableau de bord</h1>
+
+<?php if (!empty($pendingMigrations)): ?>
+  <div class="low-stock-banner" style="border-color:#e0ac3f;">
+    <i class="bi bi-database-exclamation fs-4" style="color:#e0ac3f;"></i>
+    <div>
+      <strong>Base de données pas à jour : <?= count($pendingMigrations) ?> migration<?= count($pendingMigrations) > 1 ? 's' : '' ?> en attente (<?= e(implode(', ', $pendingMigrations)) ?>).</strong>
+      <div class="small" style="color:var(--zm-grey);">
+        Lance <code style="color:#e0ac3f;">php database/migrate.php</code> en local, ou
+        <code style="color:#e0ac3f;">docker-compose exec php php database/migrate.php</code> sous Docker.
+      </div>
+    </div>
+  </div>
+<?php endif; ?>
 
 <?php if (!empty($lowStock)): ?>
   <div class="low-stock-banner">

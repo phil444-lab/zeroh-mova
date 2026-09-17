@@ -1,7 +1,10 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
 $titre_page = 'Boutique — ' . SITE_NOM;
-$products = get_products(true); // tri : prix croissant
+
+$categorySlug = trim((string) ($_GET['categorie'] ?? ''));
+$currentCategory = $categorySlug !== '' ? get_category_by_slug($categorySlug) : null;
+$products = get_products(true, $currentCategory['id'] ?? null); // tri : prix croissant
 require __DIR__ . '/includes/site-header.php';
 ?>
 
@@ -10,9 +13,16 @@ require __DIR__ . '/includes/site-header.php';
     <p class="zm-breadcrumb">
       <a href="<?= BASE_URL ?>/index.php">Accueil</a>
       <span class="sep">/</span>
-      <span class="current">Boutique</span>
+      <span class="current">Boutique<?= $currentCategory ? ' — ' . e($currentCategory['name']) : '' ?></span>
     </p>
-    <h1 class="zm-section-title" data-aos="fade-up">La boutique</h1>
+    <h1 class="zm-section-title" data-aos="fade-up">
+      <?= $currentCategory ? 'La boutique — ' . e($currentCategory['name']) : 'La boutique' ?>
+    </h1>
+
+    <?php if (empty($products)): ?>
+      <p class="text-secondary">Aucun produit<?= $currentCategory ? ' dans cette catégorie' : '' ?> pour le moment.</p>
+    <?php endif; ?>
+
     <div class="row g-4">
       <?php foreach ($products as $i => $product): ?>
         <?php
