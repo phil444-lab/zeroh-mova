@@ -273,8 +273,8 @@ function statut_ordre(string $statut): int
 }
 /**
  * Rend la carte de suivi d'une commande (timeline + articles + totaux + adresse).
- * Source unique du markup : utilisée par suivi.php (rendu serveur, fallback
- * sans JS) ET par api/order_details.php (réponse AJAX).
+ * Source unique du markup : utilisée par account/dashboard.php (rendu serveur,
+ * fallback sans JS) ET par api/order_details.php (réponse AJAX).
  */
 function zm_render_tracking_card(array $order, array $items): string
 {
@@ -635,7 +635,7 @@ function cancel_pending_order(int $orderId): bool
 
 /**
  * Condition SQL (à chaîner après un WHERE) définissant les commandes visibles
- * par le CLIENT dans son historique (suivi.php « Mes commandes »).
+ * par le CLIENT dans son historique (espace client, « Mes commandes »).
  *
  * On y masque les checkouts abandonnés : jamais payés ET annulés. Ces lignes
  * sont volontairement CONSERVÉES en base (voir cancel_pending_order()) pour
@@ -783,4 +783,31 @@ function export_csv(string $filename, array $headers, array $rows): never
     }
     fclose($out);
     exit;
+}
+
+// ---------------------------------------------------------------------
+// Messages de contact (page Contact publique + back-office admin)
+// ---------------------------------------------------------------------
+
+/** Libellé lisible du sujet d'un message de contact. */
+function libelle_sujet_contact(string $s): string
+{
+    return [
+        'commande' => 'Question sur une commande',
+        'info'     => "Demande d'information",
+        'autre'    => 'Autre',
+    ][$s] ?? $s;
+}
+
+/**
+ * Nombre de messages de contact non traités (badge de la sidebar admin).
+ * Tolérant : la table n'existe que si database/migration_contact.sql est appliquée.
+ */
+function count_new_contact_messages(): int
+{
+    try {
+        return (int) db()->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'new'")->fetchColumn();
+    } catch (Throwable $e) {
+        return 0;
+    }
 }

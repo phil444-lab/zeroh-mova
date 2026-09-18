@@ -115,9 +115,6 @@ require __DIR__ . '/../includes/site-header.php';
 
       <h5 class="small text-uppercase text-secondary mb-3" style="letter-spacing:1px;">Adresse de livraison <span class="text-secondary" style="font-weight:normal;">(optionnel)</span></h5>
       <p class="small text-secondary mb-3">Renseigne <strong>complètement</strong> ton adresse pour l'éviter à chaque commande. Tu pourras l'ajouter ou en modifier une autre plus tard.</p>
-      <div class="alert alert-info alert-sm" style="font-size: 0.9rem;">
-        <i class="bi bi-info-circle"></i> <strong>Important :</strong> Soit tu laisses tous les champs vides, soit tu les remplis tous. Si certains champs manquent, ton compte sera créé sans adresse.
-      </div>
 
       <label class="form-label">Adresse <span class="text-danger">*</span> <span class="text-secondary" style="font-weight:normal;">(pour sauvegarder)</span></label>
       <input type="text" name="address" id="register-address-input" class="form-control mb-3" value="<?= e($_POST['address'] ?? '') ?>" placeholder="Rue, avenue...">

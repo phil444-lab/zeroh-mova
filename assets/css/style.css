@@ -91,13 +91,6 @@ a { transition: color 0.15s ease; }
   z-index: 1050;
 }
 
-.zm-brand {
-  font-family: 'Gravitas One', sans-serif;
-  font-size: 1.2rem;
-  letter-spacing: 2px;
-  color: var(--zm-white) !important;
-}
-
 .zm-brand img {
   width: 38px; height: 38px; object-fit: contain;
   filter: drop-shadow(0 0 6px rgba(255,106,0,0.5));
@@ -142,109 +135,6 @@ a { transition: color 0.15s ease; }
   vertical-align: top;
   margin-left: 2px;
 }
-
-/* Sous-menu « Boutique » : liste des catégories au survol */
-
-.zm-nav-boutique { position: relative; }
-
-.zm-cat-menu {
-  list-style: none;
-  margin: 0;
-  padding: 8px;
-  min-width: 224px;
-  background: rgba(12, 12, 14, 0.97);
-  border: 1px solid var(--zm-border);
-  border-radius: 10px;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(12px);
-}
-
-.zm-cat-menu-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 12px;
-  border-radius: 7px;
-  color: var(--zm-grey);
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background 0.18s ease, color 0.18s ease, padding-left 0.18s ease;
-}
-
-.zm-cat-menu-link:hover,
-.zm-cat-menu-link.active {
-  background: var(--zm-overlay-soft);
-  color: var(--zm-white);
-  padding-left: 16px;
-}
-
-.zm-cat-menu-link.active { color: var(--zm-orange); }
-
-.zm-cat-menu-count {
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: var(--zm-orange);
-  background: rgba(255, 106, 0, 0.12);
-  border: 1px solid rgba(255, 106, 0, 0.3);
-  border-radius: 20px;
-  padding: 1px 8px;
-  min-width: 26px;
-  text-align: center;
-}
-
-/* Desktop : ouverture au survol du lien Boutique */
-@media (min-width: 992px) {
-  .zm-cat-menu {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%) translateY(-6px);
-    margin-top: 8px;
-    visibility: hidden;
-    opacity: 0;
-    pointer-events: none;
-    z-index: 1060;
-    transition: opacity 0.22s ease, transform 0.22s ease;
-  }
-
-  /* Pont invisible : évite que le menu se referme quand la souris traverse l'espace */
-  .zm-nav-boutique::before {
-    content: '';
-    position: absolute;
-    left: 0; right: 0; top: 100%;
-    height: 12px;
-  }
-
-  .zm-nav-boutique:hover .zm-cat-menu,
-  .zm-nav-boutique:focus-within .zm-cat-menu {
-    visibility: visible;
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-/* Mobile / tablette : la liste s'intègre au menu replié (pas de survol au tactile) */
-@media (max-width: 991.98px) {
-  .zm-cat-menu {
-    position: static;
-    display: block;
-    min-width: 0;
-    margin: 4px 0 8px 14px;
-    padding: 0 0 0 6px;
-    background: transparent;
-    border: none;
-    border-left: 2px solid var(--zm-border);
-    border-radius: 0;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-
-  .zm-cat-menu-link { padding: 7px 10px; font-size: 0.8rem; }
-}
-
 
 /* ---------------- Boutons ---------------- */
 
@@ -417,7 +307,13 @@ a { transition: color 0.15s ease; }
   display: inline-block;
 }
 
-.zm-pillar h3 { margin-bottom: 12px; }
+/* Réserve la hauteur de 2 lignes pour chaque titre de pilier : « Mouvement
+   universel » passe sur 2 lignes, « Zéro doute/excuse » restent sur 1 — les
+   paragraphes des 3 cartes démarrent ainsi au même niveau. */
+.zm-pillar h3 {
+  margin-bottom: 12px;
+  min-height: 2.4em; /* 2 lignes × line-height 1.2 (h5 Bootstrap) */
+}
 .zm-pillar p { margin: 0; }
 
 /* ---------------- Pièces phares (accueil) ---------------- */
@@ -497,6 +393,46 @@ a { transition: color 0.15s ease; }
 .zm-breadcrumb a:hover { color: var(--zm-orange); }
 .zm-breadcrumb .sep { margin: 0 8px; opacity: 0.5; }
 .zm-breadcrumb .current { color: var(--zm-grey); }
+
+/* ---------------- Filtres catégories (page boutique) ---------------- */
+
+.zm-cat-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 144px 160px;
+  margin: 0 0 60px;
+}
+
+.zm-cat-filter {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--zm-border);
+  background: transparent;
+  color: var(--zm-grey);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-decoration: none;
+  transition: color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.zm-cat-filter:hover {
+  color: var(--zm-white);
+  border-color: var(--zm-orange);
+  transform: translateY(-2px);
+}
+
+.zm-cat-filter.active {
+  background: linear-gradient(135deg, var(--zm-orange), var(--zm-orange-dark));
+  border-color: transparent;
+  color: #0a0a0a;
+  box-shadow: 0 6px 20px rgba(255, 106, 0, 0.3);
+}
 
 /* ---------------- Product cards ---------------- */
 
@@ -931,20 +867,21 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 .zm-footer-logo { width: 40px; filter: drop-shadow(0 0 6px rgba(255,106,0,0.4)); }
 .zm-footer-brand { font-family: 'Gravitas One', sans-serif; letter-spacing: 3px; font-size: 0.9rem; margin: 0; }
 .zm-footer-tagline { font-style: italic; color: var(--zm-grey); margin: 0; }
-.zm-footer-nav a {
+/* Bouton Instagram du footer (remplace l'ancienne nav d'icônes) */
+.zm-footer-ig {
   color: var(--zm-grey);
-  font-size: 1.2rem;
+  font-size: 1.5rem;
   text-decoration: none;
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--zm-border);
-  border-radius: 8px;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  border-radius: 10px;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
-.zm-footer-nav a:hover { color: var(--zm-orange); border-color: var(--zm-orange); }
+.zm-footer-ig:hover { color: var(--zm-orange); border-color: var(--zm-orange); transform: translateY(-2px); }
 .zm-footer-divider { border-color: var(--zm-border); margin: 36px 0 20px; }
 .zm-footer-copy { font-size: 0.75rem; color: var(--zm-text-subtle); }
 
@@ -973,9 +910,6 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
 /* --- Tablettes & grands téléphones (≤ 768px) --- */
 @media (max-width: 767.98px) {
-
-  /* Navbar */
-  .zm-navbar .zm-brand { font-size: 1.05rem; }
 
   /* Hero : moins d'espace, texte plus compact */
   .zm-hero { padding: 88px 0 56px; }
@@ -1021,9 +955,6 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 /* --- Téléphones (≤ 576px) --- */
 @media (max-width: 575.98px) {
 
-  /* Navbar */
-  .zm-navbar .zm-brand { font-size: 1rem; }
-
   /* Hero : CTA pleine largeur */
   .zm-hero .btn { width: 100%; margin-top: 4px; }
 
@@ -1047,9 +978,6 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
   /* Empty state */
   .zm-empty { padding: 56px 14px; }
-
-  /* Footer : pastilles socials réduites */
-  .zm-footer-nav a { width: 36px; height: 36px; font-size: 1rem; }
 }
 
 /* ============================================================

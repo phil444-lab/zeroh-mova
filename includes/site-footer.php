@@ -11,12 +11,11 @@
         <p class="zm-footer-tagline">"Il n'existe aucun monde, aucune galaxie,<br>où tu es destiné à échouer."</p>
       </div>
       <div class="col-md-4">
-        <nav class="d-flex justify-content-center justify-content-md-end gap-4 zm-footer-nav">
-          <a href="<?= BASE_URL ?>/index.php" title="Accueil" aria-label="Accueil"><i class="bi bi-house-door"></i></a>
-          <a href="<?= BASE_URL ?>/boutique.php" title="Boutique" aria-label="Boutique"><i class="bi bi-bag"></i></a>
-          <a href="<?= BASE_URL ?>/suivi.php" title="Suivi de commande" aria-label="Suivi de commande"><i class="bi bi-truck"></i></a>
-          <a href="<?= BASE_URL ?>/account/login.php" title="Mon compte" aria-label="Mon compte"><i class="bi bi-person"></i></a>
-        </nav>
+        <div class="d-flex justify-content-center justify-content-md-end">
+          <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" class="zm-footer-ig" title="Instagram" aria-label="Instagram ZEROH MOVA">
+            <i class="bi bi-instagram"></i>
+          </a>
+        </div>
       </div>
     </div>
     <hr class="zm-footer-divider">
@@ -29,6 +28,7 @@
 <script>
   AOS.init({ duration: 700, once: true, offset: 60 });
 </script>
-<script src="<?= BASE_URL ?>/assets/js/main.js?v=10"></script>
+<script>window.ZM_BASE_URL = "<?= e(BASE_URL) ?>/";</script>
+<script src="<?= BASE_URL ?>/assets/js/main.js?v=12"></script>
 </body>
 </html>

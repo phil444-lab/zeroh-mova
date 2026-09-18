@@ -246,8 +246,11 @@ require __DIR__ . '/includes/site-header.php';
             </div>
           <?php endif; ?>
 
-          <!-- Formulaire adresse -->
-          <div id="address-form" style="display: none;">
+          <!-- Formulaire adresse : visible par défaut dès qu'il n'y a pas
+               d'adresse sauvegardée à proposer (visiteur non connecté, ou
+               compte sans adresse) — c'est le même formulaire que révèle le
+               bouton d'adresse alternative chez les clients équipés. -->
+          <div id="address-form" <?= empty($addresses) ? '' : 'style="display: none;"' ?>>
             <label class="form-label">Nom complet du destinataire <span class="text-danger">*</span></label>
             <input type="text" name="full_name" id="full-name-input" class="form-control mb-3" required value="<?= e($customer['name'] ?? '') ?>">
 
@@ -263,7 +266,7 @@ require __DIR__ . '/includes/site-header.php';
             <div class="row g-2 mb-3">
               <div class="col-6">
                 <label class="form-label">Pays <span class="text-danger">*</span></label>
-                <input type="text" name="country" id="ship-country" class="form-control" required value="<?= e($customer['country'] ?? 'France') ?>">
+                <input type="text" name="country" id="ship-country" class="form-control" required value="<?= e($customer['country'] ?? '') ?>">
               </div>
               <div class="col-6">
                 <label class="form-label">Ville <span class="text-danger">*</span></label>
@@ -271,10 +274,13 @@ require __DIR__ . '/includes/site-header.php';
               </div>
             </div>
 
-            <div class="row g-2 mb-3" <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? '' : 'style="display:none;"' // code postal : requis uniquement pour le calcul des frais ?>>
+            <!-- Code postal toujours visible et requis : c'est une donnée de
+                 livraison à part entière (le serveur le rend obligatoire dès
+                 que les frais ne sont pas offerts). -->
+            <div class="row g-2 mb-3">
               <div class="col-6">
                 <label class="form-label" for="ship-postal">Code postal <span class="text-danger">*</span></label>
-                <input type="text" name="postal_code" id="ship-postal" class="form-control" <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? 'required' : '' ?>>
+                <input type="text" name="postal_code" id="ship-postal" class="form-control" required>
               </div>
             </div>
           </div>

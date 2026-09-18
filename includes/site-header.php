@@ -4,15 +4,11 @@ $nom_boutique = get_setting('shop_name', SITE_NOM);
 $cartCount = cart_count();
 $customer = current_customer();
 
-// Catégories pour le sous-menu « Boutique » (tolérant si la table n'existe pas encore)
-try { $nav_categories = get_categories(); } catch (Throwable $e) { $nav_categories = []; }
-$nav_cat_slug = trim((string) ($_GET['categorie'] ?? ''));
-
 // Détection de la page courante pour le focus navbar
 $page_courante = basename($_SERVER['PHP_SELF'] ?? '');
 $is_accueil   = in_array($page_courante, ['index.php']);
 $is_boutique  = in_array($page_courante, ['boutique.php', 'produit.php']);
-$is_suivi     = in_array($page_courante, ['suivi.php']);
+$is_contact   = in_array($page_courante, ['contact.php']);
 $is_panier    = in_array($page_courante, ['panier.php']);
 $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'register.php']);
 ?>
@@ -34,7 +30,7 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=29">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=38">
 <link rel="icon" href="<?= BASE_URL ?>/assets/images/logo.jpeg">
 <?php if (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== 'REMPLACE_MOI'): ?>
 <script src="https://maps.googleapis.com/maps/api/js?key=<?= htmlspecialchars(GOOGLE_MAPS_API_KEY, ENT_QUOTES) ?>&libraries=places&language=fr"></script>
@@ -47,9 +43,8 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
 
 <nav class="navbar navbar-expand-lg navbar-dark fixed-top zm-navbar">
   <div class="container">
-    <a href="<?= BASE_URL ?>/index.php" class="navbar-brand zm-brand d-flex align-items-center gap-2">
+    <a href="<?= BASE_URL ?>/index.php" class="navbar-brand zm-brand">
       <img src="<?= BASE_URL ?>/assets/images/logo.jpeg" alt="<?= e($nom_boutique) ?>">
-      <span><?= e($nom_boutique) ?></span>
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#zmNav">
       <span class="navbar-toggler-icon"></span>
@@ -57,25 +52,8 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
     <div class="collapse navbar-collapse" id="zmNav">
       <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
         <li class="nav-item"><a class="nav-link<?= $is_accueil ? ' active' : '' ?>"<?= $is_accueil ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php">Accueil</a></li>
-        <li class="nav-item zm-nav-boutique">
-          <a class="nav-link<?= $is_boutique ? ' active' : '' ?>"<?= $is_boutique ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/boutique.php" aria-haspopup="true">Boutique</a>
-          <?php if ($nav_categories): ?>
-            <ul class="zm-cat-menu" role="menu">
-              <li>
-                <a class="zm-cat-menu-link<?= $nav_cat_slug === '' ? ' active' : '' ?>" href="<?= BASE_URL ?>/boutique.php" role="menuitem">Tous les produits</a>
-              </li>
-              <?php foreach ($nav_categories as $cat): ?>
-                <li>
-                  <a class="zm-cat-menu-link<?= $nav_cat_slug === $cat['slug'] ? ' active' : '' ?>" href="<?= BASE_URL ?>/boutique.php?categorie=<?= urlencode($cat['slug']) ?>" role="menuitem">
-                    <span><?= e($cat['name']) ?></span>
-                    <span class="zm-cat-menu-count"><?= (int) $cat['product_count'] ?></span>
-                  </a>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-          <?php endif; ?>
-        </li>
-        <li class="nav-item"><a class="nav-link<?= $is_suivi ? ' active' : '' ?>"<?= $is_suivi ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/suivi.php">Suivi de commande</a></li>
+        <li class="nav-item"><a class="nav-link<?= $is_boutique ? ' active' : '' ?>"<?= $is_boutique ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/boutique.php">Boutique</a></li>
+        <li class="nav-item"><a class="nav-link<?= $is_contact ? ' active' : '' ?>"<?= $is_contact ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/contact.php">Contact</a></li>
         <?php if ($customer): ?>
           <li class="nav-item"><a class="nav-link<?= $is_compte ? ' active' : '' ?>"<?= $is_compte ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/account/dashboard.php"><i class="bi bi-person"></i> Mon compte</a></li>
         <?php else: ?>

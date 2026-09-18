@@ -146,7 +146,7 @@ require __DIR__ . '/includes/site-header.php';
       <div class="display-3 text-warning mb-3"><i class="bi bi-hourglass-split"></i></div>
       <h1 class="h4">Paiement en cours de vérification</h1>
       <p class="text-secondary">La confirmation du paiement de la commande <strong><?= e($order['order_number']) ?></strong> est en cours. Elle est validée automatiquement en quelques secondes.</p>
-      <a href="<?= BASE_URL ?>/suivi.php" class="btn btn-brand mt-2">Suivre ma commande</a>
+      <a href="<?= BASE_URL ?>/suivi.php?order=<?= urlencode($order['order_number']) ?>" class="btn btn-brand mt-2">Suivre ma commande</a>
     </div>
   <?php else: ?>
     <div class="zm-panel-card text-center" data-aos="zoom-in">
@@ -157,10 +157,8 @@ require __DIR__ . '/includes/site-header.php';
       <?php $receiptSent = array_key_exists('receipt_sent_at', $order) && $order['receipt_sent_at'] !== null; ?>
       <?php if ($receiptSent): ?>
         <p class="text-secondary">Un reçu détaillé vient de t'être envoyé par email à <strong><?= e($order['email']) ?></strong> (pense à vérifier tes spams).</p>
-      <?php else: ?>
-        <p class="text-secondary">Ta commande est confirmée. Son statut est consultable à tout moment depuis le <a href="<?= BASE_URL ?>/suivi.php">suivi de commande</a>.</p>
       <?php endif; ?>
-      <a href="<?= BASE_URL ?>/suivi.php" class="btn btn-brand mt-3">Suivre ma commande</a>
+      <a href="<?= BASE_URL ?>/suivi.php?order=<?= urlencode($order['order_number']) ?>" class="btn btn-brand mt-3">Suivre ma commande</a>
       </div>
   <?php endif; ?>
 </div>

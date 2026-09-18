@@ -29,6 +29,8 @@ $lowStockCount = count_low_stock_items();
     <div class="admin-nav">
       <div class="nav-section-title">Vue d'ensemble</div>
       <a href="<?= BASE_URL ?>/admin/index.php" class="nav-link <?= ($active_nav ?? '') === 'dashboard' ? 'active' : '' ?>"><i class="bi bi-speedometer2"></i> Tableau de bord</a>
+      <?php $newContactMessages = count_new_contact_messages(); ?>
+      <a href="<?= BASE_URL ?>/admin/messages.php" class="nav-link <?= ($active_nav ?? '') === 'messages' ? 'active' : '' ?>"><i class="bi bi-envelope"></i> Messages<?php if ($newContactMessages > 0): ?><span class="count-pill"><?= $newContactMessages ?></span><?php endif; ?></a>
 
       <div class="nav-section-title">Catalogue</div>
       <a href="<?= BASE_URL ?>/admin/products.php" class="nav-link <?= ($active_nav ?? '') === 'products' ? 'active' : '' ?>">

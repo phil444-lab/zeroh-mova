@@ -3,24 +3,32 @@ require_once __DIR__ . '/includes/functions.php';
 $titre_page = 'Boutique — ' . SITE_NOM;
 
 $categorySlug = trim((string) ($_GET['categorie'] ?? ''));
+
+// Catégories pour les boutons-filtres de la boutique (tolérant si la table n'existe pas encore)
+try { $boutique_categories = get_categories(); } catch (Throwable $e) { $boutique_categories = []; }
+
+// Catégorie affichée : celle de l'URL, sinon « Hommes » par défaut (repli : 1re catégorie, sinon tout afficher).
 $currentCategory = $categorySlug !== '' ? get_category_by_slug($categorySlug) : null;
+if (!$currentCategory) {
+    $currentCategory = get_category_by_slug('hommes') ?? ($boutique_categories[0] ?? null);
+}
+
 $products = get_products(true, $currentCategory['id'] ?? null); // tri : prix croissant
 require __DIR__ . '/includes/site-header.php';
 ?>
 
 <section class="zm-section" style="padding-top:60px;">
   <div class="container">
-    <p class="zm-breadcrumb">
-      <a href="<?= BASE_URL ?>/index.php">Accueil</a>
-      <span class="sep">/</span>
-      <span class="current">Boutique<?= $currentCategory ? ' — ' . e($currentCategory['name']) : '' ?></span>
-    </p>
-    <h1 class="zm-section-title" data-aos="fade-up">
-      <?= $currentCategory ? 'La boutique — ' . e($currentCategory['name']) : 'La boutique' ?>
-    </h1>
+    <?php if ($boutique_categories): ?>
+      <div class="zm-cat-filters" data-aos="fade-up">
+        <?php foreach ($boutique_categories as $cat): ?>
+          <a class="zm-cat-filter<?= ((int) ($currentCategory['id'] ?? 0)) === (int) $cat['id'] ? ' active' : '' ?>" href="<?= BASE_URL ?>/boutique.php?categorie=<?= urlencode($cat['slug']) ?>"><?= e($cat['name']) ?></a>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
 
     <?php if (empty($products)): ?>
-      <p class="text-secondary">Aucun produit<?= $currentCategory ? ' dans cette catégorie' : '' ?> pour le moment.</p>
+      <p class="text-center text-secondary">Aucun produit<?= $currentCategory ? ' dans cette catégorie' : '' ?> pour le moment.</p>
     <?php endif; ?>
 
     <div class="row g-4">

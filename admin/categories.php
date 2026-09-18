@@ -72,12 +72,7 @@ require __DIR__ . '/includes/layout-header.php';
             <td class="text-secondary"><?= e(date('d/m/Y', strtotime($c['created_at']))) ?></td>
             <td>
               <button class="btn btn-sm btn-outline-brand" onclick='openCategoryModal(<?= json_encode($c, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>Modifier</button>
-              <form method="post" class="d-inline" onsubmit="return confirm('Supprimer cette catégorie ? Les produits rattachés resteront, sans cette catégorie.');">
-                <?= csrf_field() ?>
-                <input type="hidden" name="action" value="delete">
-                <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
-                <button type="submit" class="btn btn-sm btn-outline-danger">Suppr.</button>
-              </form>
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick='openDeleteCategoryModal(<?= json_encode(['id' => $c['id'], 'name' => $c['name']], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>Suppr.</button>
             </td>
           </tr>
         <?php endforeach; ?>
@@ -112,12 +107,52 @@ require __DIR__ . '/includes/layout-header.php';
   </div>
 </div>
 
+<div class="modal fade" id="deleteCategoryModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content" style="background:var(--zm-panel); border:1px solid var(--zm-border); color:var(--zm-white);">
+      <form method="post">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="id" id="delc_id">
+        <div class="modal-header" style="border-color:var(--zm-border);">
+          <h5 class="modal-title">Supprimer cette catégorie ?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-warning d-flex gap-2" role="alert">
+            <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
+            <div>
+              <strong>Action irréversible</strong><br>
+              <small>La catégorie sera supprimée définitivement.</small>
+            </div>
+          </div>
+          <label class="form-label fw-bold">Catégorie à supprimer</label>
+          <div class="p-2 mb-3" style="background:rgba(255,255,255,0.05); border-radius:6px;">
+            <strong id="delc_name_display"></strong>
+          </div>
+          <small class="text-secondary">Les produits rattachés resteront en ligne, simplement sans cette catégorie.</small>
+        </div>
+        <div class="modal-footer" style="border-color:var(--zm-border);">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+          <button type="submit" class="btn btn-danger btn-sm"><i class="bi bi-trash"></i> Supprimer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <script>
 function openCategoryModal(c) {
   document.getElementById('c_id').value = c ? c.id : '';
   document.getElementById('c_name').value = c ? c.name : '';
   document.getElementById('categoryModalTitle').textContent = c ? 'Modifier la catégorie' : 'Nouvelle catégorie';
   new bootstrap.Modal(document.getElementById('categoryModal')).show();
+}
+
+function openDeleteCategoryModal(c) {
+  document.getElementById('delc_id').value = c.id;
+  document.getElementById('delc_name_display').textContent = c.name;
+  new bootstrap.Modal(document.getElementById('deleteCategoryModal')).show();
 }
 </script>
 

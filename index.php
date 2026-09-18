@@ -52,11 +52,12 @@ unset($_SESSION['register_warning']);
     <div class="row g-4">
       <div class="col-md-4" data-aos="fade-up">
         <div class="zm-pillar">
-          <i class="bi bi-lightning-charge-fill"></i>
-          <h3 class="h5">Zéro excuse</h3>
-          <p>Une mentalité avant un style. Chaque pièce rappelle qu'aucune excuse ne tient face à la conviction.</p>
+          <i class="bi bi-globe-americas"></i>
+          <h3 class="h5">Mouvement<br>universel</h3>
+          <p>Paris, Londres, New York, Cotonou, Pékin — une seule mentalité, pensée pour tout le monde.</p>
         </div>
       </div>
+      
       <div class="col-md-4" data-aos="fade-up" data-aos-delay="100">
         <div class="zm-pillar">
           <i class="bi bi-shield-check"></i>
@@ -64,11 +65,12 @@ unset($_SESSION['register_warning']);
           <p>Ne jamais douter de soi-même. Ce n'est pas une option, c'est la seule règle qui compte.</p>
         </div>
       </div>
+      
       <div class="col-md-4" data-aos="fade-up" data-aos-delay="200">
         <div class="zm-pillar">
-          <i class="bi bi-globe-americas"></i>
-          <h3 class="h5">Mouvement universel</h3>
-          <p>Paris, Londres, New York, Cotonou, Pékin — une seule mentalité, pensée pour tout le monde.</p>
+          <i class="bi bi-lightning-charge-fill"></i>
+          <h3 class="h5">Zéro excuse</h3>
+          <p>Une mentalité avant un style. Chaque pièce rappelle qu'aucune excuse ne tient face à la conviction.</p>
         </div>
       </div>
     </div>

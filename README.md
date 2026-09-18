@@ -28,7 +28,8 @@ Stack : **PHP 8 + MySQL/MariaDB**, **Bootstrap 5** (+ effets AOS / animations), 
 - Panier + code promo (% ou montant fixe)
 - Paiement **sans création de compte obligatoire** via Stripe Checkout, en 3 clics (ajout panier → panier → payer)
 - Compte client optionnel (inscription/connexion) avec historique de commandes
-- Suivi de commande public (numéro de commande + email, sans compte)
+- Suivi de commande **sans compte** (`suivi.php`) : numéro de commande + email (obligatoire pour une commande passée sans compte, facultatif pour un client connecté consultant ses propres commandes) pour retrouver la carte de suivi (statut, timeline, articles, totaux, adresse)
+- Page Contact : formulaire (nom, email, sujet, message) ; anti-spam invisible sans captcha (honeypot, délai minimum de 3 s, 3 messages max / 15 min) ; les messages sont traités et répondus depuis l'admin (réponse par email)
 
 ### Back-office admin (`/admin`)
 - **Tableau de bord** : chiffre d'affaires, panier moyen, bénéfice net estimé (revenus − coût matière − achats − dépenses), graphiques (CA 30 jours, commandes par statut, top produits, répartition des coûts)
@@ -204,7 +205,7 @@ En plus du reçu Stripe, le site envoie **son propre reçu de marque** à chaque
 - **Reçu aux couleurs de la marque** : header sombre avec **logo** (embarqué en image inline CID via `MAIL_LOGO_PATH` dans `includes/config.php` — visible même si le site est hors ligne) et nom **ZEROH MOVA** en **Gravitas One** (web font Google Fonts chargée dans l'email ; repli sur Georgia pour les clients qui bloquent les web fonts, comme Gmail).
 - **Envoi via SMTP** : renseigner `SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS / SMTP_SECURE` dans `includes/config.php` et passer `SMTP_ENABLED = true` (Gmail avec mot de passe d'application, Brevo, OVH…). Sans SMTP activé, l'app utilise `mail()` de PHP, qui ne fonctionne qu'en production via le relay de l'hébergeur.
 - **Identité de marque dans l'email** : logo (`MAIL_LOGO_PATH`) et nom « ZEROH MOVA » embarqués en **images inline (CID)**. Le nom est **rendu en Gravitas One côté serveur** (GD + `assets/fonts/GravitasOne-Regular.ttf`, police OFL — `MAIL_BRAND_FONT`), car Gmail/Outlook suppriment les polices web : l'image garantit la police exacte dans toutes les messageries (repli texte Georgia si GD/TTF indisponible).
-- **Lien « Suivre ma commande »** du reçu : en local il est auto-détecté (ex. `http://localhost:8000/suivi.php?order=…`, même quand l'email est déclenché par le webhook dans `/api/`). En production, renseigner `SITE_URL` dans `includes/config.php` (ex. `define('SITE_URL', 'https://zerohmova.com');`).
+- **Lien « Suivre ma commande »** du reçu : en local il est auto-détecté (ex. `http://localhost:8000/account/dashboard.php`, même quand l'email est déclenché par le webhook dans `/api/`). En production, renseigner `SITE_URL` dans `includes/config.php` (ex. `define('SITE_URL', 'https://zerohmova.com');`).
 
 Activation :
 ```bash
@@ -226,7 +227,7 @@ Une fois testé, remplacer les clés `sk_test_...`/`pk_test_...` par les clés `
 ```
 zeroh-mova/
 ├── index.php, boutique.php, produit.php, panier.php,   # site public
-│   confirmation.php, suivi.php
+│   confirmation.php, contact.php, suivi.php
 ├── account/               # comptes clients (inscription, connexion, historique)
 ├── admin/                 # back-office (dashboard, produits, commandes, clients,
 │   │                      #   fournisseurs, achats, partenaires, dépenses, codes promo, paramètres)

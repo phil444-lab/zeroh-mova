@@ -1,5 +1,5 @@
 <?php
-// Détails d'une commande pour le suivi AJAX (page suivi.php, bouton « Suivre »
+// Détails d'une commande pour le suivi AJAX (espace client : bouton « Suivre »
 // et recherche manuelle). Renvoie le HTML de la carte déjà rendu côté serveur.
 require_once __DIR__ . '/../includes/functions.php';
 
@@ -40,7 +40,10 @@ if ($order) {
 }
 
 if (!$order || !$allowed) {
-    respond(['ok' => false, 'error' => 'Aucune commande trouvée avec ce numéro et cet email.'], 404);
+    $error = ($email === '')
+        ? "Renseigne l'email utilisé lors de la commande pour consulter une commande passée sans compte."
+        : 'Aucune commande trouvée avec ce numéro et cet email.';
+    respond(['ok' => false, 'error' => $error], 404);
 }
 
 $itemsStmt = db()->prepare('SELECT * FROM order_items WHERE order_id = :id');

@@ -1,6 +1,11 @@
 // ZEROH MOVA — main.js
 
-console.log('[ZEROH MOVA] main.js chargé (v6)');
+// Base d'URL des endpoints API, exposée par site-footer.php (ex. '/').
+// Fallback racine : les chemins relatifs casserait depuis des sous-dossiers
+// (ex. /account/dashboard.php).
+window.ZM_BASE_URL = window.ZM_BASE_URL || '/';
+
+console.log('[ZEROH MOVA] main.js chargé');
 document.addEventListener('DOMContentLoaded', function () {
   var toggle = document.getElementById('navToggle');
   var nav = document.getElementById('mainNav');
@@ -50,7 +55,7 @@ document.addEventListener('DOMContentLoaded', function () {
         addBtn.disabled = true;
         var productId = card.dataset.productId;
 
-        fetch('api/cart_add.php', {
+        fetch(window.ZM_BASE_URL + 'api/cart_add.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: 'product_id=' + encodeURIComponent(productId) + '&size=' + encodeURIComponent(selectedSize) + '&qty=' + qty
@@ -95,7 +100,7 @@ document.addEventListener('DOMContentLoaded', function () {
       formData.set('key', keyInput.value);
       formData.set('qty', next);
 
-      fetch('api/cart_update.php', {
+      fetch(window.ZM_BASE_URL + 'api/cart_update.php', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -230,7 +235,10 @@ document.addEventListener('DOMContentLoaded', function () {
   const zone = document.getElementById('suivi-card-zone');
   if (!zone) return;
 
-  const csrfInput = document.querySelector('#suivi-manual-form input[name="csrf_token"]');
+  // Jeton CSRF : formulaire de suivi s'il existe, sinon n'importe quel champ
+  // caché de la page (ex. dashboard client avec les boutons « Suivre »).
+  const csrfInput = document.querySelector('#suivi-manual-form input[name="csrf_token"]')
+    || document.querySelector('input[name="csrf_token"]');
 
   async function track(orderNumber, email, btn) {
     const fd = new FormData();
@@ -241,7 +249,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const original = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.textContent = '...'; }
     try {
-      const res = await fetch('api/order_details.php', {
+      const res = await fetch(window.ZM_BASE_URL + 'api/order_details.php', {
         method: 'POST',
         body: fd,
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -436,7 +444,7 @@ function zmRefreshQuote(immediate) {
     body.set('state', f.state);
 
     zmSetQuoting(true);
-    fetch('api/shipping_quote.php', {
+    fetch(window.ZM_BASE_URL + 'api/shipping_quote.php', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',

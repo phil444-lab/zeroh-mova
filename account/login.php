@@ -40,7 +40,7 @@ require __DIR__ . '/../includes/site-header.php';
       <button type="submit" class="btn btn-brand w-100">Se connecter</button>
     </form>
     <p class="mt-3 small">Pas encore de compte ? <a href="<?= BASE_URL ?>/account/register.php" class="text-decoration-none" style="color:var(--zm-orange);">Créer un compte</a></p>
-    <p class="mt-1 small text-secondary">Tu peux aussi <a href="<?= BASE_URL ?>/panier.php" style="color:var(--zm-orange);">payer sans créer de compte</a>.</p>
+    <p class="mt-1 text-secondary text-center" style="font-size:1.1rem;">Tu peux aussi <a href="<?= BASE_URL ?>/panier.php" style="color:var(--zm-orange);">payer sans créer de compte</a> et <a href="<?= BASE_URL ?>/suivi.php" style="color:var(--zm-orange);">suivre ta commande</a>.</p>
   </div>
 </div>
 

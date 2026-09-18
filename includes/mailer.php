@@ -430,10 +430,10 @@ function zm_build_receipt_html(array $order, array $items, string $logoSrc = '',
         . '<tr><td style="padding:10px 8px;color:#c9c9d1;font-size:13px;line-height:1.6;">' . $address . '<br>Paiement r&eacute;gl&eacute; en ligne.</td></tr></table>'
         . '</td></tr>'
 
-        // CTA suivi
+        // CTA suivi (l'espace client affiche la timeline de la commande)
         . '<tr><td style="padding:24px 28px 6px 28px;text-align:center;">'
-        . '<a href="' . zm_site_url('suivi.php?order=' . urlencode((string) ($order['order_number'] ?? ''))) . '" style="display:inline-block;background:#ff6a00;color:#0e0e10;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 28px;border-radius:999px;letter-spacing:1px;">SUIVRE MA COMMANDE</a>'
-        . '<p style="margin:14px 0 0 0;color:#9a9aa3;font-size:12px;line-height:1.6;">Conserve cet email comme preuve d\'achat. Pour toute question, r&eacute;ponds simplement &agrave; ce message.</p>'
+        . '<a href="' . zm_site_url('account/dashboard.php') . '" style="display:inline-block;background:#ff6a00;color:#0e0e10;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 28px;border-radius:999px;letter-spacing:1px;">SUIVRE MA COMMANDE</a>'
+        . '<p style="margin:14px 0 0 0;color:#9a9aa3;font-size:12px;line-height:1.6;">Conserve cet email comme preuve d\'achat. Une question ? &Eacute;cris-nous depuis la page Contact du site.</p>'
         . '</td></tr>'
 
         // Footer

@@ -127,7 +127,7 @@ Open **http://localhost:8000**
 | Home | http://localhost:8000 |
 | Browse | http://localhost:8000/boutique.php |
 | Cart | http://localhost:8000/panier.php |
-| Track order | http://localhost:8000/suivi.php |
+| Contact | http://localhost:8000/contact.php |
 
 ### Admin Dashboard
 
