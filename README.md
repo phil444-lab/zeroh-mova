@@ -33,7 +33,7 @@ Stack : **PHP 8 + MySQL/MariaDB**, **Bootstrap 5** (+ effets AOS / animations), 
 
 ### Back-office admin (`/admin`)
 - **Tableau de bord** : chiffre d'affaires, panier moyen, bénéfice net estimé (revenus − coût matière − achats − dépenses), graphiques (CA 30 jours, commandes par statut, top produits, répartition des coûts)
-- **Produits** : CRUD complet, upload photos, gestion du stock par taille, coût de revient, alertes de stock bas
+- **Produits** : CRUD complet, upload photos, gestion du stock par taille, coût de revient, **poids obligatoire** (collier 0,10 kg · bonnet 0,20 kg · habit 0,28 kg), alertes de stock bas
 - **Commandes** : suivi et changement de statut, export CSV
 - **Clients** : liste des comptes clients avec total dépensé, export CSV
 - **Codes promo** : création de coupons (%/montant fixe), limite d'usage, date d'expiration, suivi d'utilisation
@@ -42,7 +42,7 @@ Stack : **PHP 8 + MySQL/MariaDB**, **Bootstrap 5** (+ effets AOS / animations), 
 - **Partenaires** : influenceurs, revendeurs, collaborations, avec taux de commission
 - **Dépenses** : suivi par catégorie avec graphique de répartition
 - **Paramètres** : nom de la boutique, frais de port, seuil de stock bas, préfixe des commandes
-- **Tarifs de livraison temps réel (EasyShip)** : comparaison multi-transporteurs (DHL, FedEx, UPS…) dans Admin → Tarifs livraison ; le checkout applique automatiquement le tarif le moins cher (repli sur le forfait en cas d'erreur API)
+- **Livraison** : le modèle de tarification (poids par article, tranches d'emballage, zones et grilles Colissimo/FedEx) est en base et exposé par `includes/shipping.php` — voir « Livraison : emballage & grille tarifaire ». Le checkout n'applique pas encore ces frais (total = sous-total − réduction)
 - Le stock se décrémente automatiquement à chaque commande payée
 
 ---
@@ -78,7 +78,7 @@ cp includes/config.example.php includes/config.php
 copy includes\config.example.php includes\config.php
 ```
 
-Ouvre ensuite `includes/config.php` et remplace les `REMPLACE_MOI` par tes propres clés (Stripe, FedaPay, EasyShip, Shippo, SMTP). **Aucune clé n'est obligatoire pour démarrer** : le catalogue, le panier et le back-office fonctionnent ; seuls le paiement en ligne et l'envoi des reçus restent inactifs.
+Ouvre ensuite `includes/config.php` et remplace les `REMPLACE_MOI` par tes propres clés (Stripe, FedaPay, SMTP). **Aucune clé n'est obligatoire pour démarrer** : le catalogue, le panier et le back-office fonctionnent ; seuls le paiement en ligne et l'envoi des reçus restent inactifs.
 
 > 💡 **Sous Docker**, ce fichier doit exister *avant* le `docker-compose up` (le dossier du projet est monté dans le conteneur) : la même commande, lancée à la racine du projet, suffit.
 >
@@ -163,37 +163,83 @@ Le paiement passe par Stripe Checkout. Tant que les clés ne sont pas renseigné
 4. *(Optionnel, pour un suivi fiable même si le client ferme l'onglet)* configurer un webhook Stripe pointant vers `/api/stripe_webhook.php` sur l'événement `checkout.session.completed`, et renseigner `STRIPE_WEBHOOK_SECRET`.
 5. **Reçus email automatiques Stripe** : Stripe envoie son propre reçu par email après chaque paiement réussi (`customer_email` est déjà transmis par `api/create_checkout.php`), si le réglage est activé : Dashboard Stripe → **Settings → Business → Customer emails** → activer **« Successful payments »**. ⚠️ En **mode test**, Stripe n'envoie pas les reçus automatiquement (comportement voulu) — utilise le bouton **« Email receipt to customer »** sur la page du paiement pour tester. Ce reçu vient de Stripe et n'inclut pas le numéro de commande du site.
 
-## Tarifs de livraison temps réel (EasyShip)
+## Livraison : emballage & grille tarifaire
 
-Les tarifs de livraison sont calculés en **temps réel** via l'API **EasyShip** (multi-transporteurs :
-DHL, FedEx, UPS…), et le **tarif le moins cher** est appliqué automatiquement au checkout.
+Les intégrations transporteurs temps réel **EasyShip** et **Shippo** ont été **retirées du
+projet**. À la place, le tarif de livraison est calculé à partir d'un **modèle de données**
+en base (`database/migration_shipping_rules.sql`, repris dans `database/schema.sql`) et
+exposé par **`includes/shipping.php`** :
 
-**Fonctionnement :**
+| Fonction | Rôle |
+| --- | --- |
+| `packaging_extra_weight($netKg)` | Supplément d'emballage (kg) pour un poids net |
+| `shipping_gross_weight($netKg)` | Poids brut = poids net + emballage (poids facturé) |
+| `shipping_quote($netKg, $zoneCode)` | Devis complet (transporteur, service, tarif, tranche) |
+| `shipping_zone_for_country($pays)` | Zone correspondant à un pays du checkout |
+| `cart_net_weight_kg()` / `cart_shipping_quote($pays)` | Même chose pour le panier en session |
 
-1. **Admin → Tarifs livraison** : formulaire de destination + poids → tableau comparatif des
-   transporteurs (appel `POST /2024-09/rates`), avec le « moins cher » mis en avant.
-2. **Checkout** : le tarif le moins cher remplace le forfait des Réglages (transporteur, service,
-   devise enregistrés sur la commande). En cas d'erreur API, repli **silencieux** sur le forfait —
-   la vente n'est jamais bloquée.
-3. **Poids** : champ `weight_kg` par produit dans **Admin → Produits** (déf. 0,3 kg,
-   `EASYSHIP_DEFAULT_WEIGHT_KG`). Dimensions par défaut du colis : `EASYSHIP_PARCEL_DIMS`.
+**1. Poids obligatoire sur chaque article** — `products.weight_kg` (**Admin → Produits**,
+colonne « Poids » de la liste, incluse dans l'export CSV). Repères : **collier 0,10 kg ·
+bonnet 0,20 kg · habit 0,28 kg**. Le formulaire admin refuse l'enregistrement si le poids est
+vide ou nul (défaut proposé : 0,28 kg).
 
-**Configuration (`includes/config.php`, bloc « EasyShip ») :**
+**2. Tranches d'emballage** — table `packaging_rules` (poids **net** → supplément d'emballage) :
 
-- `EASYSHIP_API_TOKEN` : préfixe `sand_` = **sandbox** (tarifs illustratifs, noms de transporteurs
-  masqués — comportement normal), préfixe `prod_` = **production** (vrais tarifs). Le domaine API
-  (`public-api-sandbox` / `public-api`) est choisi automatiquement selon le préfixe.
-- L'adresse d'expédition se règle dans **Admin → Réglages** (valeurs prioritaires) ou via `SHIP_FROM`.
+| Poids net | Supplément d'emballage |
+| --- | --- |
+| 0,00 – 0,50 kg | +0,05 kg |
+| 0,51 – 1,50 kg | +0,15 kg |
+| 1,51 – 3,00 kg | +0,30 kg |
+| plus de 3,00 kg | +0,50 kg |
 
-**Migration base (poids produits + colonnes transporteur des commandes) :**
+**3. Zones géographiques** — table `shipping_zones` : `FR` France métropolitaine · `EU` Europe
+(Union européenne + Royaume-Uni / Londres) · `US_CA` États-Unis & Canada · `WEST_AFRICA`
+Afrique de l'Ouest (forfait 20 €). Le pays saisi au checkout (texte libre, ex. « Etats-Unis »,
+« USA », « france ») est rapproché de la colonne `countries`, sans tenir compte de la casse, des
+accents ni de la ponctuation.
 
-```bash
-mysql -u root zeroh_mova_db < database/migration_shipping.sql
-```
+**4. Grilles tarifaires** — table `shipping_rates`, comparées au **poids brut**
+(net + emballage). Le poids brut maximum de chaque tranche est celui des grilles d'origine :
 
-> ⚠️ Avec le token `sand_`, EasyShip ne renvoie qu'un échantillon de transporteurs et des
-> montants **illustratifs** (comportement documenté par EasyShip). Passer au token `prod_`
-> pour les vrais prix.
+**Grille 1 — Colissimo (La Poste)**
+
+| Poids brut maximum | 🇫🇷 France métropolitaine | 🇬🇧 🇪🇺 Europe (Londres & UE) |
+| --- | --- | --- |
+| jusqu'à 250 g | 4,95 € | 13,50 € |
+| jusqu'à 500 g | 6,95 € | 14,50 € |
+| jusqu'à 1 kg | 8,89 € | 17,90 € |
+| jusqu'à 2 kg | 10,49 € | 21,20 € |
+| jusqu'à 5 kg | 16,69 € | 29,00 € |
+
+**Grille 2 — FedEx Express** (colis récupérés à l'entrepôt de Paris)
+
+| Poids brut maximum | 🇺🇸 🇨🇦 États-Unis & Canada |
+| --- | --- |
+| jusqu'à 0,5 kg | 31,00 € |
+| jusqu'à 1 kg | 35,50 € |
+| jusqu'à 2 kg | 46,00 € |
+| jusqu'à 3 kg | 55,00 € |
+| jusqu'à 5 kg | 72,00 € |
+
+**Grille 3 — Afrique de l'Ouest** (tarif forfaitaire de la boutique)
+
+| Poids brut maximum | 🌍 Afrique de l'Ouest |
+| --- | --- |
+| jusqu'à 5 kg | 20,00 € |
+
+- Exemple : un habit (0,28 kg net) ➔ +0,05 kg d'emballage ➔ **0,33 kg brut** ➔ France
+  **6,95 €** (tranche 500 g), Europe **14,50 €**, États-Unis/Canada **31,00 €**,
+  Afrique de l'Ouest **20,00 €**.
+- Si plusieurs transporteurs couvrent une zone, `shipping_quote()` retient le **tarif le moins
+  cher** de la tranche atteinte (les tranches s'ajoutent dans `Admin → phpMyAdmin` ou par
+  migration, sans toucher au code).
+- **Afrique de l'Ouest** : le transporteur n'est pas encore choisi, le tarif est donc porté par
+  un libellé neutre (« Forfait ZEROH MOVA », `database/migration_shipping_west_africa.sql`) —
+  il suffit de remplacer `carrier` / `service` par le transporteur réel dans `shipping_rates`
+  (Colissimo International, DHL, La Poste Afrique…) pour que le devis l'affiche.
+- **Au-delà de 5 kg de poids brut**, aucune grille ne s'applique : `shipping_quote()` renvoie
+  `null` et le tarif doit être établi manuellement (toutes zones confondues).
+- La grille est administrable dans **Admin → Ventes → Grille de livraison** : modification, activation, suppression et ajout des zones et tarifs. Le checkout utilise l'adresse enregistrée sélectionnée ou, à défaut, l'adresse du formulaire ; le montant est recalculé côté serveur avant la commande.
 
 ## Reçu personnalisé ZEROH MOVA (envoyé par le site)
 
@@ -218,7 +264,7 @@ Une fois testé, remplacer les clés `sk_test_...`/`pk_test_...` par les clés `
 
 ✅ **`includes/config.php` n'est pas suivi par Git** (voir [`.gitignore`](.gitignore)) : tes secrets restent en local. Le modèle versionné est `includes/config.example.php` — **pense à le tenir à jour** quand tu ajoutes une constante de configuration (nouvelle clé API, nouveau réglage…), sinon les autres installations ne l'auront pas.
 
-⚠️ **Historique Git.** Avant le commit `ab2857e`, `includes/config.php` a été versionné : des clés réelles y sont donc encore lisibles dans l'historique du dépôt (token EasyShip `prod_`, mot de passe d'application Gmail, clés Stripe / FedaPay / Shippo de test). Si le dépôt a été partagé ou poussé sur GitHub, **régénère ces clés** depuis leurs dashboards respectifs.
+⚠️ **Historique Git.** Avant le commit `ab2857e`, `includes/config.php` a été versionné : des clés réelles y sont donc encore lisibles dans l'historique du dépôt (mot de passe d'application Gmail, clés Stripe / FedaPay de test, anciens tokens transporteurs EasyShip / Shippo). Si le dépôt a été partagé ou poussé sur GitHub, **régénère ces clés** depuis leurs dashboards respectifs.
 
 ---
 
@@ -235,7 +281,8 @@ zeroh-mova/
 ├── api/                   # endpoints AJAX/POST (panier, coupons, Stripe, webhook)
 ├── includes/              # config.example.php (modèle à copier en config.php — non versionné),
 │   │                      #   connexion DB (PDO), moteur de migrations, fonctions communes,
-│   │                      #   client Stripe, client EasyShip (tarifs de livraison temps réel)
+│   │                      #   règles d'emballage & grille tarifaire de livraison (shipping.php),
+│   │                      #   client Stripe, client FedaPay, envoi des e-mails
 ├── assets/
 │   ├── css/               # style.css (site public), admin.css (back-office)
 │   ├── js/                # main.js (panier)

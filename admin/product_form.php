@@ -26,11 +26,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $description = trim($_POST['description'] ?? '');
     $price = (float) str_replace(',', '.', $_POST['price'] ?? '0');
     $costPrice = (float) str_replace(',', '.', $_POST['cost_price'] ?? '0');
-    $weightKg = round(max(0.01, (float) str_replace(',', '.', $_POST['weight_kg'] ?? '0.3')), 3);
+    // Poids OBLIGATOIRE (kg) : plus de repli silencieux sur une valeur par
+    // défaut — la fiche produit est refusée si le poids n'est pas renseigné.
+    $weightInput = trim(is_string($_POST['weight_kg'] ?? null) ? $_POST['weight_kg'] : '');
+    $weightKg = $weightInput === '' ? 0.0 : round((float) str_replace(',', '.', $weightInput), 3);
     $active = isset($_POST['active']) ? 1 : 0;
 
     if (!$name || $price <= 0) {
         $error = "Merci de renseigner un nom et un prix valide.";
+    } elseif ($weightKg <= 0 || $weightKg > 999.999) {
+        $error = "Merci de renseigner un poids valide en kg (supérieur à 0) — repères : collier 0,10 · bonnet 0,20 · habit 0,28.";
     } else {
         $pdo = db();
         $baseSlug = slugify($name);
@@ -102,6 +107,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     }
 }
 
+// Champ Poids (obligatoire) : on réaffiche la saisie refusée au lieu de la
+// perdre ; un produit existant conserve son poids tant que l'enregistrement
+// échoue, un nouveau produit part du repère « habit » (0,28 kg).
+$weightValue = (string) ($product['weight_kg'] ?? PRODUCT_DEFAULT_WEIGHT_KG);
+if ($error !== null && isset($_POST['weight_kg']) && is_string($_POST['weight_kg'])) {
+    $weightValue = $_POST['weight_kg'];
+}
+
 require __DIR__ . '/includes/layout-header.php';
 ?>
 
@@ -144,9 +157,10 @@ require __DIR__ . '/includes/layout-header.php';
       <input type="text" name="cost_price" class="form-control" value="<?= e((string) ($product['cost_price'] ?? '0')) ?>">
     </div>
     <div class="col-md-3">
-      <label class="form-label">Poids (kg)</label>
-      <input type="text" name="weight_kg" class="form-control" value="<?= e((string) ($product['weight_kg'] ?? '0.3')) ?>">
-      <div class="form-text">Utilisé pour les tarifs de livraison (déf. 0,3 kg).</div>
+      <label class="form-label">Poids (kg) <span class="text-danger">*</span></label>
+      <input type="number" name="weight_kg" class="form-control" step="0.001" min="0.001" required
+             value="<?= e($weightValue) ?>">
+      <div class="form-text">Obligatoire — collier 0,10 · bonnet 0,20 · habit 0,28. Utilisé pour l'emballage et les frais de livraison.</div>
     </div>
     <div class="col-md-3">
       <label class="form-label">Statut</label>

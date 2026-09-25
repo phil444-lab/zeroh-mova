@@ -99,6 +99,8 @@ document.addEventListener('DOMContentLoaded', function () {
       formData.set('csrf_token', csrfInput.value);
       formData.set('key', keyInput.value);
       formData.set('qty', next);
+      var country = document.getElementById('ship-country');
+      if (country) formData.set('country', country.value);
 
       fetch(window.ZM_BASE_URL + 'api/cart_update.php', {
         method: 'POST',
@@ -163,19 +165,19 @@ function updateSummary(res) {
     }
   }
 
-  // Livraison temps reel uniquement : data.shipping vaut null ici (aucun
-  // forfait). On repart sur l'etat initial — le devis precedent n'est plus
-  // valable une fois le panier modifie. Le Total sera recalcule au devis.
-  window.zmQuoteShipping = null;
-  var sh = document.getElementById('sum-shipping');
   var t = document.getElementById('sum-total');
-  var net = Math.max(0, (res.subtotal || 0) - (res.discount || 0));
-  if (sh) sh.textContent = '—';
-  var note = document.getElementById('shipping-carrier');
-  if (note) note.style.display = 'none';
-  if (t) t.textContent = formatPrice(net);
-  zmCheckoutState();
-  // Pas de devis auto ici : l'utilisateur reclique « Appliquer les frais ».
+  if (t) t.textContent = formatPrice(res.total);
+
+  var shippingRow = document.getElementById('sum-shipping-row');
+  var shipping = document.getElementById('sum-shipping');
+  if (shippingRow && shipping) {
+    if (res.shipping === null || typeof res.shipping === 'undefined') {
+      shippingRow.style.display = 'none';
+    } else {
+      shipping.textContent = formatPrice(res.shipping);
+      shippingRow.style.display = '';
+    }
+  }
 }
 
 function showToast(message, type) {
@@ -288,235 +290,6 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 })();
-
-// ---------------------------------------------------------------------
-// Livraison temps réel (EasyShip) — page panier.
-// Dès que pays + ville + code postal sont remplis, on interroge
-// api/shipping_quote.php et on met à jour la ligne Livraison et le Total.
-// ---------------------------------------------------------------------
-window.zmQuoteShipping = null;
-
-function zmQuoteFields() {
-  return {
-    country: (document.getElementById('ship-country') || {}).value || '',
-    city: (document.getElementById('ship-city') || {}).value || '',
-    postal_code: (document.getElementById('ship-postal') || {}).value || '',
-    state: (document.getElementById('ship-state') || {}).value || '',
-    address: (document.querySelector('input[name="address"]') || {}).value || '',
-    full_name: (document.querySelector('input[name="full_name"]') || {}).value || ''
-  };
-}
-
-function zmQuoteReady() {
-  var f = zmQuoteFields();
-  return f.country.trim() !== '' && f.city.trim() !== '' && f.postal_code.trim() !== '';
-}
-
-function zmCheckoutState() {
-  // Etat unique du bouton : 'apply' (Appliquer les frais, inactif si
-  // adresse incomplete) ou 'pay' (Payer maintenant, actif). Source de
-  // verite : window.zmQuoteShipping (nombre). Jamais les deux a la fois.
-  var btn = document.getElementById('checkout-btn');
-  var hidden = document.getElementById('shipping-fee-applied');
-  var hint = document.getElementById('shipping-hint');
-  if (!btn) return;
-  // Livraison masquée (ZM_SHIPPING_ENABLED = false, config.php) : pas de
-  // devis ni de calcul — le bouton passe directement à « Payer maintenant ».
-  if (window.zmShippingEnabled === false) {
-    btn.dataset.state = 'pay';
-    btn.type = 'submit';
-    btn.textContent = 'Payer maintenant';
-    btn.disabled = false;
-    if (hidden) hidden.value = '0';
-    if (hint) hint.textContent = '';
-    return;
-  }
-  var hasQuote = (typeof window.zmQuoteShipping === 'number');
-
-  // Le code postal est requis pour calculer les frais de livraison.
-  var postal = document.getElementById('ship-postal');
-  var postalHint = document.getElementById('ship-postal-hint');
-  if (postal) {
-    postal.setAttribute('required', '');
-    if (postalHint) postalHint.textContent = '(requis)';
-  }
-
-  if (hasQuote) {
-    btn.dataset.state = 'pay';
-    btn.type = 'submit';
-    btn.textContent = 'Payer maintenant';
-    btn.disabled = false;
-    if (hidden) hidden.value = String(window.zmQuoteShipping);
-    if (hint) hint.textContent = 'Frais appliqués — Paiement autorisé';
-  } else {
-    btn.dataset.state = 'apply';
-    btn.type = 'button';
-    btn.textContent = 'Appliquer les frais';
-    btn.disabled = !zmQuoteReady();
-    if (hidden) hidden.value = '';
-    if (hint) {
-      hint.textContent = zmQuoteReady()
-        ? 'Clique sur « Appliquer les frais » pour calculer la livraison.'
-        : 'Renseigne le pays, la ville et le code postal pour activer le bouton. Le champ État / Province  requis pour USA, Canada, Australie, Japon';
-    }
-  }
-}
-
-function zmInvalidateQuote() {
-  // Livraison masquée (tests de paiement) : rien à invalider — on réaffirme
-  // simplement l'état « Payer » du bouton.
-  if (window.zmShippingEnabled === false) { zmCheckoutState(); return; }
-  // L'adresse a change : l'ancien devis n'est plus valable, on repart sur
-  // l'etat initial (bouton « Appliquer les frais », lignes Livraison/Total
-  // reinitialisees).
-  window.zmQuoteShipping = null;
-  var sh2 = document.getElementById('sum-shipping');
-  var note2 = document.getElementById('shipping-carrier');
-  var t2 = document.getElementById('sum-total');
-  var subEl2 = document.getElementById('sum-subtotal');
-  if (sh2) sh2.textContent = '—';
-  if (note2) note2.style.display = 'none';
-  if (t2 && subEl2) t2.textContent = subEl2.textContent;
-  zmCheckoutState();
-}
-
-function zmQuoteApply(res) {
-  var sh = document.getElementById('sum-shipping');
-  var note = document.getElementById('shipping-carrier');
-  var t = document.getElementById('sum-total');
-
-  if (sh) sh.textContent = formatPrice(res.shipping);
-
-  if (note) {
-    if (res.carrier) {
-      var del = (res.min_delivery !== null && res.max_delivery !== null)
-        ? ' · ' + res.min_delivery + '\u2013' + res.max_delivery + ' j' : '';
-      // note.textContent = transporteur + délai uniquement — sans le
-      // compteur d'offres (ex. « Chronopost - Chrono Express · 2–4 j »).
-      note.textContent = res.carrier + del;
-      note.style.display = '';
-    } else {
-      note.style.display = 'none';
-    }
-  }
-
-  if (t) t.textContent = formatPrice(res.total);
-  zmCheckoutState();
-}
-
-var zmQuoteTimer = null;
-var zmQuoteSeq = 0;
-
-function zmSetQuoting(loading) {
-  // Pendant l'appel API : bouton fige sur « Calcul en cours… », desactive.
-  var btn = document.getElementById('checkout-btn');
-  var hint = document.getElementById('shipping-hint');
-  if (!btn) return;
-  if (loading) {
-    btn.textContent = 'Calcul en cours…';
-    btn.disabled = true;
-    if (hint) hint.textContent = 'Calcul des frais de livraison…';
-  } else {
-    zmCheckoutState();
-  }
-}
-
-function zmRefreshQuote(immediate) {
-  // Livraison masquée (tests de paiement) : aucun appel de devis.
-  if (window.zmShippingEnabled === false) return;
-  var form = document.querySelector('form[action*="create_checkout"]');
-  if (!form || !zmQuoteReady()) return;
-
-  var csrf = form.querySelector('input[name="csrf_token"]');
-  if (!csrf) return;
-
-  if (zmQuoteTimer) clearTimeout(zmQuoteTimer);
-  zmQuoteTimer = setTimeout(function () {
-    var seq = ++zmQuoteSeq;
-    var f = zmQuoteFields();
-    var body = new URLSearchParams();
-    body.set('csrf_token', csrf.value);
-    body.set('country', f.country);
-    body.set('city', f.city);
-    body.set('postal_code', f.postal_code);
-    body.set('address', f.address);
-    body.set('full_name', f.full_name);
-    body.set('state', f.state);
-
-    zmSetQuoting(true);
-    fetch(window.ZM_BASE_URL + 'api/shipping_quote.php', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'X-Requested-With': 'XMLHttpRequest'
-      },
-      body: body.toString()
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        // Reponse obsolete (champ modifie entre-temps) : on l'ignore.
-        if (seq !== zmQuoteSeq) return;
-        zmSetQuoting(false);
-        if (!res.ok) {
-          window.zmQuoteShipping = null;
-          var note = document.getElementById('shipping-carrier');
-          if (note) { note.textContent = res.error || ''; note.style.display = ''; }
-          zmCheckoutState();
-          return;
-        }
-        window.zmQuoteShipping = res.shipping;
-        zmQuoteApply(res);
-      })
-      .catch(function () {
-        if (seq !== zmQuoteSeq) return;
-        zmSetQuoting(false);
-        window.zmQuoteShipping = null;
-        var note2 = document.getElementById('shipping-carrier');
-        if (note2) { note2.textContent = 'Calcul indisponible — réessaie.'; note2.style.display = ''; }
-        zmCheckoutState();
-      });
-  }, immediate ? 0 : 450);
-}
-
-document.addEventListener('DOMContentLoaded', function () {
-  // Toute modification de l'adresse invalide le devis : retour a l'etat
-  // initial (ni calcul auto, ni pre-remplissage auto dans ce cycle).
-  ['ship-country', 'ship-city', 'ship-postal', 'ship-state'].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) {
-      el.addEventListener('input', zmInvalidateQuote);
-      el.addEventListener('change', zmCheckoutState);
-    }
-  });
-  var form = document.querySelector('form[action*="create_checkout"]');
-  if (form) {
-    var btn0 = document.getElementById('checkout-btn');
-    if (btn0) {
-      // Clic sur « Appliquer les frais » : calcule le devis, ne soumet pas.
-      btn0.addEventListener('click', function (ev) {
-        if (btn0.dataset.state === 'apply') {
-          ev.preventDefault();
-          zmCheckoutState();
-          if (btn0.disabled) return;
-          zmRefreshQuote(true);
-        }
-      });
-    }
-    // Garde-fou : soumission (Entree, JS force) sans frais appliques = bloquee
-    // — le backend recalculera de toute facon.
-    form.addEventListener('submit', function (ev) {
-      zmCheckoutState();
-      var btn = document.getElementById('checkout-btn');
-      if (btn && btn.dataset.state !== 'pay') {
-        ev.preventDefault();
-        zmRefreshQuote(true);
-      }
-    });
-  }
-  // Etat initial : bouton « Appliquer les frais » grise.
-  window.zmQuoteShipping = null;
-  zmCheckoutState();
-});
 
 /* ============================================================
    FICHE PRODUIT — galerie bornee a la hauteur des details

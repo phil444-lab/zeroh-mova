@@ -44,19 +44,26 @@ a { text-decoration: none; }
 
 /* ---------------- Layout ---------------- */
 
-.admin-wrapper { display: flex; min-height: 100vh; }
+/* Shell fixe : la sidebar reste à l'écran et seul le contenu défile. */
+.admin-wrapper {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
 
 .admin-sidebar {
   width: 260px;
+  height: 100vh;
+  height: 100dvh;
   flex-shrink: 0;
   background: var(--zm-panel);
   border-right: 1px solid var(--zm-border);
-  min-height: 100vh;
-  position: sticky;
-  top: 0;
-  align-self: flex-start;
+  position: relative;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 
 .admin-sidebar .brand {
@@ -154,7 +161,32 @@ a { text-decoration: none; }
   color: #fff;
 }
 
-.admin-main { flex: 1; min-width: 0; }
+/* La zone principale est le seul conteneur défilant sur grand écran. */
+.admin-main {
+  flex: 1;
+  min-width: 0;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* Scroll invisible, mais molette et tactile conservés. */
+.admin-main,
+.admin-nav {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.admin-main::-webkit-scrollbar,
+.admin-nav::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 
 .admin-topbar {
   background: var(--zm-topbar-bg);
@@ -292,7 +324,11 @@ a { text-decoration: none; }
 }
 
 @media (max-width: 991px) {
-  .admin-sidebar { position: fixed; left: -280px; top: 0; height: 100vh; z-index: 1050; transition: left 0.25s ease; }
+  /* Sur mobile, le document défile normalement ; seule la sidebar reste fixe. */
+  html, body { height: auto; min-height: 100%; overflow: visible; }
+  .admin-wrapper { height: auto; min-height: 100vh; overflow: visible; }
+  .admin-main { height: auto; min-height: 100vh; overflow: visible; }
+  .admin-sidebar { position: fixed; left: -280px; top: 0; height: 100vh; height: 100dvh; z-index: 1050; transition: left 0.25s ease; }
   .admin-sidebar.open { left: 0; }
   .admin-content { padding: 18px; }
   .admin-topbar { padding: 14px 18px; }

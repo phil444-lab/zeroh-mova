@@ -88,16 +88,9 @@ $titre_page = 'Panier — ' . SITE_NOM;
 $lines = cart_lines();
 $subtotal = cart_subtotal();
 $discount = cart_discount($subtotal);
-// Livraison : calculée en TEMPS RÉEL via EasyShip dès que le client renseigne
-// pays / ville / code postal (api/shipping_quote.php). Plus de forfait fixe
-// affiché par défaut — le total final est recalculé côté serveur au paiement.
-// Masquage temporaire (ZM_SHIPPING_ENABLED = false, config.php) : ligne
-// Livraison et code postal cachés ci-dessous, livraison traitée comme
-// offerte (0 €) — total = sous-total − réduction.
-$shipping = null;
-$total = max(0, $subtotal - $discount);
 $customer = current_customer();
 $coupon = $_SESSION['coupon'] ?? null;
+$supportedCountries = get_supported_shipping_countries();
 
 // Charger les adresses sauvegardées du client
 $addresses = [];
@@ -112,16 +105,21 @@ if ($customer) {
     $addresses = $stmt->fetchAll();
 }
 
+// Estimation initiale pour l'adresse enregistrée par défaut. Elle sert
+// uniquement à l'affichage : le montant définitif est recalculé au POST à
+// partir de l'adresse réellement choisie dans le panier.
+$defaultCountry = trim((string) ($addresses[0]['country'] ?? ''));
+$initialQuote = $defaultCountry !== '' ? cart_shipping_quote($defaultCountry) : null;
+$total = max(0, $subtotal - $discount) + ($initialQuote ? (float) $initialQuote['price'] : 0);
+
 $error = $_SESSION['checkout_error'] ?? null;
 unset($_SESSION['checkout_error']);
+
 $couponError = $_SESSION['coupon_error'] ?? null;
 unset($_SESSION['coupon_error']);
 
 require __DIR__ . '/includes/site-header.php';
-// Interrupteur JS : le calcul des frais de livraison est-il actif ?
-// (ZM_SHIPPING_ENABLED = false dans includes/config.php → masquage temporaire)
 ?>
-<script>window.zmShippingEnabled = <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? 'true' : 'false' ?>;</script>
 
 <div class="container zm-section" style="padding-top:60px;">
   <p class="zm-breadcrumb">
@@ -195,9 +193,9 @@ require __DIR__ . '/includes/site-header.php';
         <div class="zm-summary">
         <div class="row-line"><span>Sous-total</span><span id="sum-subtotal"><?= format_prix($subtotal) ?></span></div>
         <div class="row-line text-success" id="sum-discount" style="<?= $discount > 0 ? '' : 'display:none;' ?>"><span>Réduction</span><span id="sum-discount-val">&minus;<?= format_prix($discount) ?></span></div>
-        <div class="row-line" <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? '' : 'style="display:none;"' // masquage temporaire (tests de paiement) ?>><span>Livraison</span><span id="sum-shipping">—</span></div>
-        <div class="small text-secondary" id="shipping-carrier" style="display:none;"></div>
+        <div class="row-line" id="sum-shipping-row" style="<?= $initialQuote ? '' : 'display:none;' ?>"><span>Livraison <small class="text-secondary" id="sum-shipping-detail"></small></span><span id="sum-shipping"><?= $initialQuote ? format_prix((float) $initialQuote['price']) : 'À calculer' ?></span></div>
         <div class="row-line total"><span>Total</span><span id="sum-total"><?= format_prix($total) ?></span></div>
+        <p class="small text-secondary mb-0" id="shipping-estimate-message" <?= $initialQuote ? 'hidden' : '' ?>><?= $initialQuote ? e($initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
 
         <form method="post" action="<?= BASE_URL ?>/api/create_checkout.php" class="mt-4">
           <?= csrf_field() ?>
@@ -218,24 +216,18 @@ require __DIR__ . '/includes/site-header.php';
                 </label>
               </div>
 
-              <!-- Affichage adresse sauvegardée -->
-              <div id="saved-address-display" class="mb-4" style="background:rgba(46,160,67,0.1); border:1px solid rgba(46,160,67,0.3); border-radius:8px; padding:16px;">
-                <?php $addr = $addresses[0]; ?>
-                <div class="mb-2">
-                  <strong style="color:var(--zm-orange);"><?= e($addr['label']) ?></strong>
-                </div>
-                <div class="small">
-                  <div><?= e($addr['full_name']) ?></div>
-                  <div><?= e($addr['address']) ?></div>
-                  <div><?= e($addr['postal_code']) ?> <?= e($addr['city']) ?>, <?= e($addr['country']) ?></div>
-                  <div class="mt-2 text-secondary"><?= e($addr['phone']) ?></div>
-                </div>
-              </div>
-
-              <!-- Hidden radio pour la sauvegarde du formulaire -->
-              <input type="hidden" name="address_id" id="address_id_hidden" value="<?= $addresses[0]['id'] ?>">
-              <?php foreach ($addresses as $addr): ?>
-                <input type="hidden" class="address-data" data-id="<?= $addr['id'] ?>"
+              <!-- Sélecteur d'adresse enregistrée ; le serveur recharge la
+                   ligne correspondante et vérifie qu'elle appartient au client. -->
+              <div id="saved-address-fields">
+                <label class="form-label" for="address_id">Adresse enregistrée</label>
+                <select class="form-select mb-3" name="address_id" id="address_id">
+                <?php foreach ($addresses as $index => $addr): ?>
+                  <option value="<?= (int) $addr['id'] ?>" <?= $index === 0 ? 'selected' : '' ?>><?= e($addr['label']) ?> — <?= e($addr['city']) ?>, <?= e($addr['country']) ?></option>
+                <?php endforeach; ?>
+                </select>
+                <?php foreach ($addresses as $addr): ?>
+                  <input type="hidden" class="address-data" data-id="<?= (int) $addr['id'] ?>"
+                       data-label="<?= e($addr['label']) ?>"
                        data-full-name="<?= e($addr['full_name']) ?>"
                        data-phone="<?= e($addr['phone']) ?>"
                        data-address="<?= e($addr['address']) ?>"
@@ -252,31 +244,34 @@ require __DIR__ . '/includes/site-header.php';
                bouton d'adresse alternative chez les clients équipés. -->
           <div id="address-form" <?= empty($addresses) ? '' : 'style="display: none;"' ?>>
             <label class="form-label">Nom complet du destinataire <span class="text-danger">*</span></label>
-            <input type="text" name="full_name" id="full-name-input" class="form-control mb-3" required value="<?= e($customer['name'] ?? '') ?>">
+            <input type="text" name="full_name" id="full-name-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['name'] ?? '') ?>">
 
             <label class="form-label">Email <span class="text-danger">*</span></label>
-            <input type="email" name="email" class="form-control mb-3" required value="<?= e($customer['email'] ?? '') ?>">
+            <input type="email" name="email" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['email'] ?? '') ?>">
 
             <label class="form-label">Téléphone <span class="text-danger">*</span></label>
-            <input type="tel" name="phone" id="phone-input" class="form-control mb-3" required value="<?= e($customer['phone'] ?? '') ?>">
+            <input type="tel" name="phone" id="phone-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['phone'] ?? '') ?>">
 
             <label class="form-label">Adresse de livraison <span class="text-danger">*</span></label>
-            <input type="text" name="address" id="address-input" class="form-control mb-3" required>
+            <input type="text" name="address" id="address-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?>>
 
             <div class="row g-2 mb-3">
               <div class="col-6">
                 <label class="form-label">Pays <span class="text-danger">*</span></label>
-                <input type="text" name="country" id="ship-country" class="form-control" required value="<?= e($customer['country'] ?? '') ?>">
+                <select name="country" id="ship-country" class="form-select" required data-shipping-country>
+                  <option value="">Choisir un pays</option>
+                  <?php foreach ($supportedCountries as $supportedCountry): ?>
+                    <option value="<?= e($supportedCountry) ?>"><?= e($supportedCountry) ?></option>
+                  <?php endforeach; ?>
+                </select>
               </div>
               <div class="col-6">
                 <label class="form-label">Ville <span class="text-danger">*</span></label>
-                <input type="text" name="city" id="ship-city" class="form-control" required>
+                <input type="text" name="city" id="ship-city" class="form-control" <?= empty($addresses) ? 'required' : '' ?>>
               </div>
             </div>
 
-            <!-- Code postal toujours visible et requis : c'est une donnée de
-                 livraison à part entière (le serveur le rend obligatoire dès
-                 que les frais ne sont pas offerts). -->
+             <!-- Code postal : utilisé pour l'adresse de livraison. -->
             <div class="row g-2 mb-3">
               <div class="col-6">
                 <label class="form-label" for="ship-postal">Code postal <span class="text-danger">*</span></label>
@@ -285,13 +280,44 @@ require __DIR__ . '/includes/site-header.php';
             </div>
           </div>
 
-          <input type="hidden" name="shipping_fee_applied" id="shipping-fee-applied" value="">
-           <button type="button" id="checkout-btn" data-state="apply" class="btn btn-brand w-100 btn-lg" disabled>Renseigne ton adresse</button>
-           <p class="small text-secondary mt-2 mb-0 text-center" id="shipping-hint" <?= (defined('ZM_SHIPPING_ENABLED') && ZM_SHIPPING_ENABLED) ? '' : 'style="display:none;"' // masquage temporaire (tests de paiement) ?>></p>
+          <button type="submit" id="checkout-btn" class="btn btn-brand w-100 btn-lg">Passer au paiement</button>
           <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Paiement sécurisé par Stripe. Aucun compte requis.</p>
         </form>
 
         <script>
+        function refreshShippingEstimate() {
+          const country = document.getElementById('ship-country')?.value || '';
+          const row = document.getElementById('sum-shipping-row');
+          const message = document.getElementById('shipping-estimate-message');
+          if (!row || !message) return;
+
+          row.style.display = 'none';
+          document.getElementById('sum-total').textContent = <?= json_encode(format_prix(max(0, $subtotal - $discount))) ?>;
+          if (!country) {
+            message.textContent = 'Sélectionnez une destination pour calculer la livraison.';
+            return;
+          }
+
+          message.textContent = 'Calcul de la livraison…';
+          const body = new URLSearchParams({ csrf_token: <?= json_encode(csrf_token()) ?>, country });
+          fetch(<?= json_encode(BASE_URL . '/api/shipping_quote.php') ?>, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body,
+          })
+            .then(response => response.json())
+            .then(data => {
+              if (!data.ok) throw new Error(data.error || 'Calcul indisponible.');
+              document.getElementById('sum-shipping').textContent = data.formatted_price;
+              document.getElementById('sum-total').textContent = data.formatted_total;
+              row.style.display = '';
+              message.textContent = data.carrier + ' — ' + data.gross_weight_kg.toFixed(3).replace('.', ',') + ' kg avec emballage';
+            })
+            .catch(error => {
+              message.textContent = error.message;
+            });
+        }
+
         // Google Places Autocomplete
         function initAddressAutocomplete(inputId) {
           const input = document.getElementById(inputId);
@@ -326,10 +352,11 @@ require __DIR__ . '/includes/site-header.php';
             document.getElementById('address-input').value = address.trim();
             document.getElementById('ship-city').value = city;
             document.getElementById('ship-postal').value = postalCode;
-            document.getElementById('ship-country').value = country;
-
-            // Déclencher le calcul automatique
-            setTimeout(calculateShippingAuto, 300);
+            const countrySelect = document.getElementById('ship-country');
+            if ([...countrySelect.options].some(option => option.value === country)) {
+              countrySelect.value = country;
+              refreshShippingEstimate();
+            }
           });
         }
 
@@ -340,7 +367,15 @@ require __DIR__ . '/includes/site-header.php';
             document.getElementById('address-input').value = data.dataset.address;
             document.getElementById('ship-city').value = data.dataset.city;
             document.getElementById('ship-postal').value = data.dataset.postal;
-            document.getElementById('ship-country').value = data.dataset.country;
+            const select = document.getElementById('ship-country');
+            if ([...select.options].some(option => option.value === data.dataset.country)) {
+              select.value = data.dataset.country;
+            } else if (data.dataset.country) {
+              // Une adresse enregistrée peut contenir un alias pays reconnu par
+              // le serveur (USA, Etats-Unis, Germany...) sans option HTML dédiée.
+              const alias = new Option(data.dataset.country, data.dataset.country, true, true);
+              select.add(alias);
+            }
           }
         }
 
@@ -351,6 +386,7 @@ require __DIR__ . '/includes/site-header.php';
           document.getElementById('ship-city').value = '';
           document.getElementById('ship-postal').value = '';
           document.getElementById('ship-country').value = '';
+          refreshShippingEstimate();
         }
 
         function disableAddressFields(disabled) {
@@ -366,125 +402,41 @@ require __DIR__ . '/includes/site-header.php';
           });
         }
 
-        // Auto-calcul des frais de livraison avec debounce
-        let shippingDebounceTimer = null;
-        const shippingFields = ['ship-country', 'ship-city', 'ship-postal'];
-
-        function calculateShippingAuto() {
-          // Livraison masquée (tests de paiement) : aucun appel de devis.
-          if (window.zmShippingEnabled === false) return;
-          const country = document.getElementById('ship-country').value.trim();
-          const city = document.getElementById('ship-city').value.trim();
-          const postalCode = document.getElementById('ship-postal').value.trim();
-
-          if (!country || !city || !postalCode) {
-            return;
-          }
-
-          const shippingBtn = document.getElementById('checkout-btn');
-          const shippingHint = document.getElementById('shipping-hint');
-
-          shippingBtn.disabled = true;
-          shippingBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Calcul...';
-          shippingHint.textContent = '';
-
-          const formData = new FormData();
-          formData.append('csrf_token', document.querySelector('input[name="csrf_token"]').value);
-          formData.append('country', country);
-          formData.append('city', city);
-          formData.append('postal_code', postalCode);
-          formData.append('full_name', document.getElementById('full-name-input').value);
-          formData.append('address', document.getElementById('address-input').value);
-          formData.append('phone', document.getElementById('phone-input').value);
-          formData.append('state', '');
-
-          fetch('<?= BASE_URL ?>/api/shipping_quote.php', {
-            method: 'POST',
-            body: formData
-          })
-          .then(r => r.json())
-          .then(data => {
-            console.log('[SHIPPING RESPONSE]', data);
-            if (data.ok) {
-              document.getElementById('sum-shipping').textContent = data.shipping ? '<?= DEVISE ?> ' + parseFloat(data.shipping).toFixed(2) : '—';
-              document.getElementById('sum-total').textContent = '<?= DEVISE ?> ' + parseFloat(data.total).toFixed(2);
-
-              if (data.carrier) {
-                document.getElementById('shipping-carrier').textContent = data.carrier;
-                document.getElementById('shipping-carrier').style.display = 'block';
-              }
-
-              document.getElementById('shipping-fee-applied').value = data.shipping || '';
-              shippingBtn.disabled = false;
-              shippingBtn.innerHTML = '<i class="bi bi-check-circle me-2"></i>Passer au paiement';
-              shippingBtn.dataset.state = 'pay';
-            } else {
-              shippingBtn.disabled = false;
-              shippingBtn.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>Erreur calcul';
-              const errorMsg = data.error || 'Erreur lors du calcul';
-              shippingHint.innerHTML = '<strong style="color:#dc3545; font-size:0.95rem;">⚠️ ' + errorMsg + '</strong>';
-            }
-          })
-          .catch(err => {
-            console.error(err);
-            shippingBtn.disabled = false;
-            shippingBtn.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>Erreur';
-            shippingHint.textContent = 'Erreur réseau. Réessaie.';
-            shippingHint.style.color = '#dc3545';
-          });
-        }
-
-        shippingFields.forEach(fieldId => {
-          const field = document.getElementById(fieldId);
-          if (field) {
-            field.addEventListener('blur', () => {
-              clearTimeout(shippingDebounceTimer);
-              shippingDebounceTimer = setTimeout(calculateShippingAuto, 300);
-            });
-          }
-        });
-
         // Gestion des deux options (attendre que le DOM soit chargé)
         document.addEventListener('DOMContentLoaded', () => {
         const useSavedBtn = document.getElementById('use-saved');
         const useOtherBtn = document.getElementById('use-other');
-        const savedDisplay = document.getElementById('saved-address-display');
+        const addressSelect = document.getElementById('address_id');
+        const savedAddressFields = document.getElementById('saved-address-fields');
         const addressForm = document.getElementById('address-form');
+
+        function selectSavedAddress() {
+          const savedData = addressSelect
+            ? document.querySelector('.address-data[data-id="' + addressSelect.value + '"]')
+            : document.querySelector('.address-data');
+          if (savedData) {
+            fillAddressFromData(savedData);
+            refreshShippingEstimate();
+          }
+        }
+        addressSelect?.addEventListener('change', selectSavedAddress);
 
         if (useSavedBtn && useOtherBtn) {
           useSavedBtn.addEventListener('change', () => {
             if (useSavedBtn.checked) {
-              savedDisplay.style.display = 'block';
-              // Le formulaire « autre adresse » est masqué : l'adresse
-              // sauvegardée est réinjectée dans les champs, qui restent
-              // actifs (masqués mais soumis avec le formulaire).
+              if (savedAddressFields) savedAddressFields.style.display = 'block';
               addressForm.style.display = 'none';
-              // JAMAIS disabled : un champ désactivé n'est jamais soumis
-              // (cause du bug « pays et ville requis » au retour sur
-              // l'adresse sauvegardée).
               disableAddressFields(false);
-              const savedData = document.querySelector('.address-data');
-              if (savedData) {
-                fillAddressFromData(savedData);
-                setTimeout(calculateShippingAuto, 100);
-              }
+              selectSavedAddress();
             }
           });
 
           useOtherBtn.addEventListener('change', () => {
             if (useOtherBtn.checked) {
-              savedDisplay.style.display = 'none';
+              if (savedAddressFields) savedAddressFields.style.display = 'none';
               addressForm.style.display = 'block';
               disableAddressFields(false);
               clearAddressFields();
-              // Réinitialisation du devis : uniquement si le calcul des frais
-              // est actif (masqué → le bouton « Payer » reste directement actif).
-              if (window.zmShippingEnabled !== false) {
-                document.getElementById('sum-shipping').textContent = '—';
-                document.getElementById('shipping-fee-applied').value = '';
-                document.getElementById('checkout-btn').disabled = true;
-                document.getElementById('checkout-btn').innerHTML = 'Renseigne ton adresse';
-              }
             }
           });
         }
@@ -493,23 +445,13 @@ require __DIR__ . '/includes/site-header.php';
         if (document.getElementById('address-input')) {
           initAddressAutocomplete('address-input');
         }
+        document.getElementById('ship-country')?.addEventListener('change', refreshShippingEstimate);
 
-        // Pré-remplir et calculer au chargement
+        // Pré-remplir l'adresse du client connecté au chargement
         const savedData = document.querySelector('.address-data');
         if (savedData) {
           fillAddressFromData(savedData);
-          setTimeout(calculateShippingAuto, 100);
-        }
-
-        // Gestion du clic sur le bouton de paiement
-        const checkoutBtn = document.getElementById('checkout-btn');
-        if (checkoutBtn) {
-          checkoutBtn.addEventListener('click', () => {
-            if (checkoutBtn.dataset.state === 'pay') {
-              // Soumettre le formulaire
-              document.querySelector('form[action$="create_checkout.php"]').submit();
-            }
-          });
+          refreshShippingEstimate();
         }
         });
         </script>

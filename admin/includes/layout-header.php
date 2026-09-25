@@ -13,7 +13,7 @@ $lowStockCount = count_low_stock_items();
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/admin.css?v=3">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/admin.css?v=5">
 <link rel="icon" href="<?= BASE_URL ?>/assets/images/logo.jpeg">
 </head>
 <body>
@@ -41,7 +41,7 @@ $lowStockCount = count_low_stock_items();
 
       <div class="nav-section-title">Ventes</div>
       <a href="<?= BASE_URL ?>/admin/orders.php" class="nav-link <?= ($active_nav ?? '') === 'orders' ? 'active' : '' ?>"><i class="bi bi-receipt"></i> Commandes</a>
-      <a href="<?= BASE_URL ?>/admin/shipping_rates.php" class="nav-link <?= ($active_nav ?? '') === 'shipping_rates' ? 'active' : '' ?>"><i class="bi bi-truck"></i> Tarifs livraison</a>
+      <a href="<?= BASE_URL ?>/admin/shipping_rates.php" class="nav-link <?= ($active_nav ?? '') === 'shipping_rates' ? 'active' : '' ?>"><i class="bi bi-truck"></i> Grille de livraison</a>
       <a href="<?= BASE_URL ?>/admin/customers.php" class="nav-link <?= ($active_nav ?? '') === 'customers' ? 'active' : '' ?>"><i class="bi bi-people"></i> Clients</a>
       <a href="<?= BASE_URL ?>/admin/coupons.php" class="nav-link <?= ($active_nav ?? '') === 'coupons' ? 'active' : '' ?>"><i class="bi bi-tags"></i> Codes promo</a>
 

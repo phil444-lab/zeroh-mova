@@ -1,16 +1,16 @@
 -- Migration — table settings : garantir l'unicité de setting_key
 -- ---------------------------------------------------------------------
 -- @check: SELECT (SELECT COUNT(*) FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND table_name = 'settings' AND constraint_type = 'PRIMARY KEY') > 0 AS applied
--- Symptôme : à chaque enregistrement (ex. adresse d'expédition sur la page
--- Admin → Tarifs de livraison), une NOUVELLE ligne était ajoutée au lieu de
+-- Symptôme : à chaque enregistrement (ex. adresse d'expédition depuis l'admin),
+-- une NOUVELLE ligne était ajoutée au lieu de
 -- mettre à jour l'existante. Cause : la table réelle a été créée sans
 -- PRIMARY KEY sur setting_key — le code PHP fait déjà un upsert correct
 -- (INSERT ... ON DUPLICATE KEY UPDATE), mais cette clause ne déduplique que
 -- s'il existe une contrainte unique.
 --
 -- Ce script : 1) déduplique les lignes existantes, 2) pose la PRIMARY KEY.
--- Ré-exécutable sans risque. Après exécution, ré-enregistrez l'adresse
--- d'expédition dans l'admin si une valeur datée a été conservée.
+-- Ré-exécutable sans risque. Après exécution, ré-enregistrez les réglages
+-- de l'admin (adresse d'expédition, etc.) si une valeur datée a été conservée.
 
 CREATE TABLE IF NOT EXISTS settings_dedup (
     setting_key VARCHAR(100) NOT NULL PRIMARY KEY,

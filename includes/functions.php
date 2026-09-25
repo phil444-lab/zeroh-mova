@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/shipping.php';
 
 // ---------------------------------------------------------------------
 // Affichage / formatage
@@ -72,47 +73,6 @@ function set_setting(string $cle, string $valeur): void
     $stmt = db()->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (:cle, :valeur)
         ON DUPLICATE KEY UPDATE setting_value = :valeur2');
     $stmt->execute(['cle' => $cle, 'valeur' => $valeur, 'valeur2' => $valeur]);
-}
-
-// ---------------------------------------------------------------------
-// Expédition (adresse de départ des colis — Admin → Tarifs de livraison)
-// ---------------------------------------------------------------------
-
-/**
- * Adresse d'expédition active : valeurs enregistrées en base (table settings,
- * clés génériques ship_from_*, avec repli sur les anciennes clés
- * shipstation_ship_from_*). Aucune valeur en dur : si rien n'a été
- * enregistré, les champs sont vides — easyship_origin_is_configured()
- * renvoie alors false et l'admin doit compléter le formulaire.
- */
-function ship_from_address(): array
-{
-    $from = [];
-
-    try {
-        $map = [
-            'name'           => ['ship_from_name', 'shipstation_ship_from_name'],
-            'phone'          => ['ship_from_phone', 'shipstation_ship_from_phone'],
-            'address_line1'  => ['ship_from_address1', 'shipstation_ship_from_address1'],
-            'city_locality'  => ['ship_from_city', 'shipstation_ship_from_city'],
-            'state_province' => ['ship_from_state', 'shipstation_ship_from_state'],
-            'postal_code'    => ['ship_from_postal', 'shipstation_ship_from_postal'],
-            'country_code'   => ['ship_from_country', 'shipstation_ship_from_country'],
-        ];
-        foreach ($map as $field => $cles) {
-            foreach ($cles as $cle) {
-                $val = trim((string) get_setting($cle, ''));
-                if ($val !== '') {
-                    $from[$field] = $val;
-                    break;
-                }
-            }
-        }
-    } catch (Throwable $e) {
-        // Base indisponible : valeurs par défaut de config.php.
-    }
-
-    return $from;
 }
 
 /**
@@ -201,6 +161,8 @@ function current_customer(): ?array
     }
     static $customer = null;
     if ($customer === null) {
+        // Le pays n'appartient pas à customers : il est stocké dans
+        // customer_addresses.country et sera repris séparément par le panier.
         $stmt = db()->prepare('SELECT id, email, name, phone FROM customers WHERE id = :id');
         $stmt->execute(['id' => $_SESSION['customer_id']]);
         $customer = $stmt->fetch() ?: null;
@@ -509,8 +471,8 @@ function cart_lines(): array
             'qty' => $item['qty'],
             'price' => (float) $product['price'],
             'subtotal' => (float) $product['price'] * $item['qty'],
-            // Poids unitaire en kg (déf. 0,3 kg si non renseigné) — utilisé
-            // pour les tarifs de livraison temps réel EasyShip.
+            // Poids unitaire en kg (déf. 0,3 kg si non renseigné) — attribut
+            // produit, disponible pour le système de livraison.
             'weight_kg' => (float) ($product['weight_kg'] ?? 0) > 0 ? (float) $product['weight_kg'] : 0.3,
             'image' => $images[0]['path'] ?? null,
         ];
@@ -525,24 +487,6 @@ function cart_subtotal(): float
         $total += $line['subtotal'];
     }
     return $total;
-}
-
-/**
- * Livraison offerte : RÈGLE RETIRÉE. Les frais de port s'appliquent toujours,
- * quelle que soit la commande (le seuil « offerte dès X € » a été supprimé).
- * La fonction est conservée pour ne pas casser les branches existantes
- * (panier, create_checkout, shipping_quote) qui testent ce cas.
- *
- * Masquage temporaire (tests de paiement) : ZM_SHIPPING_ENABLED = false dans
- * includes/config.php → la livraison est traitée comme « offerte » (0 €) :
- * aucun appel EasyShip/Shippo, code postal non requis, total sans frais.
- */
-function is_free_shipping(float $net): bool
-{
-    if (defined('ZM_SHIPPING_ENABLED') && !ZM_SHIPPING_ENABLED) {
-        return true; // Livraison masquée → traitée comme offerte (0 €)
-    }
-    return false;
 }
 
 // ---------------------------------------------------------------------

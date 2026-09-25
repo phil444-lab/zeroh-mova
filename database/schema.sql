@@ -60,7 +60,9 @@ CREATE TABLE products (
     description TEXT NULL,
     price DECIMAL(10,2) NOT NULL,
     cost_price DECIMAL(10,2) NOT NULL DEFAULT 0,
-    weight_kg DECIMAL(6,3) NOT NULL DEFAULT 0.300,
+    -- Poids de l'article en kg, OBLIGATOIRE sur la fiche produit
+    -- (repères : collier 0,10 · bonnet 0,20 · habit 0,28)
+    weight_kg DECIMAL(6,3) NOT NULL DEFAULT 0.280,
     active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -82,11 +84,11 @@ CREATE TABLE product_sizes (
     UNIQUE KEY uniq_product_size (product_id, size)
 ) ENGINE=InnoDB;
 
-INSERT INTO products (name, slug, description, price) VALUES
-('Orange In Black', 'orange-in-black', 'Pièce signature ZEROH MOVA — orange sur noir. Zéro excuse, zéro doute.', 35.00),
-('Red In White', 'red-in-white', 'Pièce ZEROH MOVA — rouge sur blanc. Une mentalité avant un style.', 30.00),
-('Pink In White', 'pink-in-white', 'Pièce ZEROH MOVA — rose sur blanc. Toujours avancer.', 30.00),
-('Camo In White', 'camo-in-white', 'Pièce édition camo ZEROH MOVA — blanc. U gotta be dumb to not believe that.', 200.00);
+INSERT INTO products (name, slug, description, price, weight_kg) VALUES
+('Orange In Black', 'orange-in-black', 'Pièce signature ZEROH MOVA — orange sur noir. Zéro excuse, zéro doute.', 35.00, 0.280),
+('Red In White', 'red-in-white', 'Pièce ZEROH MOVA — rouge sur blanc. Une mentalité avant un style.', 30.00, 0.280),
+('Pink In White', 'pink-in-white', 'Pièce ZEROH MOVA — rose sur blanc. Toujours avancer.', 30.00, 0.280),
+('Camo In White', 'camo-in-white', 'Pièce édition camo ZEROH MOVA — blanc. U gotta be dumb to not believe that.', 200.00, 0.280);
 
 INSERT INTO product_images (product_id, path, sort_order) VALUES
 (1, 'assets/images/products/orange-in-black-1.jpeg', 0),
@@ -256,6 +258,118 @@ CREATE TABLE coupons (
     expires_at DATE NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- Emballage & grille tarifaire de livraison
+--   packaging_rules : tranches de poids NET  ->  supplément d'emballage (kg)
+--   shipping_zones  : zones géographiques facturées
+--   shipping_rates  : grille tarifaire (transporteur + service) par zone et
+--                     tranche de poids BRUT (poids net + emballage)
+-- Le calcul est centralisé dans includes/shipping.php (shipping_quote()).
+-- ---------------------------------------------------------------------
+CREATE TABLE packaging_rules (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    label VARCHAR(80) NOT NULL,
+    min_weight_kg DECIMAL(6,3) NOT NULL,
+    max_weight_kg DECIMAL(6,3) NULL,
+    extra_weight_kg DECIMAL(6,3) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    UNIQUE KEY uniq_packaging_min (min_weight_kg)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO packaging_rules (label, min_weight_kg, max_weight_kg, extra_weight_kg, sort_order) VALUES
+('Jusqu’à 0,50 kg net', 0.000, 0.500, 0.050, 1),
+('0,51 à 1,50 kg net', 0.500, 1.500, 0.150, 2),
+('1,51 à 3,00 kg net', 1.500, 3.000, 0.300, 3),
+('Plus de 3,00 kg net', 3.000, NULL, 0.500, 4);
+
+CREATE TABLE shipping_zones (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(30) NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    -- Pays acceptés au checkout, séparés par des virgules (libellés français ;
+    -- rapprochement insensible à la casse, aux accents et à la ponctuation).
+    countries VARCHAR(1000) NOT NULL DEFAULT '',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_zone_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO shipping_zones (code, name, countries, is_active, sort_order) VALUES
+('FR', 'France métropolitaine', 'France, Monaco, Andorre', 1, 1),
+('EU', 'Europe (Union européenne & Royaume-Uni)', 'Allemagne, Autriche, Belgique, Bulgarie, Chypre, Croatie, Danemark, Espagne, Estonie, Finlande, Grèce, Hongrie, Irlande, Islande, Italie, Lettonie, Liechtenstein, Lituanie, Luxembourg, Malte, Norvège, Pays-Bas, Pologne, Portugal, République tchèque, Roumanie, Royaume-Uni, Angleterre, Londres, Slovaquie, Slovénie, Suède, Suisse', 1, 2),
+('US_CA', 'États-Unis & Canada', 'États-Unis, Canada', 1, 3),
+('WEST_AFRICA', 'Afrique de l’Ouest', 'Bénin, Burkina Faso, Cap-Vert, Côte d’Ivoire, Gambie, Ghana, Guinée, Guinée-Bissau, Libéria, Mali, Mauritanie, Niger, Nigeria, Sénégal, Sierra Leone, Togo', 1, 4);
+
+CREATE TABLE shipping_rates (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    zone_id INT NOT NULL,
+    carrier VARCHAR(80) NOT NULL,
+    service VARCHAR(120) NOT NULL,
+    min_weight_kg DECIMAL(6,3) NOT NULL DEFAULT 0.000,
+    max_weight_kg DECIMAL(6,3) NULL,
+    price DECIMAL(10,2) NOT NULL,
+    currency CHAR(3) NOT NULL DEFAULT 'EUR',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (zone_id) REFERENCES shipping_zones(id) ON DELETE CASCADE,
+    UNIQUE KEY uniq_rate (zone_id, carrier, service, max_weight_kg),
+    INDEX idx_zone_weight (zone_id, max_weight_kg)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Grille 1 : Colissimo (La Poste) — France métropolitaine
+INSERT INTO shipping_rates (zone_id, carrier, service, min_weight_kg, max_weight_kg, price, sort_order)
+SELECT z.id, 'Colissimo (La Poste)', 'Colissimo Domicile — France métropolitaine', t.min_weight_kg, t.max_weight_kg, t.price, t.sort_order
+FROM shipping_zones z
+JOIN (
+    SELECT 0.000 AS min_weight_kg, 0.250 AS max_weight_kg, 4.95 AS price, 1 AS sort_order
+    UNION ALL SELECT 0.250, 0.500, 6.95, 2
+    UNION ALL SELECT 0.500, 1.000, 8.89, 3
+    UNION ALL SELECT 1.000, 2.000, 10.49, 4
+    UNION ALL SELECT 2.000, 5.000, 16.69, 5
+) t
+WHERE z.code = 'FR';
+
+-- Grille 1 (suite) : Colissimo (La Poste) — Londres & Europe (Union Européenne)
+INSERT INTO shipping_rates (zone_id, carrier, service, min_weight_kg, max_weight_kg, price, sort_order)
+SELECT z.id, 'Colissimo (La Poste)', 'Colissimo International — Europe & Royaume-Uni', t.min_weight_kg, t.max_weight_kg, t.price, t.sort_order
+FROM shipping_zones z
+JOIN (
+    SELECT 0.000 AS min_weight_kg, 0.250 AS max_weight_kg, 13.50 AS price, 1 AS sort_order
+    UNION ALL SELECT 0.250, 0.500, 14.50, 2
+    UNION ALL SELECT 0.500, 1.000, 17.90, 3
+    UNION ALL SELECT 1.000, 2.000, 21.20, 4
+    UNION ALL SELECT 2.000, 5.000, 29.00, 5
+) t
+WHERE z.code = 'EU';
+
+-- Grille 2 : FedEx Express — États-Unis & Canada (départ entrepôt de Paris)
+INSERT INTO shipping_rates (zone_id, carrier, service, min_weight_kg, max_weight_kg, price, sort_order)
+SELECT z.id, 'FedEx Express', 'FedEx International Economy — États-Unis & Canada', t.min_weight_kg, t.max_weight_kg, t.price, t.sort_order
+FROM shipping_zones z
+JOIN (
+    SELECT 0.000 AS min_weight_kg, 0.500 AS max_weight_kg, 31.00 AS price, 1 AS sort_order
+    UNION ALL SELECT 0.500, 1.000, 35.50, 2
+    UNION ALL SELECT 1.000, 2.000, 46.00, 3
+    UNION ALL SELECT 2.000, 3.000, 55.00, 4
+    UNION ALL SELECT 3.000, 5.000, 72.00, 5
+) t
+WHERE z.code = 'US_CA';
+
+-- Afrique de l’Ouest : tarif forfaitaire unique de la boutique (20,00 € pour
+-- 0 à 5 kg de poids brut). Au-delà de 5 kg, aucun tarif (devis manuel).
+-- Le libellé transporteur est neutre : le remplacer par le transporteur réel
+-- (Colissimo International, DHL, La Poste Afrique…) dès qu'il est choisi.
+INSERT INTO shipping_rates (zone_id, carrier, service, min_weight_kg, max_weight_kg, price, sort_order)
+SELECT z.id, 'Forfait ZEROH MOVA', 'Tarif unique Afrique de l’Ouest (0 à 5 kg)', 0.000, 5.000, 20.00, 1
+FROM shipping_zones z
+WHERE z.code = 'WEST_AFRICA';
+
+-- Rappel : toutes les grilles s'arrêtent à 5 kg de poids brut — au-delà, le
+-- devis est à établir manuellement (includes/shipping.php renvoie null).
 
 -- ---------------------------------------------------------------------
 -- Paramètres (clé/valeur)

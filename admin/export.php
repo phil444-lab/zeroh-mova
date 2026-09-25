@@ -44,10 +44,10 @@ switch ($type) {
         foreach ($rows as $p) {
             $sizes = get_product_sizes($p['id']);
             $stockStr = implode(' / ', array_map(fn($s) => $s['size'] . ':' . $s['stock'], $sizes));
-            $out[] = [$p['name'], $p['price'], $p['cost_price'], $p['active'] ? 'Actif' : 'Masqué', $stockStr];
+            $out[] = [$p['name'], $p['price'], $p['cost_price'], $p['weight_kg'], $p['active'] ? 'Actif' : 'Masqué', $stockStr];
         }
         export_csv('produits_' . date('Y-m-d') . '.csv',
-            ['Nom', 'Prix', 'Coût', 'Statut', 'Stock par taille'],
+            ['Nom', 'Prix', 'Coût', 'Poids (kg)', 'Statut', 'Stock par taille'],
             $out
         );
         break;

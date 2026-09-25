@@ -225,7 +225,10 @@ Left sidebar → Click `zeroh_mova_db` → Select a table
 - `orders` — Customer orders
 - `order_items` — Line items in each order
 - `customers` — Customer accounts
-- `promo_codes` — Discount codes
+- `coupons` — Discount codes
+- `packaging_rules` — Weight tiers mapping net order weight to packaging weight (kg)
+- `shipping_zones` — Shipping zones (FR / EU / US_CA / WEST_AFRICA) and their countries
+- `shipping_rates` — Carrier price grid per zone and gross-weight tier (Colissimo, FedEx)
 - `admin_users` — Admin login credentials
 
 ### View Data
@@ -319,6 +322,7 @@ AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR);
    - `slug`: "test-product"
    - `price`: "99.99"
    - `cost_price`: "30.00"
+   - `weight_kg`: "0.280" (required — necklace 0.10 / beanie 0.20 / garment 0.28)
    - `active`: 1
 4. Click **"Save"**
 

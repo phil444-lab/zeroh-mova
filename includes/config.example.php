@@ -48,37 +48,12 @@ define('FEDAPAY_PHONE_COUNTRY', 'bj');
 // Mobile Money (sandbox comme production) facture en XOF.
 define('FEDAPAY_EUR_TO_XOF', 655.957);
 
-// --- Livraison (masquage temporaire des frais — tests de paiement) ---
-// false = calcul des frais de livraison MASQUÉ : la livraison est traitée comme
-// « offerte » (0 €) partout — ligne Livraison et code postal cachés sur le
-// panier, aucun appel EasyShip/Shippo au checkout, total = sous-total −
-// réduction. Rien n'est supprimé : remettre true pour réactiver le calcul
-// temps réel (bouton « Appliquer les frais », code postal requis).
-define('ZM_SHIPPING_ENABLED', false);
-
-// --- Expédition ---
-// L'adresse d'expédition (point de départ des colis) est enregistrée en base
-// via Admin → Tarifs de livraison (table settings, clés ship_from_*).
-// Aucune valeur en dur ici : voir includes/functions.php → ship_from_address().
-
-// --- EasyShip (tarifs de livraison temps réel — multi-transporteurs) ---
-// Token de compte : préfixe « sand_ » = sandbox (tarifs illustratifs),
-// préfixe « prod_ » = production (vrais tarifs). Ne jamais exposer côté client.
-define('EASYSHIP_API_TOKEN', 'REMPLACE_MOI');
-
-// Poids par défaut d'un article (kg) quand le produit n'a pas de poids renseigné.
-define('EASYSHIP_DEFAULT_WEIGHT_KG', 0.3);
-
-// Dimensions par défaut du colis (cm) — exigées par l'API pour chaque article.
-define('EASYSHIP_PARCEL_DIMS', ['length' => 20, 'width' => 10, 'height' => 3]);
-
-// Devise de facturation demandée à l'API (le compte EasyShip est en EUR).
-define('EASYSHIP_OUTPUT_CURRENCY', 'EUR');
-
-// --- Shippo (second agrégateur multi-transporteurs, parallèle à EasyShip) ---
-// Préfixe « shippo_test_ » = mode test (tarifs simulés), « shippo_live_ » =
-// production. Doc : docs.goshippo.com. Ne jamais exposer côté client.
-define('SHIPPO_API_TOKEN', 'REMPLACE_MOI');
+// --- Livraison ---
+// Les intégrations transporteurs (EasyShip, Shippo) ont été retirées : aucun
+// frais de livraison n'est appliqué pour l'instant (panier et checkout se
+// contentent du sous-total − réduction). Le futur système de livraison
+// s'appuiera sur les colonnes déjà en base : products.weight_kg et
+// orders.shipping_* (voir database/migration_shipping.sql).
 
 // --- E-mail (reçus de commande) ---
 define('MAIL_FROM', 'contact@example.com');

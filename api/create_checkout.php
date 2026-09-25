@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/stripe.php';
-require_once __DIR__ . '/../includes/shipping.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     die('❌ Méthode non autorisée (attendu POST)');
@@ -22,151 +21,64 @@ if (empty($lines)) {
     redirect(BASE_URL . '/panier.php');
 }
 
-$fullName = trim($_POST['full_name'] ?? '');
-$email = trim($_POST['email'] ?? '');
-$phone = trim($_POST['phone'] ?? '');
-$address = trim($_POST['address'] ?? '');
-$district = trim($_POST['district'] ?? '');   // quartier (optionnel)
-$city = trim($_POST['city'] ?? '');
-$postalCode = trim($_POST['postal_code'] ?? ''); // requis sauf livraison offerte (voir ligne ~41)
-$country = trim($_POST['country'] ?? '');
+$customerId = is_customer_logged_in() ? (int) $_SESSION['customer_id'] : null;
+$addressChoice = ($_POST['address_choice'] ?? 'other') === 'saved' ? 'saved' : 'other';
 
-if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$phone || !$address || !$city || !$country) {
-    $_SESSION['checkout_error'] = 'Merci de remplir toutes les informations de livraison (pays et ville requis).';
+if ($customerId !== null && $addressChoice === 'saved') {
+    $addressStmt = db()->prepare('SELECT * FROM customer_addresses WHERE id = :id AND customer_id = :customer_id');
+    $addressStmt->execute(['id' => (int) ($_POST['address_id'] ?? 0), 'customer_id' => $customerId]);
+    $savedAddress = $addressStmt->fetch();
+    if (!$savedAddress) {
+        $_SESSION['checkout_error'] = 'Adresse enregistrée introuvable. Merci de renseigner une nouvelle adresse.';
+        redirect(BASE_URL . '/panier.php');
+    }
+
+    $fullName = trim($savedAddress['full_name']);
+    $email = trim(current_customer()['email'] ?? '');
+    $phone = trim($savedAddress['phone']);
+    $address = trim($savedAddress['address']);
+    $district = trim($savedAddress['district'] ?? '');
+    $city = trim($savedAddress['city']);
+    $postalCode = trim($savedAddress['postal_code']);
+    $country = trim($savedAddress['country']);
+} else {
+    $fullName = trim($_POST['full_name'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
+    $address = trim($_POST['address'] ?? '');
+    $district = trim($_POST['district'] ?? '');
+    $city = trim($_POST['city'] ?? '');
+    $postalCode = trim($_POST['postal_code'] ?? '');
+    $country = trim($_POST['country'] ?? '');
+}
+
+if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$phone || !$address || !$city || !$postalCode || !$country) {
+    $_SESSION['checkout_error'] = 'Merci de compléter toutes les informations de livraison.';
+    redirect(BASE_URL . '/panier.php');
+}
+
+$shippingQuote = cart_shipping_quote($country);
+if (!$shippingQuote) {
+    $zone = shipping_zone_for_country($country);
+    $_SESSION['checkout_error'] = $zone
+        ? 'Aucun tarif automatique ne couvre ce colis pour cette destination. Contacte-nous pour un devis.'
+        : 'Ce pays n’est pas encore desservi. Contacte-nous pour vérifier la livraison.';
     redirect(BASE_URL . '/panier.php');
 }
 
 $subtotal = cart_subtotal();
 $discount = cart_discount($subtotal);
-// Livraison : 100 % temps réel EasyShip — aucun forfait fixe, ni ici ni en
-// repli. is_free_shipping() renvoie false, SAUF masquage temporaire des frais
-// (ZM_SHIPPING_ENABLED = false dans includes/config.php — tests de paiement) :
-// la livraison est alors traitée comme offerte (0 €, aucun appel API, code
-// postal non requis). Sinon le montant est calculé par l'API et ajouté au
-// total payé via Stripe.
 $net = max(0, $subtotal - $discount);
-$freeShipping = is_free_shipping($net);
-$shipping = 0.0;
-$total = $net;
+$shipping = (float) $shippingQuote['price'];
+$total = $net + $shipping;
 $couponCode = $_SESSION['coupon']['code'] ?? null;
-
-// Code postal requis : il sert au calcul des frais temps réel.
-if (!$freeShipping && $postalCode === '') {
-    $_SESSION['checkout_error'] = 'Code postal requis pour calculer les frais de livraison.';
-    redirect(BASE_URL . '/panier.php');
-}
-
-// Garde-fou : sans frais appliqués (champ hidden vide), on refuse le
-// paiement — sauf livraison offerte. Le montant affiché n'est jamais
-// réutilisé : le backend recalcule le tarif ci-dessous.
-$applied = trim($_POST['shipping_fee_applied'] ?? '');
-if (!$freeShipping && $applied === '') {
-    $_SESSION['checkout_error'] = 'Clique sur « Appliquer les frais » pour calculer la livraison.';
-    redirect(BASE_URL . '/panier.php');
-}
-
-if ($freeShipping) {
-    // Livraison offerte : AUCUN appel API, frais = 0 €, on peut payer
-    // directement (les informations réduites suffisent).
-    $esCarrier = null;
-    $esService = null;
-    $esRateId  = null;
-    $esCurrency = null;
-    $countryIso = pays_vers_iso2($country);
-} else {
-
-// ---------------------------------------------------------------------
-// Tarif de livraison temps réel EasyShip (multi-transporteurs) : le tarif
-// le moins cher remplace le forfait. Ici on n'est PAS en livraison offerte
-// (sinon on serait dans la branche if ci-dessus) : l'appel API est donc
-// l'unique source de vérité — jamais de forfait de repli.
-// ---------------------------------------------------------------------
-$esCarrier = null;
-$esService = null;
-$esRateId  = null;
-$esCurrency = null;
-require_once __DIR__ . '/../includes/easyship.php';
-
-// Pays de destination : conversion robuste en code ISO-2. Un pays inconnu
-// (ou pseudo-code) ne doit JAMAIS retomber sur la France - blocage clair
-// au lieu d'un tarif domestique errone facture au client (ex. Benin).
-$countryIso = pays_vers_iso2($country);
-if ($countryIso === '') {
-    $_SESSION['checkout_error'] = 'Pays non reconnu (« ' . $country . ' »). Utilise son nom (ex. Bénin) ou un code à 2 lettres (ex. BJ).';
-    redirect(BASE_URL . '/panier.php');
-}
-
-if (!shipping_is_available() || !easyship_origin_is_configured()) {
-    error_log('[ZEROH MOVA][SHIP] EasyShip non configure au paiement.');
-    $_SESSION['checkout_error'] = 'Livraison indisponible pour le moment. Reessaie dans quelques instants.';
-    redirect(BASE_URL . '/panier.php');
-}
-$defaultWeight = defined('EASYSHIP_DEFAULT_WEIGHT_KG') ? (float) EASYSHIP_DEFAULT_WEIGHT_KG : 0.3;
-$parcelDims = defined('EASYSHIP_PARCEL_DIMS')
-    ? EASYSHIP_PARCEL_DIMS
-    : ['length' => 30, 'width' => 22, 'height' => 4];
-$esItems = [];
-foreach ($lines as $line) {
-    $esItems[] = [
-        'name' => $line['name'] . ' — ' . $line['size'],
-        'weight_kg' => $defaultWeight * max(1, (int) $line['qty']),
-        'value' => $line['subtotal'],
-    ];
-}
-$esShipTo = [
-    'name'          => $fullName,
-    'phone'         => $phone,
-    'address_line1' => $address . ($district !== '' ? ' (' . $district . ')' : ''),
-    'city'          => $city,
-    'state'         => trim($_POST['state'] ?? ''),
-    'postal_code'   => $postalCode,
-    'country_code'  => $countryIso,
-];
-try {
-    $all = shipping_get_all_rates($esShipTo, $esItems, $parcelDims);
-    $esCheapest = shipping_cheapest($all);
-    if ($esCheapest === null) {
-        $_SESSION['checkout_error'] = 'Aucun transporteur pour cette destination. Verifie le pays, la ville et le code postal.';
-        redirect(BASE_URL . '/panier.php');
-    }
-    $shipping = (float) $esCheapest['amount'];
-    $esCarrier = $esCheapest['courier_name'] ?: null;
-    $esService = ($esCheapest['service_name'] ?? '') ?: null;
-    $esRateId = $esCheapest['courier_id'] ?: null;
-    $esCurrency = $esCheapest['currency'] ?: 'EUR';
-    $total = $net + $shipping;
-} catch (Throwable $ex) {
-    error_log('[ZEROH MOVA][SHIP] Tarif indisponible au paiement : ' . $ex->getMessage());
-    $_SESSION['checkout_error'] = 'Frais de livraison indisponibles pour cette adresse : verifie le pays, la ville et le code postal.';
-    redirect(BASE_URL . '/panier.php');
-}
-
-} // fin else (livraison non offerte)
-
 $pdo = db();
 $orderNumber = generer_numero_commande();
-$customerId = is_customer_logged_in() ? $_SESSION['customer_id'] : null;
-
-// Colonnes transporteur (database/migration_shipping.sql). Si la base ne les
-// contient pas encore, on insère la commande SANS ces infos : la vente ne doit
-// jamais être bloquée par une migration manquante.
-static $ordersHaveShippingCols = null;
-if ($ordersHaveShippingCols === null) {
-    try {
-        $stmt = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = " . $pdo->quote(DB_NAME) . "
-              AND TABLE_NAME = 'orders'
-              AND COLUMN_NAME IN ('shipping_carrier','shipping_service','shipping_rate_id','shipping_currency')");
-        $ordersHaveShippingCols = (int) $stmt->fetchColumn() === 4;
-    } catch (Throwable $e) {
-        $ordersHaveShippingCols = false;
-    }
-}
 
 $pdo->beginTransaction();
 try {
-    $cols = 'order_number, customer_id, email, full_name, phone, address, district, city, postal_code, country, coupon_code, subtotal, shipping_fee, discount_amount, total, status, payment_status';
-    $ph   = ':order_number, :customer_id, :email, :full_name, :phone, :address, :district, :city, :postal_code, :country, :coupon_code, :subtotal, :shipping_fee, :discount_amount, :total, "pending_payment", "pending"';
+    $cols = 'order_number, customer_id, email, full_name, phone, address, district, city, postal_code, country, coupon_code, subtotal, shipping_fee, shipping_carrier, shipping_service, shipping_rate_id, shipping_currency, discount_amount, total, status, payment_status';
+    $ph   = ':order_number, :customer_id, :email, :full_name, :phone, :address, :district, :city, :postal_code, :country, :coupon_code, :subtotal, :shipping_fee, :shipping_carrier, :shipping_service, :shipping_rate_id, :shipping_currency, :discount_amount, :total, "pending_payment", "pending"';
     $params = [
         'order_number' => $orderNumber,
         'customer_id' => $customerId,
@@ -182,18 +94,13 @@ try {
         'coupon_code' => $couponCode,
         'subtotal' => $subtotal,
         'shipping_fee' => $shipping,
+        'shipping_carrier' => $shippingQuote['carrier'],
+        'shipping_service' => $shippingQuote['service'],
+        'shipping_rate_id' => (string) $shippingQuote['rate_id'],
+        'shipping_currency' => $shippingQuote['currency'],
         'discount_amount' => $discount,
         'total' => $total,
     ];
-    if ($ordersHaveShippingCols) {
-        // Tarif temps reel EasyShip retenu pour cette commande.
-        $cols .= ', shipping_carrier, shipping_service, shipping_rate_id, shipping_currency';
-        $ph   .= ', :shipping_carrier, :shipping_service, :shipping_rate_id, :shipping_currency';
-        $params['shipping_carrier']  = $esCarrier;
-        $params['shipping_service']  = $esService;
-        $params['shipping_rate_id']  = $esRateId;
-        $params['shipping_currency'] = $esCurrency;
-    }
 
     $stmt = $pdo->prepare("INSERT INTO orders ($cols) VALUES ($ph)");
     $stmt->execute($params);

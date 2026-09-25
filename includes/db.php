@@ -43,7 +43,7 @@ if (!is_file(__DIR__ . '/config.php')) {
     <pre style="margin:0 0 22px;background:#08080a;border:1px solid rgba(255,255,255,0.09);border-radius:8px;padding:14px 16px;overflow-x:auto;color:#ff9142;font-size:0.9rem;">{$zm_cmd}</pre>
     <p style="margin:0 0 8px;font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#a9a9b2;">2. Renseigner les clés (facultatif pour démarrer)</p>
     <p style="margin:0 0 22px;line-height:1.6;color:#a9a9b2;">
-      Remplace les <code style="color:#ff9142;">REMPLACE_MOI</code> par tes propres clés (Stripe, FedaPay, EasyShip, Shippo, SMTP).
+      Remplace les <code style="color:#ff9142;">REMPLACE_MOI</code> par tes propres clés (Stripe, FedaPay, SMTP).
       Sans clés, le catalogue, le panier et l'admin fonctionnent&nbsp;; seuls le paiement en ligne et l'envoi des reçus seront inactifs.
     </p>
     <p style="margin:0;padding-top:18px;border-top:1px solid rgba(255,255,255,0.09);line-height:1.6;color:#a9a9b2;font-size:0.88rem;">

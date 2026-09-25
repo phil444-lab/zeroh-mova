@@ -42,10 +42,10 @@ if ($isAjax) {
 
     $subtotal = cart_subtotal();
     $discount = cart_discount($subtotal);
-    // Livraison temps réel uniquement : aucun forfait ici (null = devis à
-    // recalculer côté client via api/shipping_quote.php, puis au paiement).
-    $shipping = null;
-    $total = max(0, $subtotal - $discount);
+    $country = trim($_POST['country'] ?? '');
+    $quote = $country !== '' ? cart_shipping_quote($country) : null;
+    $shipping = $quote ? (float) $quote['price'] : null;
+    $total = max(0, $subtotal - $discount) + ($shipping ?? 0.0);
 
     echo json_encode([
         'ok' => true,

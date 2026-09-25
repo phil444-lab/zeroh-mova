@@ -1,6 +1,7 @@
--- Migration — EasyShip / expédition (tarifs de livraison temps réel)
--- 1) Poids par produit pour le calcul des tarifs transporteurs.
--- 2) Colonnes transporteur/service sur les commandes (remplies au checkout).
+-- Migration — expédition
+-- 1) Poids par produit (attribut produit, utilisé par le système de livraison).
+-- 2) Colonnes transporteur/service sur les commandes (remplies par le système
+--    de livraison ; restent NULL tant qu'aucun transporteur n'est enregistré).
 -- @check: SELECT (EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'products' AND column_name = 'weight_kg') AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'shipping_carrier')) AS applied
 USE zeroh_mova_db;
 
