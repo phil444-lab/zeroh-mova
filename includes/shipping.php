@@ -115,6 +115,25 @@ function shipping_normalize_label(string $value): string
 }
 
 /**
+ * Zones françaises avec livraison gratuite d'office : Île-de-France et
+ * Métropole lilloise. Le code postal suffit, indépendamment du pays saisi.
+ */
+function shipping_is_free_zone_postal_code(string $postalCode): bool
+{
+    $postalCode = preg_replace('/\D+/', '', trim($postalCode)) ?? '';
+    if (strlen($postalCode) !== 5) {
+        return false;
+    }
+
+    return in_array(substr($postalCode, 0, 2), ['75', '77', '78', '91', '92', '93', '94', '95', '59'], true);
+}
+
+function shipping_quote_is_free_for_postal_code(string $postalCode): bool
+{
+    return shipping_is_free_zone_postal_code($postalCode);
+}
+
+/**
  * Zone correspondant à un pays saisi au checkout (texte libre, ex. « France »,
  * « Etats-Unis », « Royaume-Uni »). null si le pays n'est rattaché à aucune
  * zone : dans ce cas aucun tarif ne peut être proposé.

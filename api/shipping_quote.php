@@ -13,8 +13,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify($_POST['csrf_token'] ?
 
 $lines = cart_lines();
 $country = trim($_POST['country'] ?? '');
+$postalCode = trim($_POST['postal_code'] ?? '');
+$pickup = !empty($_POST['pickup']);
 $zone = shipping_zone_for_country($country);
 $quote = $zone ? cart_shipping_quote($country) : null;
+$isFree = $pickup || shipping_quote_is_free_for_postal_code($postalCode);
+$shippingPrice = $isFree ? 0.0 : ($quote['price'] ?? 0.0);
 $subtotal = cart_subtotal();
 $discount = cart_discount($subtotal);
 $net = max(0.0, $subtotal - $discount);
@@ -23,7 +27,7 @@ if (empty($lines)) {
     echo json_encode(['ok' => false, 'error' => 'Ton panier est vide.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
-if (!$zone) {
+if (!$zone && !$pickup) {
     echo json_encode([
         'ok' => false,
         'error' => $country === ''
@@ -32,7 +36,7 @@ if (!$zone) {
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
-if (!$quote) {
+if (!$quote && !$isFree) {
     echo json_encode([
         'ok' => false,
         'error' => 'Aucun transporteur ne couvre ce poids pour cette destination. Contacte-nous pour un devis.',
@@ -42,13 +46,13 @@ if (!$quote) {
 
 echo json_encode([
     'ok' => true,
-    'price' => $quote['price'],
-    'formatted_price' => number_format($quote['price'], 2, ',', ' ') . ' ' . $quote['currency'],
-    'formatted_total' => number_format($net + $quote['price'], 2, ',', ' ') . ' €',
-    'carrier' => $quote['carrier'],
-    'service' => $quote['service'],
-    'zone_name' => $quote['zone_name'],
-    'net_weight_kg' => $quote['net_weight_kg'],
-    'packaging_weight_kg' => $quote['packaging_weight_kg'],
-    'gross_weight_kg' => $quote['gross_weight_kg'],
+    'price' => $shippingPrice,
+    'formatted_price' => number_format($shippingPrice, 2, ',', ' ') . ' ' . ($quote['currency'] ?? 'EUR'),
+    'formatted_total' => number_format($net + $shippingPrice, 2, ',', ' ') . ' €',
+    'carrier' => $isFree ? ($pickup ? 'Retrait à l’entrepôt' : 'Gratuit d’office') : $quote['carrier'],
+    'service' => $isFree ? 'Livraison 0,00 €' : $quote['service'],
+    'zone_name' => $quote['zone_name'] ?? 'Retrait à l’entrepôt',
+    'net_weight_kg' => $quote['net_weight_kg'] ?? 0,
+    'packaging_weight_kg' => $quote['packaging_weight_kg'] ?? 0,
+    'gross_weight_kg' => $quote['gross_weight_kg'] ?? 0,
 ], JSON_UNESCAPED_UNICODE);

@@ -384,4 +384,5 @@ INSERT INTO settings (setting_key, setting_value) VALUES
 ('order_prefix', 'ZM'),
 ('shipping_fee', '4.90'),
 ('free_shipping_threshold', '150'),
+('warehouse_address', ''),
 ('low_stock_threshold', '3');

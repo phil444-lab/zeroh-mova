@@ -52,13 +52,29 @@ if ($customerId !== null && $addressChoice === 'saved') {
     $country = trim($_POST['country'] ?? '');
 }
 
-if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$phone || !$address || !$city || !$postalCode || !$country) {
-    $_SESSION['checkout_error'] = 'Merci de compléter toutes les informations de livraison.';
+$pickup = !empty($_POST['pickup']);
+$pickupAddress = trim(get_setting('warehouse_address', ''));
+if ($pickup && $pickupAddress === '') {
+    $_SESSION['checkout_error'] = 'Le retrait à l’entrepôt n’est pas encore configuré. Contacte-nous.';
     redirect(BASE_URL . '/panier.php');
 }
 
-$shippingQuote = cart_shipping_quote($country);
-if (!$shippingQuote) {
+if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$phone || (!$pickup && (!$address || !$city || !$postalCode || !$country))) {
+    $_SESSION['checkout_error'] = 'Merci de compléter les informations nécessaires à votre commande.';
+    redirect(BASE_URL . '/panier.php');
+}
+
+if ($pickup) {
+    $address = $pickupAddress;
+    $district = '';
+    $city = 'Entrepôt ZEROH MOVA';
+    $postalCode = '';
+    $country = 'France';
+}
+
+$shippingQuote = $pickup ? null : cart_shipping_quote($country);
+$freeShipping = $pickup || shipping_quote_is_free_for_postal_code($postalCode);
+if (!$shippingQuote && !$freeShipping) {
     $zone = shipping_zone_for_country($country);
     $_SESSION['checkout_error'] = $zone
         ? 'Aucun tarif automatique ne couvre ce colis pour cette destination. Contacte-nous pour un devis.'
@@ -69,7 +85,7 @@ if (!$shippingQuote) {
 $subtotal = cart_subtotal();
 $discount = cart_discount($subtotal);
 $net = max(0, $subtotal - $discount);
-$shipping = (float) $shippingQuote['price'];
+$shipping = $freeShipping ? 0.0 : (float) $shippingQuote['price'];
 $total = $net + $shipping;
 $couponCode = $_SESSION['coupon']['code'] ?? null;
 $pdo = db();
@@ -94,10 +110,10 @@ try {
         'coupon_code' => $couponCode,
         'subtotal' => $subtotal,
         'shipping_fee' => $shipping,
-        'shipping_carrier' => $shippingQuote['carrier'],
-        'shipping_service' => $shippingQuote['service'],
-        'shipping_rate_id' => (string) $shippingQuote['rate_id'],
-        'shipping_currency' => $shippingQuote['currency'],
+        'shipping_carrier' => $pickup ? 'Retrait à l’entrepôt' : ($freeShipping ? 'Gratuit d’office' : $shippingQuote['carrier']),
+        'shipping_service' => $pickup ? 'Retrait client' : ($freeShipping ? 'Livraison 0,00 €' : $shippingQuote['service']),
+        'shipping_rate_id' => $freeShipping ? null : (string) $shippingQuote['rate_id'],
+        'shipping_currency' => $freeShipping ? 'EUR' : $shippingQuote['currency'],
         'discount_amount' => $discount,
         'total' => $total,
     ];

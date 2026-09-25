@@ -109,8 +109,13 @@ if ($customer) {
 // uniquement à l'affichage : le montant définitif est recalculé au POST à
 // partir de l'adresse réellement choisie dans le panier.
 $defaultCountry = trim((string) ($addresses[0]['country'] ?? ''));
+$defaultPostalCode = trim((string) ($addresses[0]['postal_code'] ?? ''));
 $initialQuote = $defaultCountry !== '' ? cart_shipping_quote($defaultCountry) : null;
-$total = max(0, $subtotal - $discount) + ($initialQuote ? (float) $initialQuote['price'] : 0);
+$initialShippingPrice = $initialQuote ? (float) $initialQuote['price'] : 0;
+if (shipping_quote_is_free_for_postal_code($defaultPostalCode)) {
+    $initialShippingPrice = 0.0;
+}
+$total = max(0, $subtotal - $discount) + $initialShippingPrice;
 
 $error = $_SESSION['checkout_error'] ?? null;
 unset($_SESSION['checkout_error']);
@@ -193,16 +198,25 @@ require __DIR__ . '/includes/site-header.php';
         <div class="zm-summary">
         <div class="row-line"><span>Sous-total</span><span id="sum-subtotal"><?= format_prix($subtotal) ?></span></div>
         <div class="row-line text-success" id="sum-discount" style="<?= $discount > 0 ? '' : 'display:none;' ?>"><span>Réduction</span><span id="sum-discount-val">&minus;<?= format_prix($discount) ?></span></div>
-        <div class="row-line" id="sum-shipping-row" style="<?= $initialQuote ? '' : 'display:none;' ?>"><span>Livraison <small class="text-secondary" id="sum-shipping-detail"></small></span><span id="sum-shipping"><?= $initialQuote ? format_prix((float) $initialQuote['price']) : 'À calculer' ?></span></div>
+        <div class="row-line" id="sum-shipping-row" style="<?= $initialQuote ? '' : 'display:none;' ?>"><span>Livraison <small class="text-secondary" id="sum-shipping-detail"></small></span><span id="sum-shipping"><?= format_prix($initialShippingPrice) ?></span></div>
         <div class="row-line total"><span>Total</span><span id="sum-total"><?= format_prix($total) ?></span></div>
-        <p class="small text-secondary mb-0" id="shipping-estimate-message" <?= $initialQuote ? 'hidden' : '' ?>><?= $initialQuote ? e($initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
+        <p class="small text-secondary mb-0" id="shipping-estimate-message" <?= $initialQuote ? 'hidden' : '' ?>><?= $initialQuote ? e(shipping_quote_is_free_for_postal_code($defaultPostalCode) ? 'Gratuit d’office — Livraison 0,00 €' : $initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
 
         <form method="post" action="<?= BASE_URL ?>/api/create_checkout.php" class="mt-4">
           <?= csrf_field() ?>
 
+          <div class="form-check mb-3">
+            <input class="form-check-input pickup-checkbox" type="checkbox" name="pickup" id="pickup" value="1">
+            <label class="form-check-label" for="pickup">Retrait à l'entrepôt</label>
+            <div id="pickup-address" class="pickup-address mt-2 mb-0" style="display:none;">
+              <strong>Adresse de l'entrepôt :</strong><br>
+              <?= nl2br(e(get_setting('warehouse_address', 'Adresse à configurer dans Admin → Paramètres.'))) ?>
+            </div>
+          </div>
+
           <!-- Sélection du type de livraison -->
           <?php if (!empty($addresses)): ?>
-            <div class="mb-4">
+            <div class="mb-4" id="address-delivery-section">
               <label class="form-label fw-bold mb-3">Adresse de livraison</label>
               <div class="btn-group w-100 mb-4" role="group">
                 <input type="radio" class="btn-check" name="address_choice" id="use-saved" value="saved" checked>
@@ -280,26 +294,39 @@ require __DIR__ . '/includes/site-header.php';
             </div>
           </div>
 
-          <button type="submit" id="checkout-btn" class="btn btn-brand w-100 btn-lg">Passer au paiement</button>
-          <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Paiement sécurisé par Stripe. Aucun compte requis.</p>
+          <div id="checkout-actions" style="display: block !important; visibility: visible !important; opacity: 1 !important;">
+            <button type="submit" id="checkout-btn" class="btn btn-brand w-100 btn-lg" style="display: block !important; visibility: visible !important; opacity: 1 !important;">Passer au paiement</button>
+            <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Paiement sécurisé par Stripe. Aucun compte requis.</p>
+          </div>
         </form>
 
         <script>
         function refreshShippingEstimate() {
           const country = document.getElementById('ship-country')?.value || '';
+          const postalCode = document.getElementById('ship-postal')?.value || '';
+          const pickup = document.getElementById('pickup')?.checked || false;
           const row = document.getElementById('sum-shipping-row');
           const message = document.getElementById('shipping-estimate-message');
           if (!row || !message) return;
 
           row.style.display = 'none';
           document.getElementById('sum-total').textContent = <?= json_encode(format_prix(max(0, $subtotal - $discount))) ?>;
-          if (!country) {
+          if (!country && !pickup) {
             message.textContent = 'Sélectionnez une destination pour calculer la livraison.';
             return;
           }
 
+          if (pickup) {
+            message.textContent = 'Retrait à l’entrepôt — Livraison 0,00 €';
+          }
+
           message.textContent = 'Calcul de la livraison…';
-          const body = new URLSearchParams({ csrf_token: <?= json_encode(csrf_token()) ?>, country });
+          const body = new URLSearchParams({
+            csrf_token: <?= json_encode(csrf_token()) ?>,
+            country,
+            postal_code: postalCode,
+            pickup: pickup ? '1' : '0'
+          });
           fetch(<?= json_encode(BASE_URL . '/api/shipping_quote.php') ?>, {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -311,7 +338,7 @@ require __DIR__ . '/includes/site-header.php';
               document.getElementById('sum-shipping').textContent = data.formatted_price;
               document.getElementById('sum-total').textContent = data.formatted_total;
               row.style.display = '';
-              message.textContent = data.carrier + ' — ' + data.gross_weight_kg.toFixed(3).replace('.', ',') + ' kg avec emballage';
+              message.textContent = data.service + (data.gross_weight_kg ? ' — ' + data.gross_weight_kg.toFixed(3).replace('.', ',') + ' kg avec emballage' : '');
             })
             .catch(error => {
               message.textContent = error.message;
@@ -445,7 +472,24 @@ require __DIR__ . '/includes/site-header.php';
         if (document.getElementById('address-input')) {
           initAddressAutocomplete('address-input');
         }
+
+        function updatePickupFieldRequirements() {
+          const pickup = document.getElementById('pickup')?.checked || false;
+          ['address-input', 'ship-city', 'ship-postal', 'ship-country'].forEach(id => {
+            const field = document.getElementById(id);
+            if (field) field.required = !pickup;
+          });
+        }
+
         document.getElementById('ship-country')?.addEventListener('change', refreshShippingEstimate);
+        document.getElementById('ship-postal')?.addEventListener('input', refreshShippingEstimate);
+
+        document.getElementById('pickup')?.addEventListener('change', event => {
+          document.getElementById('pickup-address').style.display = event.target.checked ? 'block' : 'none';
+          updatePickupFieldRequirements();
+          refreshShippingEstimate();
+        });
+        updatePickupFieldRequirements();
 
         // Pré-remplir l'adresse du client connecté au chargement
         const savedData = document.querySelector('.address-data');

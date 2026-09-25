@@ -631,6 +631,30 @@ a { transition: color 0.15s ease; }
   box-shadow: 0 0 0 0.2rem rgba(255,106,0,0.2);
 }
 
+/* Case à cocher du retrait : même orange que les boutons de la page. */
+.pickup-checkbox {
+  accent-color: var(--zm-orange);
+  border-color: var(--zm-orange);
+}
+
+.pickup-checkbox:checked {
+  background-color: var(--zm-orange) !important;
+  border-color: var(--zm-orange) !important;
+}
+
+.pickup-checkbox:focus {
+  border-color: var(--zm-orange);
+  box-shadow: 0 0 0 0.2rem rgba(255,106,0,0.2);
+}
+
+.pickup-address {
+  padding: 12px 14px;
+  color: var(--zm-white);
+  background-color: rgba(255,106,0,0.1);
+  border: 1px solid var(--zm-orange);
+  border-radius: 6px;
+}
+
 .form-control::placeholder { color: var(--zm-text-subtle); }
 
 .form-label {

@@ -7,6 +7,7 @@ $saved = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ?? null)) {
     set_setting('shop_name', trim($_POST['shop_name'] ?? SITE_NOM));
     set_setting('order_prefix', trim($_POST['order_prefix'] ?? 'ZM'));
+    set_setting('warehouse_address', trim($_POST['warehouse_address'] ?? ''));
     set_setting('low_stock_threshold', (string) (int) ($_POST['low_stock_threshold'] ?? 3));
 
     $saved = true;
@@ -28,9 +29,9 @@ require __DIR__ . '/includes/layout-header.php';
   <label class="form-label">Préfixe des numéros de commande</label>
   <input type="text" name="order_prefix" class="form-control mb-3" value="<?= e(get_setting('order_prefix', 'ZM')) ?>">
 
-  <label class="form-label">Frais de livraison</label>
-  <input type="text" class="form-control mb-2" value="Calculés selon la zone et le poids" disabled>
-  <p class="form-text mb-3">La grille est gérée dans <a href="<?= BASE_URL ?>/admin/shipping_rates.php">Ventes → Grille de livraison</a>.</p>
+  <label class="form-label">Adresse de l'entrepôt (retrait)</label>
+  <textarea name="warehouse_address" class="form-control mb-2" rows="3" placeholder="Adresse complète, code postal, ville"><?= e(get_setting('warehouse_address', '')) ?></textarea>
+  <p class="form-text mb-3">Affichée au client lorsqu'il coche « Retrait à l'entrepôt ».</p>
 
   <label class="form-label">Seuil d'alerte stock bas</label>
   <input type="number" name="low_stock_threshold" class="form-control mb-4" min="0" value="<?= e(get_setting('low_stock_threshold', '3')) ?>">
