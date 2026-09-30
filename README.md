@@ -15,6 +15,7 @@ Stack : **PHP 8 + MySQL/MariaDB**, **Bootstrap 5** (+ effets AOS / animations), 
 - [Installation en local](#installation-en-local)
 - [Compte admin par défaut](#compte-admin-par-défaut)
 - [Configurer Stripe](#configurer-stripe)
+- [Commande : récapitulatif + messagerie Instagram](#commande--récapitulatif--messagerie-instagram)
 - [Structure du projet](#structure-du-projet)
 - [Améliorations possibles](#améliorations-possibles)
 
@@ -265,6 +266,97 @@ Une fois testé, remplacer les clés `sk_test_...`/`pk_test_...` par les clés `
 ✅ **`includes/config.php` n'est pas suivi par Git** (voir [`.gitignore`](.gitignore)) : tes secrets restent en local. Le modèle versionné est `includes/config.example.php` — **pense à le tenir à jour** quand tu ajoutes une constante de configuration (nouvelle clé API, nouveau réglage…), sinon les autres installations ne l'auront pas.
 
 ⚠️ **Historique Git.** Avant le commit `ab2857e`, `includes/config.php` a été versionné : des clés réelles y sont donc encore lisibles dans l'historique du dépôt (mot de passe d'application Gmail, clés Stripe / FedaPay de test, anciens tokens transporteurs EasyShip / Shippo). Si le dépôt a été partagé ou poussé sur GitHub, **régénère ces clés** depuis leurs dashboards respectifs.
+
+---
+
+## Commande : récapitulatif + messagerie Instagram
+
+Le tunnel de commande ne passe plus par une page de choix de paiement en ligne.
+Le client choisit **son mode de paiement dans le panier**, valide un
+**récapitulatif**, puis finalise avec la boutique sur la **messagerie
+Instagram** du site.
+
+```
+panier.php           select « Mode de paiement » + bouton « Passer commande »
+   ↓ api/create_checkout.php     crée la commande (statut pending_payment)
+commande-recap.php   boîte de résumé (nom, adresse, montant, n° commande, paiement)
+   ↓ api/confirm_order.php      le client valide → statut pending_confirmation
+commande-validee.php confirmation + message prêt à envoyer sur Instagram
+                     + bouton « J'ai effectué le paiement »
+```
+
+### Les pages de paiement en ligne restent accessibles
+
+`payment-method.php`, `payment/stripe.php` et `payment/fedapay.php` sont
+**conservées** : le lien « Payer en ligne maintenant » du récapitulatif y mène
+pour qui préfère régler par carte (Stripe) ou Mobile Money (FedaPay).
+
+### Modes de paiement disponibles
+
+Définis dans `includes/paiement.php` (`zm_payment_methods()`), donc modifiables
+à un seul endroit : `carte`, `wero`, `mobile_money`, `apple_pay`, `google_pay`,
+`paypal`, `virement`, `especes`. Le slug est **validé côté serveur** — le
+navigateur ne peut pas imposer un libellé arbitraire.
+
+### Configurer le compte Instagram et les notifications
+
+**Admin → Paramètres** (ou via la table `settings`) :
+
+| Réglage | Rôle |
+|---|---|
+| `instagram_username` | Compte à contacter (ex. `zerohmova`). Génère le lien `ig.me/m/<compte>` et le bouton de partage. |
+| `admin_notification_email` | *Supprimé.* Les notifications de commande partent désormais vers `MAIL_FROM` (includes/config.php), l'adresse d'entreprise qui écrit déjà aux clients. |
+| `online_payments_enabled` | `0` par défaut. Tant que ce n'est pas `1`, le bouton « Payer en ligne maintenant » est **masqué** dans le récapitulatif. Les pages Stripe/FedaPay restent en place et redeviennent accessibles dès que le réglage passe à `1` (case à cocher dans Admin → Paramètres). |
+
+### Si le mode de paiement n'apparaît pas dans le récapitulatif
+
+Le récapitulatif affiche « Non précisé » quand `orders.payment_method` est vide.
+Cela signifie que la migration n'est pas encore appliquée sur la base :
+
+```bash
+php database/migrate.php
+```
+
+Le tableau de bord admin signale aussi les migrations en attente. Le récapitulatif
+reprend le mode de paiement sur la ligne de commande concernée, mais une
+commande créée avant la migration n'a pas de valeur à afficher.
+
+### ⚠️ Pourquoi le client doit-il envoyer le message lui-même ?
+
+**Aucun site web ne peut écrire spontanément dans la boîte de réception
+Instagram d'un compte.** Il n'existe pas d'API publique pour cela. Les trois
+voies possibles :
+
+| Option | Ce qu'il faut | Sans bot ? |
+|---|---|---|
+| **A. Message pré-composé + lien de DM** *(implémenté)* | Le site compose le message, la page de confirmation affiche un bouton `ig.me/m/<compte>` (ouvre la conversation), un bouton « Partager sur Instagram » (Web Share API, mobile) et un bouton « Copier ». | ✅ Oui, 0 configuration |
+| **B. Instagram Messaging API (Meta)** — *pour un envoi 100 % automatique* | Compte Instagram **professionnel** (Entreprise/Créateur) → Page Facebook liée → app Meta (developers.facebook.com) → produit « Instagram Messaging API » → permission `instagram_business_messaging` → **Access Level Advanced** (revue Meta) → token → webhook de réponses. Puis `POST /{ig-user-id}/messages`. | ✅ Pas de bot, mais revue Meta (~7j) et compte pro obligatoire |
+| **C. Plateforme tierce** (ManyChat, respond.io…) | Abonnement + connexion du compte. | ❌ Service externe |
+
+**En attendant l'option B, l'option A est livrée** — et l'email de notification
+admin sert de filet de sécurité : même si le client n'envoie jamais son message,
+la commande est dans l'admin et vous êtes prévenu.
+
+### Statuts
+
+| Statut | Signification |
+|---|---|
+| `pending_payment` | Commande fantôme du récapitulatif, pas encore validée. Supprimée si le client revient au panier, annulée après `ORDER_EXPIRY_HOURS`. |
+| `pending_confirmation` | **Commande validée, à régler.** Volontairement exclue de l'expiration automatique (le règlement se fait en direct avec la boutique). |
+| `paid` → `processing` → `shipped` → `delivered` | Flux normal, piloté par l'admin. |
+
+Le règlement est suivi **exclusivement côté admin** (Admin → Commandes → statut) :
+la commande passe de `pending_confirmation` à `paid` quand vous confirmez
+l'encaissement. Le client n'a rien à faire de son côté une fois le message
+envoyé sur Instagram.
+
+### Vérifier le parcours
+
+```bash
+php database/migrate.php                        # appliquer les migrations
+php -S 127.0.0.1:8899 -t .                      # lancer le site en local
+php database/apercu_commande.php confirmation    # affiche le HTML de la confirmation
+```
 
 ---
 

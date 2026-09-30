@@ -14,6 +14,12 @@ includes/config.local.php
 uploads/*
 !uploads/.gitkeep
 
+# --- Tests ---
+# Cookies de session temporaires créés par database/test_http_commande.php
+# et database/apercu_commande.php (supprimés en fin de script).
+cookies_test_commande.txt
+cookies_apercu_commande.txt
+
 # --- OS / IDE ---
 .DS_Store
 Thumbs.db

@@ -889,6 +889,142 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 }
 
 .zm-footer-logo { width: 40px; filter: drop-shadow(0 0 6px rgba(255,106,0,0.4)); }
+
+/* ------------------------------------------------------------------
+   Parcours de commande : sélecteur de paiement, boîte de récapitulatif
+   et message prêt à envoyer sur Instagram (commande-recap.php /
+   commande-validee.php).
+   ------------------------------------------------------------------ */
+
+/* Sélecteur de mode de paiement du panier : le thème sombre impose une police
+   claire aux <select>, que Bootstrap laisse sur fond blanc. */
+.zm-payment-select option,
+.zm-payment-select {
+  background-color: var(--zm-panel);
+  color: var(--zm-white);
+}
+
+/* Boîte de récapitulatif : bordure accentuée pour bien détacher
+   l'étape de validation du reste de la page. */
+.zm-recap-card {
+  border: 1px solid var(--zm-border);
+  box-shadow: 0 0 0 1px rgba(255,106,0,0.12), 0 18px 40px var(--zm-shadow);
+}
+
+.zm-recap-block {
+  border: 1px solid var(--zm-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  background: var(--zm-overlay-softer);
+}
+
+.zm-recap-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--zm-border);
+}
+.zm-recap-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.zm-recap-row:first-child { padding-top: 0; }
+
+.zm-recap-label {
+  color: var(--zm-grey);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.zm-recap-value {
+  text-align: right;
+  word-break: break-word;
+}
+.zm-recap-total {
+  color: var(--zm-orange);
+  font-size: 1.15rem;
+}
+
+/* Message Instagram pré-composé : zone de texte en lecture seule. */
+.zm-msg-box {
+  border: 1px solid var(--zm-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: var(--zm-overlay-softer);
+  margin-top: 16px;
+}
+.zm-msg-content {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--zm-white);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* Bouton secondaire d'action (retour à la boutique, retour au panier…).
+
+   On ne se contente donc pas du style Bootstrap par défaut :
+   - alignement : flex + justify-content center, avec compensation du
+     letter-spacing du thème (celui-ci ajoute un espace APRÈS la dernière
+     lettre, ce qui décalait optiquement le texte de 0,5 px vers la gauche) ;
+   - lisibilité : le texte est en capitales comme les boutons de marque, avec
+     une bordure claire identique, au lieu du gris Bootstrap qui disparaît
+     sur le fond sombre. */
+.zm-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 800;
+  color: var(--zm-white);
+  background: transparent;
+  border: 2px solid var(--zm-border);
+  border-radius: 6px;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+.zm-btn-ghost:hover,
+.zm-btn-ghost:focus {
+  border-color: var(--zm-orange);
+  color: var(--zm-orange);
+  background: rgba(255,106,0,0.08);
+}
+.zm-btn-ghost .bi { line-height: 1; }
+
+/* Paire de boutons d'action côte à côte (Suivre ma commande / Retour à la
+   boutique). Le thème applique un letter-spacing aux boutons de marque : cet
+   espace est ajouté APRÈS la dernière lettre, ce qui décale le texte de
+   0,5 px vers la gauche. Les deux boutons de la ligne sont donc recentrés
+   explicitement, pour un alignement homogène à l'œil. */
+.zm-action-row {
+  /* Chaque bouton est une flex-item étirée (flex-fill) : le texte se centre
+     avec text-align, qu'on impose explicitement car Bootstrap ne le pose que
+     sur .btn, pas sur un élément étiré. */
+  text-align: center;
+}
+.zm-action-row .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Compensation du letter-spacing sur le DERNIER bouton de la ligne seulement
+   (une marge négative sur les deux décalerait le second bord du conteneur). */
+.zm-action-row .btn:last-child {
+  margin-right: -1px;
+}
+
+@media (max-width: 575.98px) {
+  .zm-recap-row { flex-direction: column; gap: 2px; }
+  .zm-recap-value { text-align: left; }
+}
+
 .zm-footer-brand { font-family: 'Gravitas One', sans-serif; letter-spacing: 3px; font-size: 0.9rem; margin: 0; }
 .zm-footer-tagline { font-style: italic; color: var(--zm-grey); margin: 0; }
 /* Bouton Instagram du footer (remplace l'ancienne nav d'icônes) */

@@ -87,6 +87,11 @@ function set_setting(string $cle, string $valeur): void
  * mark_order_paid() repasserait la commande en 'paid' : l'argent encaissé prime
  * toujours.
  *
+ * Le nouveau parcours de commande (règlement hors site via Instagram) utilise
+ * le statut 'pending_confirmation' : ces commandes sont volontairement
+ * EXCLUES de l'expiration automatique, car leur règlement se fait en direct
+ * avec la boutique — les annuler après 24 h ferait perdre de vraies commandes.
+ *
  * Throttlée à une exécution par heure (table settings) pour ne rien coûter
  * aux chargements de page. Appelée depuis les pages admin.
  */
@@ -178,6 +183,7 @@ function libelle_statut(string $statut): string
 {
     return match ($statut) {
         'pending_payment' => 'En attente de paiement',
+        'pending_confirmation' => 'Reçue — à régler',
         'paid' => 'Payée',
         'processing' => 'En préparation',
         'shipped' => 'Expédiée',
@@ -191,6 +197,7 @@ function badge_couleur_statut(string $statut): string
 {
     return match ($statut) {
         'pending_payment' => 'badge-amber',
+        'pending_confirmation' => 'badge-purple',
         'paid' => 'badge-blue',
         'processing' => 'badge-purple',
         'shipped' => 'badge-teal',
@@ -225,6 +232,9 @@ function statut_ordre(string $statut): int
 {
     return match ($statut) {
         'pending_payment' => 0,
+        // Commande reçue mais pas encore réglée : la première étape de la
+        // timeline (« Payée ») n'est donc pas atteinte.
+        'pending_confirmation' => 0,
         'paid' => 1,
         'processing' => 2,
         'shipped' => 3,

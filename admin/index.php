@@ -17,7 +17,7 @@ $recentOrders = $pdo->query('SELECT * FROM orders ORDER BY created_at DESC LIMIT
 
 $statusLabels = [];
 $statusValues = [];
-foreach (['pending_payment','paid','processing','shipped','delivered','cancelled'] as $s) {
+foreach (['pending_payment','pending_confirmation','paid','processing','shipped','delivered','cancelled'] as $s) {
     $statusLabels[] = libelle_statut($s);
     $statusValues[] = $statusChart[$s] ?? 0;
 }

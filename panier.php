@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
+// Catalogue des modes de paiement + génération du message Instagram.
+require_once __DIR__ . '/includes/paiement.php';
 
 // Initialiser le token CSRF en session
 csrf_token();
@@ -207,11 +209,11 @@ require __DIR__ . '/includes/site-header.php';
 
           <div class="form-check mb-3">
             <input class="form-check-input pickup-checkbox" type="checkbox" name="pickup" id="pickup" value="1">
-            <label class="form-check-label" for="pickup">Retrait à l'entrepôt</label>
-            <div id="pickup-address" class="pickup-address mt-2 mb-0" style="display:none;">
-              <strong>Adresse de l'entrepôt :</strong><br>
-              <?= nl2br(e(get_setting('warehouse_address', 'Adresse à configurer dans Admin → Paramètres.'))) ?>
-            </div>
+            <label class="form-check-label" for="pickup">Retrait en main propre</label>
+            <p class="form-text mt-1 mb-0">
+              Récupérez votre commande directement : aucune adresse de livraison n'est demandée,
+              les frais de livraison sont à 0,00 €. Le lieu et l'horaire vous sont communiqués sur la messagerie Instagram.
+            </p>
           </div>
 
           <!-- Sélection du type de livraison -->
@@ -294,9 +296,29 @@ require __DIR__ . '/includes/site-header.php';
             </div>
           </div>
 
+          <!-- Mode de paiement choisi DANS le panier : il remplace l'ancien
+               bouton « Payer maintenant » qui redirigeait vers une page de
+               choix de modality (payment-method.php). -->
+          <div class="mb-4">
+            <label class="form-label fw-bold" for="payment_method">Mode de paiement</label>
+            <select name="payment_method" id="payment_method" class="form-select zm-payment-select" required>
+              <option value="">Choisis ton mode de paiement…</option>
+              <?php foreach (zm_payment_methods() as $slug => $method): ?>
+                <option value="<?= e($slug) ?>"<?= ($_SESSION['payment_method'] ?? '') === $slug ? ' selected' : '' ?>>
+                  <?= e($method['label']) ?> — <?= e($method['hint']) ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+            <p class="small text-secondary mt-2 mb-0">
+              <i class="bi bi-info-circle"></i>
+              Ta commande est enregistrée dès que tu valides le récapitulatif, puis tu la finalises
+              avec nous sur la messagerie Instagram du site.
+            </p>
+          </div>
+
           <div id="checkout-actions" style="display: block !important; visibility: visible !important; opacity: 1 !important;">
-            <button type="submit" id="checkout-btn" class="btn btn-brand w-100 btn-lg" style="display: block !important; visibility: visible !important; opacity: 1 !important;">Passer au paiement</button>
-            <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Paiement sécurisé par Stripe. Aucun compte requis.</p>
+            <button type="submit" id="checkout-btn" class="btn btn-brand w-100 btn-lg" style="display: block !important; visibility: visible !important; opacity: 1 !important;">Passer commande</button>
+            <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Tu valides un récapitulatif avant l'envoi définitif de la commande.</p>
           </div>
         </form>
 
@@ -316,8 +338,15 @@ require __DIR__ . '/includes/site-header.php';
             return;
           }
 
+          // Retrait en main propre : la livraison est annulée (0,00 €) et AUCUN
+          // devis n'est nécessaire — on n'appelle pas l'API (le pays peut être
+          // vide, les champs d'adresse étant facultatifs en retrait).
           if (pickup) {
-            message.textContent = 'Retrait à l’entrepôt — Livraison 0,00 €';
+            row.style.display = '';
+            document.getElementById('sum-shipping').textContent = '0,00 €';
+            document.getElementById('sum-total').textContent = <?= json_encode(format_prix(max(0, $subtotal - $discount))) ?>;
+            message.textContent = 'Retrait en main propre — 0,00 € (tu récupères ta commande au retrait)';
+            return;
           }
 
           message.textContent = 'Calcul de la livraison…';
@@ -484,8 +513,10 @@ require __DIR__ . '/includes/site-header.php';
         document.getElementById('ship-country')?.addEventListener('change', refreshShippingEstimate);
         document.getElementById('ship-postal')?.addEventListener('input', refreshShippingEstimate);
 
-        document.getElementById('pickup')?.addEventListener('change', event => {
-          document.getElementById('pickup-address').style.display = event.target.checked ? 'block' : 'none';
+        document.getElementById('pickup')?.addEventListener('change', () => {
+          // L'adresse de l'entrepôt n'est plus affichée au client : on se
+          // contente de rendre les champs d'adresse facultatifs et de
+          // recalculer la livraison (0,00 € en retrait).
           updatePickupFieldRequirements();
           refreshShippingEstimate();
         });

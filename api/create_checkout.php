@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/paiement.php';
 require_once __DIR__ . '/../includes/stripe.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -20,6 +21,17 @@ $lines = cart_lines();
 if (empty($lines)) {
     redirect(BASE_URL . '/panier.php');
 }
+
+// Mode de paiement choisi dans le formulaire du panier. Validé côté serveur :
+// le navigateur n'a jamais le droit d'imposer un libellé arbitraire.
+$paymentMethod = trim($_POST['payment_method'] ?? '');
+if (!zm_payment_method_is_valid($paymentMethod)) {
+    $_SESSION['checkout_error'] = 'Merci de choisir un mode de paiement pour ta commande.';
+    unset($_SESSION['payment_method']);
+    redirect(BASE_URL . '/panier.php');
+}
+// Mémorisé pour pré-sélectionner le select si le client revient au panier.
+$_SESSION['payment_method'] = $paymentMethod;
 
 $customerId = is_customer_logged_in() ? (int) $_SESSION['customer_id'] : null;
 $addressChoice = ($_POST['address_choice'] ?? 'other') === 'saved' ? 'saved' : 'other';
@@ -53,23 +65,26 @@ if ($customerId !== null && $addressChoice === 'saved') {
 }
 
 $pickup = !empty($_POST['pickup']);
-$pickupAddress = trim(get_setting('warehouse_address', ''));
-if ($pickup && $pickupAddress === '') {
-    $_SESSION['checkout_error'] = 'Le retrait à l’entrepôt n’est pas encore configuré. Contacte-nous.';
-    redirect(BASE_URL . '/panier.php');
-}
 
+// Le retrait n'exige AUCUNE information de livraison de la part du client : il
+// vient récupérer sa commande lui-même, et le récapitulatif n'affiche donc
+// AUCUNE adresse (il montre « Retrait en main propre » via orders.pickup). Le
+// lieu de retrait lui est communiqué sur la messagerie Instagram : il n'y a
+// donc aucune adresse d'entrepôt à rattacher à la commande.
 if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$phone || (!$pickup && (!$address || !$city || !$postalCode || !$country))) {
     $_SESSION['checkout_error'] = 'Merci de compléter les informations nécessaires à votre commande.';
     redirect(BASE_URL . '/panier.php');
 }
 
+// En retrait, on neutralise l'adresse : les colonnes restent NOT NULL en base,
+// elles portent un libellé interne. Aucune adresse de livraison (ni celle du
+// client, ni celle de la boutique) n'est enregistrée ni affichée.
 if ($pickup) {
-    $address = $pickupAddress;
+    $address = 'Retrait en main propre';
     $district = '';
-    $city = 'Entrepôt ZEROH MOVA';
+    $city = 'Retrait en main propre';
     $postalCode = '';
-    $country = 'France';
+    $country = 'Retrait en main propre';
 }
 
 $shippingQuote = $pickup ? null : cart_shipping_quote($country);
@@ -93,8 +108,26 @@ $orderNumber = generer_numero_commande();
 
 $pdo->beginTransaction();
 try {
+    // Colonnes ajoutées après la création initiale du tunnel : leur absence
+    // (migration non appliquée) ne doit pas faire échouer la commande.
+    $optionalColumns = [];
+    foreach (['payment_method' => 'payment_method', 'pickup' => 'pickup'] as $colonne => $param) {
+        $presente = (bool) $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'orders'
+                AND column_name = '$colonne'"
+        )->fetchColumn();
+        if ($presente) {
+            $optionalColumns[$colonne] = $param;
+        }
+    }
+
     $cols = 'order_number, customer_id, email, full_name, phone, address, district, city, postal_code, country, coupon_code, subtotal, shipping_fee, shipping_carrier, shipping_service, shipping_rate_id, shipping_currency, discount_amount, total, status, payment_status';
     $ph   = ':order_number, :customer_id, :email, :full_name, :phone, :address, :district, :city, :postal_code, :country, :coupon_code, :subtotal, :shipping_fee, :shipping_carrier, :shipping_service, :shipping_rate_id, :shipping_currency, :discount_amount, :total, "pending_payment", "pending"';
+    foreach ($optionalColumns as $param) {
+        $cols .= ', ' . $param;
+        $ph   .= ', :' . $param;
+    }
     $params = [
         'order_number' => $orderNumber,
         'customer_id' => $customerId,
@@ -110,13 +143,19 @@ try {
         'coupon_code' => $couponCode,
         'subtotal' => $subtotal,
         'shipping_fee' => $shipping,
-        'shipping_carrier' => $pickup ? 'Retrait à l’entrepôt' : ($freeShipping ? 'Gratuit d’office' : $shippingQuote['carrier']),
-        'shipping_service' => $pickup ? 'Retrait client' : ($freeShipping ? 'Livraison 0,00 €' : $shippingQuote['service']),
+        'shipping_carrier' => $pickup ? 'Retrait en main propre' : ($freeShipping ? 'Gratuit d’office' : $shippingQuote['carrier']),
+        'shipping_service' => $pickup ? 'Retrait en main propre' : ($freeShipping ? 'Livraison 0,00 €' : $shippingQuote['service']),
         'shipping_rate_id' => $freeShipping ? null : (string) $shippingQuote['rate_id'],
         'shipping_currency' => $freeShipping ? 'EUR' : $shippingQuote['currency'],
         'discount_amount' => $discount,
         'total' => $total,
     ];
+    if (isset($optionalColumns['payment_method'])) {
+        $params['payment_method'] = $paymentMethod;
+    }
+    if (isset($optionalColumns['pickup'])) {
+        $params['pickup'] = $pickup ? 1 : 0;
+    }
 
     $stmt = $pdo->prepare("INSERT INTO orders ($cols) VALUES ($ph)");
     $stmt->execute($params);
@@ -146,12 +185,16 @@ try {
     redirect(BASE_URL . '/panier.php');
 }
 
-// Mémorise la commande en attente de paiement : si le client revient sur
-// le panier après avoir payé sans passer par la page Confirmation, le
-// panier sera vidé à ce moment-là (voir panier.php).
+// Mémorise la commande en attente de validation : si le client revient sur
+// le panier sans avoir validé le récapitulatif, la commande fantôme est
+// supprimée (voir panier.php) et il retrouve son panier intact.
 $_SESSION['pending_order'] = $orderNumber;
+// Mémorise aussi le numéro dans une clé dédiée au récapitulatif : c'est
+// elle qui autorise la validation (empêche de valider la commande d'autrui
+// en devinant un numéro, qui est court et devinable).
+$_SESSION['recap_order'] = $orderNumber;
 
 // IMPORTANT : le panier n'est PAS vidé ici. Le client peut revenir sans
-// avoir payé — dans ce cas il doit retrouver son panier intact. Le panier
-// n'est vidé qu'à la confirmation effective du paiement (confirmation.php).
-redirect(BASE_URL . '/payment-method.php?order=' . urlencode($orderNumber));
+// avoir validé — il doit alors retrouver son panier intact. Le panier n'est
+// vidé qu'à la validation de la commande (api/confirm_order.php).
+redirect(BASE_URL . '/commande-recap.php?order=' . urlencode($orderNumber));

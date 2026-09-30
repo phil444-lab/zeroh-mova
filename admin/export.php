@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../includes/paiement.php';
 
 $type = $_GET['type'] ?? '';
 $pdo = db();
@@ -13,12 +14,13 @@ switch ($type) {
                 $o['order_number'], $o['full_name'], $o['email'], $o['phone'],
                 $o['address'], $o['postal_code'], $o['city'], $o['country'],
                 libelle_statut($o['status']), $o['payment_status'],
+                zm_payment_method_label($o['payment_method'] ?? null),
                 $o['coupon_code'], $o['subtotal'], $o['discount_amount'], $o['shipping_fee'], $o['total'],
                 $o['created_at'],
             ];
         }
         export_csv('commandes_' . date('Y-m-d') . '.csv',
-            ['Numéro', 'Client', 'Email', 'Téléphone', 'Adresse', 'Code postal', 'Ville', 'Pays', 'Statut', 'Paiement', 'Code promo', 'Sous-total', 'Remise', 'Livraison', 'Total', 'Date'],
+            ['Numéro', 'Client', 'Email', 'Téléphone', 'Adresse', 'Code postal', 'Ville', 'Pays', 'Statut', 'Paiement', 'Mode de paiement choisi', 'Code promo', 'Sous-total', 'Remise', 'Livraison', 'Total', 'Date'],
             $out
         );
         break;

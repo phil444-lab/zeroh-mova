@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../includes/paiement.php';
 $active_nav = 'orders';
 
 $id = (int) ($_GET['id'] ?? 0);
@@ -13,7 +14,7 @@ if (!$order) {
 $saved = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ?? null)) {
     $newStatus = $_POST['status'] ?? '';
-    $allowed = ['pending_payment','paid','processing','shipped','delivered','cancelled'];
+    $allowed = ['pending_payment','pending_confirmation','paid','processing','shipped','delivered','cancelled'];
     if (in_array($newStatus, $allowed, true)) {
         db()->prepare('UPDATE orders SET status = :status WHERE id = :id')->execute(['status' => $newStatus, 'id' => $id]);
         $order['status'] = $newStatus;
@@ -35,12 +36,27 @@ require __DIR__ . '/includes/layout-header.php';
 
 <div class="panel" style="max-width:800px;">
   <p class="mb-1"><strong><?= e($order['full_name']) ?></strong> — <?= e($order['email']) ?> — <?= e($order['phone']) ?></p>
-  <p class="text-secondary mb-1"><?= e($order['address']) ?>, <?= e($order['postal_code']) ?> <?= e($order['city']) ?>, <?= e($order['country']) ?></p>
+  <?php if (zm_order_is_pickup($order)): ?>
+    <p class="text-secondary mb-1">
+      <span class="badge-status badge-teal">Retrait en main propre</span>
+      — le lieu de retrait est communiqué au client sur la messagerie Instagram (aucune adresse enregistrée).
+    </p>
+  <?php else: ?>
+    <p class="text-secondary mb-1"><?= e($order['address']) ?>, <?= e($order['postal_code']) ?> <?= e($order['city']) ?>, <?= e($order['country']) ?></p>
+  <?php endif; ?>
   <p class="text-secondary mb-1">Passée le <?= date('d/m/Y H:i', strtotime($order['created_at'])) ?></p>
   <?php if ($order['coupon_code']): ?>
     <p class="text-secondary mb-1">Code promo : <strong><?= e($order['coupon_code']) ?></strong></p>
   <?php endif; ?>
   <p>Paiement : <span class="badge-status <?= $order['payment_status'] === 'paid' ? 'badge-green' : 'badge-amber' ?>"><?= e($order['payment_status']) ?></span></p>
+  <p class="text-secondary mb-1">Mode de paiement choisi : <strong><?= e(zm_payment_method_label($order['payment_method'] ?? null)) ?></strong></p>
+
+  <?php if (!empty($order['instagram_message'])): ?>
+    <details class="mt-3">
+      <summary class="text-secondary small" style="cursor:pointer;">Message envoyé / à envoyer sur Instagram</summary>
+      <pre class="small mt-2 p-3" style="white-space:pre-wrap;background:var(--zm-overlay-softer);border:1px solid var(--zm-border);border-radius:8px;"><?= e($order['instagram_message']) ?></pre>
+    </details>
+  <?php endif; ?>
 
   <div class="table-responsive my-3">
     <table class="table table-admin">
@@ -71,7 +87,7 @@ require __DIR__ . '/includes/layout-header.php';
   <form method="post" class="mt-4 d-flex gap-2 align-items-center">
     <?= csrf_field() ?>
     <select name="status" class="form-select" style="max-width:240px;">
-      <?php foreach (['pending_payment','paid','processing','shipped','delivered','cancelled'] as $s): ?>
+      <?php foreach (['pending_payment','pending_confirmation','paid','processing','shipped','delivered','cancelled'] as $s): ?>
         <option value="<?= $s ?>" <?= $order['status'] === $s ? 'selected' : '' ?>><?= libelle_statut($s) ?></option>
       <?php endforeach; ?>
     </select>

@@ -160,15 +160,25 @@ CREATE TABLE orders (
     shipping_fee DECIMAL(10,2) NOT NULL DEFAULT 0,
     shipping_carrier VARCHAR(150) NULL,
     shipping_service VARCHAR(150) NULL,
+    -- 1 = retrait en main propre (aucune adresse de livraison communiquée au
+    -- client), 0 = livraison à l'adresse saisie.
+    pickup TINYINT(1) NOT NULL DEFAULT 0,
     shipping_rate_id VARCHAR(40) NULL,
     shipping_currency VARCHAR(3) NULL DEFAULT 'EUR',
     discount_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
     total DECIMAL(10,2) NOT NULL DEFAULT 0,
-    status ENUM('pending_payment','paid','processing','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending_payment',
+    status ENUM('pending_payment','pending_confirmation','paid','processing','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending_payment',
     payment_status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
+    -- Mode de paiement choisi par le client dans le formulaire du panier
+    -- (voir includes/paiement.php pour le catalogue des valeurs possibles).
+    payment_method VARCHAR(40) NULL DEFAULT NULL,
     receipt_sent_at TIMESTAMP NULL DEFAULT NULL,
     stripe_session_id VARCHAR(255) NULL,
     fedapay_transaction_id BIGINT NULL,
+    -- Nouveau parcours : commande validée, en attente de règlement hors site
+    -- (messagerie Instagram). instagram_message = texte du message de commande
+    -- composé pour la boutique (traçabilité ; l'envoi est fait par le client).
+    instagram_message TEXT NULL DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
@@ -384,5 +394,4 @@ INSERT INTO settings (setting_key, setting_value) VALUES
 ('order_prefix', 'ZM'),
 ('shipping_fee', '4.90'),
 ('free_shipping_threshold', '150'),
-('warehouse_address', ''),
 ('low_stock_threshold', '3');
