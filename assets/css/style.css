@@ -151,10 +151,14 @@ a { transition: color 0.15s ease; }
   transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
 
-.btn-brand:hover {
+.btn-brand:hover,
+.btn-brand:focus {
   color: #0a0a0a;
+  /* Le dégradé s'inverse (on part de la teinte claire vers l'orange vif) :
+     le bouton « s'allume » au survol au lieu de rester figé. */
+  background: linear-gradient(135deg, var(--zm-orange-2), var(--zm-orange));
   transform: translateY(-2px);
-  box-shadow: 0 10px 30px rgba(255,106,0,0.45);
+  box-shadow: 0 14px 38px rgba(255,106,0,0.50);
 }
 
 .btn-brand:active { transform: translateY(0); }
@@ -174,6 +178,155 @@ a { transition: color 0.15s ease; }
   border-color: var(--zm-orange);
   color: var(--zm-orange);
   background: rgba(255,106,0,0.08);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(255,106,0,0.28);
+}
+.btn-brand-outline:active { transform: translateY(0); }
+
+/* Alias historique : plusieurs pages utilisent `btn-outline-brand` (bouton
+   « Retour », « Copier le message », paiement en ligne). Cette classe
+   n'existait pas dans la feuille de style — le bouton héritait donc du
+   gris Bootstrap. On la rattache à la variante de marque pour qu'elle
+   rende exactement comme les autres boutons de contour. */
+.btn-outline-brand {
+  background: transparent;
+  border: 2px solid var(--zm-orange);
+  color: var(--zm-orange);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border-radius: 6px;
+  transition: transform 0.15s ease, box-shadow 0.25s ease,
+              background 0.25s ease, border-color 0.25s ease,
+              color 0.25s ease;
+}
+.btn-outline-brand:hover,
+.btn-outline-brand:focus-visible {
+  color: #0a0a0a;
+  background: var(--zm-orange);
+  border-color: var(--zm-orange);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(255,106,0,0.35);
+}
+.btn-outline-brand:active { transform: translateY(0); }
+
+/* ---------------------------------------------------------------------
+   Effets de survol communs à TOUS les boutons du site public.
+
+   Le principe est unique et volontairement homogène : au survol, le bouton
+   se soulève de 2 px et s'entoure d'un halo orange. Les variantes gardent
+   leur propre couleur (secondaire = blanc, danger = rouge, lien = aucune
+   levée) mais partagent le mouvement et l'anneau de focus.
+
+   On cible `.btn` (la classe Bootstrap), en excluant les classes qui ont
+   déjà leur propre traitement (`.btn-brand`, `.btn-brand-outline`,
+   `.zm-btn-instagram`) et `.btn-link`, car un lien ne doit pas « flotter ».
+
+   La levée est appliquée à la fois sur `:hover` et sur `:focus-visible`
+   pour que la navigation au clavier donne exactement le même retour que
+   la souris. */
+.btn:not(.btn-link):not(.btn-brand):not(.btn-brand-outline):not(.zm-btn-instagram):not(:disabled) {
+  transition: transform 0.15s ease, box-shadow 0.25s ease,
+              background-color 0.25s ease, border-color 0.25s ease,
+              color 0.25s ease;
+}
+
+.btn:not(.btn-link):not(.btn-brand):not(.btn-brand-outline):not(.zm-btn-instagram):not(:disabled):hover,
+.btn:not(.btn-link):not(.btn-brand):not(.btn-brand-outline):not(.zm-btn-instagram):not(:disabled):focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(255,106,0,0.28);
+}
+
+.btn:not(.btn-link):not(.btn-brand):not(.btn-brand-outline):not(.zm-btn-instagram):not(:disabled):active {
+  transform: translateY(0);
+}
+
+/* Anneau de focus blanc commun : visible sur fond sombre, sur toutes les
+   variantes (Bootstrap ne le dessine que sur `.btn:focus`, trop discret ici). */
+.btn:focus-visible {
+  outline: 2px solid var(--zm-white);
+  outline-offset: 3px;
+}
+
+/* Variante secondaire : le halo prend la couleur du texte, pas l'orange,
+   pour rester cohérent avec le gris de la bordure. */
+.btn-outline-secondary:hover,
+.btn-outline-secondary:focus-visible {
+  color: var(--zm-white);
+  background: var(--zm-overlay-soft);
+  border-color: var(--zm-white);
+  box-shadow: 0 12px 30px rgba(245,245,245,0.18);
+}
+
+/* Variante danger (vider le panier) : halo rouge, pour ne pas faire croire
+   à un bouton d'action positive. */
+.btn-outline-danger:hover,
+.btn-outline-danger:focus-visible {
+  color: var(--zm-c-red);
+  background: var(--zm-c-red-bg);
+  border-color: var(--zm-c-red);
+  box-shadow: 0 12px 30px rgba(220,53,69,0.30);
+}
+
+/* Boutons icônes circulaires du panier (+ / −) et boutons de taille :
+   le halo plein serait trop lourd sur des cibles de 38-44 px, on se
+   contente donc d'un agrandissement de 4 %.
+
+   Sélecteur volontairement doublé (`.zm-qty-btn.btn.zm-qty-btn.btn`) : ces
+   boutons portent AUSSI la classe Bootstrap `.btn`, qui reçoit par-dessus
+   la levée générique de 2 px. Sans ce doublon, la règle générique
+   l'emporterait et le bouton monterait au lieu de grossir. */
+.zm-qty-btn.btn.zm-qty-btn.btn:hover,
+.zm-qty-btn.btn.zm-qty-btn.btn:focus-visible {
+  transform: scale(1.04);
+  box-shadow: 0 8px 22px rgba(255,106,0,0.35);
+}
+.size-btn:hover:not(:disabled),
+.size-btn:focus-visible {
+  transform: scale(1.05);
+  box-shadow: 0 8px 20px rgba(255,106,0,0.30);
+}
+
+/* Boutons de taille « déjà sélectionnés » : le survol ne doit pas donner
+   l'impression qu'ils sont cliquables alors qu'ils sont juste l'état actif. */
+.size-btn.active:hover { transform: none; box-shadow: none; }
+
+/* Bouton lien (retrait d'un article) : pas de levée, seulement un
+   changement de couleur — un lien ne se comporte pas comme un bouton. */
+.btn-link {
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+.btn-link:hover,
+.btn-link:focus-visible { transform: none; box-shadow: none; }
+
+/* Fermeture des alertes : petite rotation au survol, pour signaler
+   « cliquable » sans salir le design. */
+.btn-close:hover,
+.btn-close:focus-visible {
+  transform: rotate(90deg);
+  box-shadow: none;
+}
+
+/* Respect du réglage système « réduire les animations ». */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn-brand,
+  .btn-brand-outline,
+  .zm-btn-instagram,
+  .zm-qty-btn.btn,
+  .size-btn,
+  .btn-close {
+    transition: none;
+  }
+  .btn:hover,
+  .btn:focus-visible,
+  .btn-brand:hover,
+  .btn-brand-outline:hover,
+  .zm-qty-btn.btn:hover,
+  .size-btn:hover,
+  .btn-close:hover {
+    transform: none;
+  }
 }
 
 /* ---------------- Hero ---------------- */
@@ -944,7 +1097,14 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   font-size: 1.15rem;
 }
 
-/* Message Instagram pré-composé : zone de texte en lecture seule. */
+/* Message Instagram pré-composé : zone de texte en lecture seule.
+
+   Pas de hauteur maximale ni de barre de défilement : le message s'affiche
+   en entier, quelle que soit sa longueur. Un client doit pouvoir relire (et
+   copier) l'intégralité de sa commande sans avoir à faire défiler un bloc coupé
+   en plein milieu d'une ligne — le texte de la commande est justement ce qu'il
+   doit recopier, donc le tronquer à l'écran est le pire endroit possible
+   pour le faire. */
 .zm-msg-box {
   border: 1px solid var(--zm-border);
   border-radius: 10px;
@@ -963,8 +1123,10 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   border: 0;
   padding: 0;
   margin: 0;
-  max-height: 320px;
-  overflow-y: auto;
+  /* Hauteur et défilement illimités : tout le message est visible. */
+  max-height: none;
+  overflow-y: visible;
+  overflow-wrap: anywhere;
 }
 
 /* Bouton secondaire d'action (retour à la boutique, retour au panier…).
@@ -997,6 +1159,60 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   background: rgba(255,106,0,0.08);
 }
 .zm-btn-ghost .bi { line-height: 1; }
+
+/* Bouton d'appel à l'action principal de la page de confirmation
+   (« Ouvrir la messagerie Instagram »).
+
+   C'est LE geste attendu du client à cet instant, donc on le traite comme un
+   bouton de marque plein : dégradé orange, texte noir, capitale espacée. On
+   ajoute par-dessus ce que `.btn-brand` n'a pas :
+   - un halo (« box-shadow ») plus large, qui monte à chaque survol ;
+   - un dégradé qui s'éclaircit vers la droite au survol (retour de la
+     palette) au lieu d'être figé ;
+   - un anneau de focus visible au clavier (accessibilité) ;
+   - un enfoncement au clic, pour le retour tactile. */
+.zm-btn-instagram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 900;
+  font-size: 1.05rem;
+  color: #0a0a0a;
+  background: linear-gradient(135deg, var(--zm-orange), var(--zm-orange-dark));
+  border: 1px solid var(--zm-orange-2);
+  border-radius: 8px;
+  padding: 16px 32px;
+  box-shadow: 0 8px 28px rgba(255,106,0,0.30);
+  transition: transform 0.15s ease, box-shadow 0.25s ease,
+              background 0.25s ease, border-color 0.25s ease;
+}
+.zm-btn-instagram:hover,
+.zm-btn-instagram:focus {
+  color: #0a0a0a;
+  background: linear-gradient(135deg, var(--zm-orange-2), var(--zm-orange));
+  border-color: var(--zm-orange-2);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 38px rgba(255,106,0,0.50);
+}
+.zm-btn-instagram:focus-visible {
+  outline: 2px solid var(--zm-white);
+  outline-offset: 3px;
+}
+.zm-btn-instagram:active { transform: translateY(0); }
+/* La flèche suit le survol : petite animation de « départ ». */
+.zm-btn-instagram .bi { transition: transform 0.25s ease; line-height: 1; }
+.zm-btn-instagram:hover .bi { transform: translateX(3px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .zm-btn-instagram,
+  .zm-btn-instagram .bi { transition: none; }
+  .zm-btn-instagram:hover { transform: none; }
+  .zm-btn-instagram:hover .bi { transform: none; }
+}
 
 /* Paire de boutons d'action côte à côte (Suivre ma commande / Retour à la
    boutique). Le thème applique un letter-spacing aux boutons de marque : cet

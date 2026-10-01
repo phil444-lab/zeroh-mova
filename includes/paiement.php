@@ -154,7 +154,6 @@ function zm_build_instagram_message(array $order, array $items): string
     $lines[] = '📦 N° de commande : ' . $order['order_number'];
     $lines[] = '👤 Nom complet : ' . $order['full_name'];
     $lines[] = '📞 Téléphone : ' . $order['phone'];
-    $lines[] = '✉️ Email : ' . $order['email'];
     $lines[] = '';
     if (zm_order_is_pickup($order)) {
         // Retrait en main propre : pas d'adresse de livraison. L'adresse de

@@ -63,13 +63,12 @@ if ($message === '') {
 }
 
 $titre_page = 'Commande envoyée — ' . SITE_NOM;
-$estRetrait = zm_order_is_pickup($order);
 $shop = get_setting('shop_name', SITE_NOM);
 $username = zm_instagram_username();
 // Lien de DM Instagram : ig.me/m/<compte> ouvre directement la conversation
 // avec le compte. Attention : ce lien NE pré-remplit PAS le message (Meta
-// n'accepte qu'un paramètre « ?ref= » de tracking) — d'où le bouton de
-// partage natif et la copie automatique ci-dessous.
+// n'accepte qu'un paramètre « ?ref= » de tracking) — d'où la copie
+// automatique du message au clic ci-dessous.
 $dmLien = $username !== '' ? 'https://ig.me/m/' . rawurlencode($username) : 'https://www.instagram.com/';
 
 require __DIR__ . '/includes/site-header.php';
@@ -85,54 +84,13 @@ require __DIR__ . '/includes/site-header.php';
         <p class="text-secondary">Ta commande a bien été <strong>envoyée</strong> à la boutique.</p>
         <p class="zm-price fs-3"><?= e($order['order_number']) ?></p>
 
-        <div class="zm-recap-block text-start mt-4">
-          <div class="zm-recap-row">
-            <span class="zm-recap-label"><i class="bi bi-person"></i> Nom complet</span>
-            <span class="zm-recap-value"><?= e($order['full_name']) ?></span>
-          </div>
-          <?php if ($estRetrait): ?>
-            <div class="zm-recap-row">
-              <span class="zm-recap-label"><i class="bi bi-bag-check"></i> Mode de retrait</span>
-              <span class="zm-recap-value">
-                <strong>Retrait en main propre</strong><br>
-                <small class="text-secondary">Le lieu et l'horaire te seront communiqués sur la messagerie Instagram.</small>
-              </span>
-            </div>
-          <?php else: ?>
-            <div class="zm-recap-row">
-              <span class="zm-recap-label"><i class="bi bi-truck"></i> Adresse de livraison</span>
-              <span class="zm-recap-value">
-                <?= e($order['address']) ?><br>
-                <?= e(trim($order['postal_code'] . ' ' . $order['city'])) ?><br>
-                <?= e($order['country']) ?>
-              </span>
-            </div>
-          <?php endif; ?>
-          <div class="zm-recap-row">
-            <span class="zm-recap-label"><i class="bi bi-wallet2"></i> Mode de paiement</span>
-            <span class="zm-recap-value fw-bold"><?= e(zm_payment_method_label($order['payment_method'] ?? null)) ?></span>
-          </div>
-          <div class="zm-recap-row">
-            <span class="zm-recap-label"><i class="bi bi-cash-stack"></i> Montant de la commande</span>
-            <span class="zm-recap-value fw-bold zm-recap-total"><?= e(format_prix((float) $order['total'])) ?></span>
-          </div>
-        </div>
+        <p class="text-secondary">Veuillez copier le message ci-dessous et l'envoyez sur Instagram à <strong>Zeroh Mova.</strong></p>
 
-        <div class="alert alert-warning mt-4 text-start" style="border-radius:10px;">
-          <div class="fw-bold mb-2"><i class="bi bi-instagram me-1"></i> Étape suivante : la messagerie Instagram</div>
-          <p class="mb-2">
-            Ta commande est enregistrée chez nous. Pour la <strong>finaliser et la payer</strong>, envoie-nous
-            ce récapitulatif sur la messagerie Instagram du site :
-          </p>
-          <?php if ($username !== ''): ?>
-            <p class="mb-2">Compte à contacter : <strong>@<?= e($username) ?></strong></p>
-          <?php endif; ?>
-          <ol class="mb-2 ps-3 small">
-            <li>Sur mobile, tape <strong>Partager sur Instagram</strong> : le message s'ouvre <em>déjà écrit</em> dans la conversation, il ne reste qu'à appuyer sur <strong>Envoyer</strong>.</li>
-            <li>Sur ordinateur, clique sur <strong>Copier le message</strong> puis colle-le (Ctrl+V) dans la conversation ouverte par le bouton ci-dessous.</li>
-            <li>Nous confirmons la disponibilité, le délai et le règlement avec toi sur place.</li>
-          </ol>
-        </div>
+        <!-- Pas de récapitulatif ici (nom, adresse, paiement, montant) : toutes
+             ces informations sont déjà reprises mot pour mot dans le message
+             ci-dessous, que le client doit copier. Les afficher deux fois
+             obligeait à faire défiler avant d'atteindre le message — sur
+             mobile, la zone à copier arrivait hors de l'écran. -->
 
         <!-- Message prêt à envoyer : affiché en clair pour que le client
              puisse le copier même si le lien Instagram ne s'ouvre pas. -->
@@ -147,32 +105,10 @@ require __DIR__ . '/includes/site-header.php';
         </div>
 
         <div class="d-grid gap-2 mt-3">
-          <!-- Bouton prioritaire sur mobile : le partage natif ouvre Instagram
-               avec le message DÉJÀ REMPLI (Web Share API). C'est la seule
-               façon d'obtenir un pré-remplissage, et uniquement sur mobile. -->
-          <button type="button" class="btn btn-brand btn-lg d-none" id="share-btn">
-            <i class="bi bi-send me-2"></i>Partager sur Instagram
-          </button>
-          <a href="<?= e($dmLien) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-brand btn-lg" id="dm-btn">
-            <i class="bi bi-instagram me-2"></i>Ouvrir la messagerie Instagram<?= $username !== '' ? ' (@' . e($username) . ')' : '' ?>
-          </a>
-          <a href="<?= e(zm_instagram_profile_url()) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-box-arrow-up-right me-1"></i>Ouvrir le compte Instagram du site
+          <a href="<?= e($dmLien) ?>" target="_blank" rel="noopener noreferrer" class="zm-btn-instagram" id="dm-btn">
+            <i class="bi bi-instagram"></i>Ouvrir la messagerie Instagram
           </a>
         </div>
-
-        <div class="d-flex flex-column flex-sm-row gap-2 mt-4 zm-action-row">
-          <a href="<?= BASE_URL ?>/suivi.php?order=<?= urlencode($order['order_number']) ?>" class="btn btn-brand flex-fill">
-            <i class="bi bi-box-seam me-2"></i>Suivre ma commande
-          </a>
-          <a href="<?= BASE_URL ?>/boutique.php" class="btn zm-btn-ghost flex-fill">
-            <i class="bi bi-bag me-2"></i>Retour à la boutique
-          </a>
-        </div>
-
-        <p class="small text-secondary text-center mt-3 mb-0">
-          Un récapitulatif a également été envoyé à <?= e($order['email']) ?>.
-        </p>
       </div>
 
     </div>
@@ -224,23 +160,6 @@ document.addEventListener('DOMContentLoaded', function () {
   if (dmBtn) {
     dmBtn.addEventListener('click', function () {
       copyToClipboard();
-    });
-  }
-
-  // Partage natif (Web Share API) : c'est le SEUL moyen d'obtenir un
-  // message pré-rempli dans Instagram. Disponible sur mobile uniquement, et
-  // seulement en contexte sécurisé (HTTPS) — d'où l'affichage conditionnel.
-  var shareBtn = document.getElementById('share-btn');
-  if (shareBtn && navigator.share) {
-    shareBtn.classList.remove('d-none');
-    shareBtn.addEventListener('click', function () {
-      navigator.share({
-        title: <?= json_encode('Commande ' . $order['order_number'], JSON_UNESCAPED_UNICODE) ?>,
-        // On partage le message COMPLET (numéro, adresse, montant, paiement),
-        // pas seulement la phrase d'accroche : c'est ce que la boutique doit
-        // recevoir pour traiter la commande.
-        text: text
-      }).catch(function () { /* partage annulé par le client */ });
     });
   }
 });
