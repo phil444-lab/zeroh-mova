@@ -169,7 +169,10 @@ require __DIR__ . '/includes/site-header.php';
             <form method="post" action="<?= BASE_URL ?>/api/cart_remove.php" class="zm-cart-remove">
               <?= csrf_field() ?>
               <input type="hidden" name="key" value="<?= e($line['key']) ?>">
-              <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+              <!-- Bouton icône seul : pas d'anneau de chargement, il déformerait
+                   le rond. La suppression est de toute façon immédiate. -->
+              <button type="submit" class="btn btn-outline-danger btn-sm" data-zm-no-loading
+                      aria-label="Retirer cet article"><i class="bi bi-trash"></i></button>
             </form>
           </div>
         </div>
@@ -186,7 +189,9 @@ require __DIR__ . '/includes/site-header.php';
             <span class="small"><i class="bi bi-tag-fill text-success me-1"></i> Code <strong><?= e($coupon['code']) ?></strong> appliqué</span>
             <form method="post" action="<?= BASE_URL ?>/api/remove_coupon.php">
               <?= csrf_field() ?>
-              <button type="submit" class="btn btn-sm btn-link text-danger p-0">Retirer</button>
+              <!-- Bouton lien « Retirer » (code promo) : pas d'anneau, un anneau
+                   sur un lien-souligné romprait le style. -->
+              <button type="submit" class="btn btn-sm btn-link text-danger p-0" data-zm-no-loading>Retirer</button>
             </form>
           </div>
         <?php else: ?>
@@ -220,15 +225,19 @@ require __DIR__ . '/includes/site-header.php';
           <?php if (!empty($addresses)): ?>
             <div class="mb-4" id="address-delivery-section">
               <label class="form-label fw-bold mb-3">Adresse de livraison</label>
-              <div class="btn-group w-100 mb-4" role="group">
+              <!-- `.zm-choice-pair` : deux boutons radio côte à côte, ESPACÉS
+                   (et non collés comme le ferait `.btn-group`) et SANS
+                   bordure colorée — la sélection se lit au texte et au fond,
+                   pas à un contour orange qui tire l'œil. -->
+              <div class="zm-choice-pair" role="group" aria-label="Choix de l'adresse de livraison">
                 <input type="radio" class="btn-check" name="address_choice" id="use-saved" value="saved" checked>
-                <label class="btn btn-outline-brand" for="use-saved">
-                  <i class="bi bi-check-circle me-2"></i>Utiliser l'adresse sauvegardée
+                <label class="zm-choice-btn" for="use-saved">
+                  <i class="bi bi-check-circle"></i>Adresse sauvegardée
                 </label>
 
                 <input type="radio" class="btn-check" name="address_choice" id="use-other" value="other">
-                <label class="btn btn-outline-brand" for="use-other">
-                  <i class="bi bi-pencil me-2"></i>Utiliser une autre adresse
+                <label class="zm-choice-btn" for="use-other">
+                  <i class="bi bi-pencil"></i>Autre adresse
                 </label>
               </div>
 
@@ -268,32 +277,57 @@ require __DIR__ . '/includes/site-header.php';
             <label class="form-label">Téléphone <span class="text-danger">*</span></label>
             <input type="tel" name="phone" id="phone-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['phone'] ?? '') ?>">
 
-            <label class="form-label">Adresse de livraison <span class="text-danger">*</span></label>
-            <input type="text" name="address" id="address-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?>>
+            <!-- Champs de LIVRAISON uniquement. Enveloppés dans #delivery-fields
+                 pour pouvoir être masqués d'un clic quand « Retrait en main
+                 propre » est coché (voir .is-hidden dans style.css et
+                 updatePickupFieldRequirements() plus bas) : il n'y a pas
+                 d'adresse à donner quand on retire sa commande en boutique.
+                 Nom, email et téléphone restent visibles : la boutique a
+                 toujours besoin de ces coordonnées pour joindre le client. -->
 
-            <div class="row g-2 mb-3">
-              <div class="col-6">
-                <label class="form-label">Pays <span class="text-danger">*</span></label>
-                <select name="country" id="ship-country" class="form-select" required data-shipping-country>
-                  <option value="">Choisir un pays</option>
-                  <?php foreach ($supportedCountries as $supportedCountry): ?>
-                    <option value="<?= e($supportedCountry) ?>"><?= e($supportedCountry) ?></option>
-                  <?php endforeach; ?>
-                </select>
-              </div>
-              <div class="col-6">
-                <label class="form-label">Ville <span class="text-danger">*</span></label>
-                <input type="text" name="city" id="ship-city" class="form-control" <?= empty($addresses) ? 'required' : '' ?>>
-              </div>
-            </div>
+              <!-- Explication affichée à la place des champs masqués. Elle est
+                   en DEHORS de #delivery-fields, sinon elle disparaîtrait avec
+                   eux et le client ne comprendrait pas où sont passés ses
+                   champs.
+                   Pas d'attribut `hidden` ici : Bootstrap le déclare
+                   `display: none !important`, qui l'emporterait sur
+                   `.is-hidden` et rendrait le message impossible à afficher.
+                   C'est donc la classe qui pilote l'affichage dans les deux
+                   sens (voir updatePickupFieldRequirements plus bas). -->
+              <p class="small text-secondary mb-3 is-hidden" id="pickup-notice">
+                <i class="bi bi-bag-check me-1"></i>
+                Retrait en main propre sélectionné : aucune adresse n'est nécessaire.
+                Le lieu et l'horaire de retrait te seront communiqués sur la messagerie Instagram.
+              </p>
 
-             <!-- Code postal : utilisé pour l'adresse de livraison. -->
-            <div class="row g-2 mb-3">
-              <div class="col-6">
-                <label class="form-label" for="ship-postal">Code postal <span class="text-danger">*</span></label>
-                <input type="text" name="postal_code" id="ship-postal" class="form-control" required>
+              <div id="delivery-fields">
+                <label class="form-label">Adresse de livraison <span class="text-danger">*</span></label>
+                <input type="text" name="address" id="address-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?>>
+
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <label class="form-label">Pays <span class="text-danger">*</span></label>
+                    <select name="country" id="ship-country" class="form-select" required data-shipping-country>
+                      <option value="">Choisir un pays</option>
+                      <?php foreach ($supportedCountries as $supportedCountry): ?>
+                        <option value="<?= e($supportedCountry) ?>"><?= e($supportedCountry) ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label">Ville <span class="text-danger">*</span></label>
+                    <input type="text" name="city" id="ship-city" class="form-control" <?= empty($addresses) ? 'required' : '' ?>>
+                  </div>
+                </div>
+
+                <!-- Code postal : utilisé pour l'adresse de livraison. -->
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <label class="form-label" for="ship-postal">Code postal <span class="text-danger">*</span></label>
+                    <input type="text" name="postal_code" id="ship-postal" class="form-control" required>
+                  </div>
+                </div>
               </div>
-            </div>
           </div>
 
           <!-- Mode de paiement choisi DANS le panier : il remplace l'ancien
@@ -305,7 +339,7 @@ require __DIR__ . '/includes/site-header.php';
               <option value="">Choisis ton mode de paiement…</option>
               <?php foreach (zm_payment_methods() as $slug => $method): ?>
                 <option value="<?= e($slug) ?>"<?= ($_SESSION['payment_method'] ?? '') === $slug ? ' selected' : '' ?>>
-                  <?= e($method['label']) ?> — <?= e($method['hint']) ?>
+                  <?= e($method['label']) ?>
                 </option>
               <?php endforeach; ?>
             </select>
@@ -502,12 +536,38 @@ require __DIR__ . '/includes/site-header.php';
           initAddressAutocomplete('address-input');
         }
 
+        /* Retrait en main propre : les champs de livraison disparaissent.
+
+           1. `required` retiré sur ces champs — sinon le navigateur
+              bloquerait l'envoi sur un champ invisible, avec un message
+              « Veuillez remplir ce champ » qui pointe dans le vide ;
+           2. le bloc #delivery-fields (adresse, pays, ville, code postal)
+              est masqué : inutile de demander une adresse pour un retrait
+              en boutique ;
+           3. un message d'explication prend sa place, pour que la disparition
+              des champs soit comprise et non subie.
+
+           On ne touche PAS à #address-form ni à #address-delivery-section :
+           ils contiennent le nom, l'email et le téléphone, que la boutique
+           doit toujours avoir pour joindre le client, et le sélecteur
+           d'adresse enregistrée qui reste un raccourci utile si le client
+           décoche « Retrait ».
+
+           Les valeurs saisies ne sont jamais effacées : au décochage, tout
+           est encore là, et le serveur reçoit un formulaire cohérent dans
+           les deux cas. */
         function updatePickupFieldRequirements() {
           const pickup = document.getElementById('pickup')?.checked || false;
           ['address-input', 'ship-city', 'ship-postal', 'ship-country'].forEach(id => {
             const field = document.getElementById(id);
             if (field) field.required = !pickup;
           });
+
+          const deliveryFields = document.getElementById('delivery-fields');
+          if (deliveryFields) deliveryFields.classList.toggle('is-hidden', pickup);
+
+          const pickupNotice = document.getElementById('pickup-notice');
+          if (pickupNotice) pickupNotice.classList.toggle('is-hidden', !pickup);
         }
 
         document.getElementById('ship-country')?.addEventListener('change', refreshShippingEstimate);

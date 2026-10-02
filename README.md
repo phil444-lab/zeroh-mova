@@ -14,7 +14,9 @@ Stack : **PHP 8 + MySQL/MariaDB**, **Bootstrap 5** (+ effets AOS / animations), 
 - [Prérequis](#prérequis)
 - [Installation en local](#installation-en-local)
 - [Compte admin par défaut](#compte-admin-par-défaut)
+- [Avant la mise en ligne : checklist sécurité](#avant-la-mise-en-ligne--checklist-sécurité)
 - [Configurer Stripe](#configurer-stripe)
+- [Polices : pourquoi elles sont dans le projet](#polices--pourquoi-elles-sont-dans-le-projet)
 - [Commande : récapitulatif + messagerie Instagram](#commande--récapitulatif--messagerie-instagram)
 - [Structure du projet](#structure-du-projet)
 - [Améliorations possibles](#améliorations-possibles)
@@ -147,6 +149,68 @@ Puis ouvrir **http://localhost:8000**
 - Mot de passe : `ZerohMova2026!`
 
 **À changer dès que possible** (table `admin_users`, avec un hash généré via `password_hash()`).
+
+---
+
+## Avant la mise en ligne : checklist sécurité
+
+Ces points sont **déjà en place dans le code**. La checklist sert surtout à ne
+pas les défaire en répétant le déploiement.
+
+### 1. Passer `APP_ENV` en production
+
+Dans `includes/config.php` :
+
+```php
+define('APP_ENV', 'production');   // au lieu de 'local'
+```
+
+Avec `local`, `display_errors` vaut `1` : un simple warning afficherait à
+n'importe quel visiteur le chemin des fichiers, la requête SQL fautive et les
+valeurs de `config.php` (**clé secrète Stripe, mot de passe SMTP**). En
+`production` les erreurs ne sont plus affichées mais restent dans le log
+serveur (`error_log`), ce qui suffit à les diagnostiquer.
+
+### 2. Ne jamais versionner `config.php`
+
+Le fichier contient tous les secrets. Seul `config.example.php` est versionné.
+Vérifie que `.gitignore` contient bien `includes/config.php`, et que
+`includes/` n'est pas servi en écriture.
+
+### 3. Régénérer les identifiants par défaut
+
+- mot de passe admin : `ZerohMova2026!` (table `admin_users`)
+- clés Stripe / FedaPay de **test** dans `config.php` (`sk_test_…`,
+  `sk_sandbox_…`) : à remplacer par les clés `live` au moment du passage en
+  production, sinon aucun paiement réel ne sera possible.
+
+### 4. HTTPS obligatoire
+
+Le mot de passe client transite dans le POST de connexion. Sans HTTPS, il est
+en clair sur le réseau — comme le cookie de session, qui est ce qui protège
+l'accès au compte et au panier.
+
+### 5. Rotation des sessions
+
+`zm_login_session_regenerate()` (dans `includes/functions.php`) change l'ID de
+session à chaque connexion client, connexion admin et inscription. **Ne pas la
+supprimer** : sans elle, un attaquant qui fixe à l'avance un identifiant de
+session pourrait réutiliser cet identifiant après la connexion de la victime
+et se retrouver connecté à son compte (*session fixation*).
+
+Elle reporte volontairement le panier, le jeton CSRF et le message
+d'inscription, pour qu'aucune de ces données ne soit perdue à la connexion.
+
+### 6. Points protégés, pour ne pas les « simplifier » par erreur
+
+| Point | Protection |
+|---|---|
+| Tous les POST (admin, compte, panier, coupons) | `csrf_verify()` |
+| `api/cart_add.php` (appelé en `fetch`) | `csrf_verify()` via `window.ZM_CSRF` |
+| `commande-recap.php` | numéro de commande **devinable** →Ownership vérifié (session ou client connecté) |
+| `webhooks/stripe.php`, `webhooks/fedapay.php` | signature fournisseur, pas de CSRF (le navigateur n'y joue pas) |
+| Requêtes SQL | `prepare()` + paramètres liés partout, `ATTR_EMULATE_PREPARES = false` |
+| Affichage | `e()` (= `htmlspecialchars`) sur toute donnée affichée |
 
 ---
 
@@ -294,9 +358,10 @@ pour qui préfère régler par carte (Stripe) ou Mobile Money (FedaPay).
 ### Modes de paiement disponibles
 
 Définis dans `includes/paiement.php` (`zm_payment_methods()`), donc modifiables
-à un seul endroit : `carte`, `wero`, `mobile_money`, `apple_pay`, `google_pay`,
+à un seul endroit : `wero`, `mobile_money`, `apple_pay`, `google_pay`,
 `paypal`, `virement`, `especes`. Le slug est **validé côté serveur** — le
-navigateur ne peut pas imposer un libellé arbitraire.
+navigateur ne peut pas imposer un libellé arbitraire. Seuls des noms courts
+sont affichés, sans descriptif.
 
 ### Configurer le compte Instagram et les notifications
 
@@ -341,8 +406,8 @@ la commande est dans l'admin et vous êtes prévenu.
 
 | Statut | Signification |
 |---|---|
-| `pending_payment` | Commande fantôme du récapitulatif, pas encore validée. Supprimée si le client revient au panier, annulée après `ORDER_EXPIRY_HOURS`. |
-| `pending_confirmation` | **Commande validée, à régler.** Volontairement exclue de l'expiration automatique (le règlement se fait en direct avec la boutique). |
+| `pending_payment` | Commande fantôme du récapitulatif, pas encore validée — affichée « En attente de validation ». Supprimée si le client revient au panier, annulée après `ORDER_EXPIRY_HOURS`. |
+| `pending_confirmation` | **Commande validée, à régler** — affichée « En attente de paiement ». Volontairement exclue de l'expiration automatique (le règlement se fait en direct avec la boutique). |
 | `paid` → `processing` → `shipped` → `delivered` | Flux normal, piloté par l'admin. |
 
 Le règlement est suivi **exclusivement côté admin** (Admin → Commandes → statut) :
@@ -377,15 +442,74 @@ zeroh-mova/
 │   │                      #   client Stripe, client FedaPay, envoi des e-mails
 ├── assets/
 │   ├── css/               # style.css (site public), admin.css (back-office)
+│   ├── fonts/             # polices auto-hébergées (.woff2 + @font-face générés)
 │   ├── js/                # main.js (panier)
 │   ├── images/
 │   └── videos/            # vidéo de fond du Hero
+├── build-fonts.ps1        # régénère assets/fonts/ (à lancer seulement pour
+│                         #   mettre à jour une police)
 └── database/
     ├── schema.sql          # schéma complet pour une installation neuve
     ├── migrate.php         # runner CLI des migrations : php database/migrate.php
     ├── migration_*.sql     # migrations incrémentales (auto-détectées par migrate.php)
     └── (traçage : table schema_migrations créée en base par le runner)
 ```
+
+---
+
+## Polices : pourquoi elles sont dans le projet
+
+Les polices ne sont **pas** chargées depuis `fonts.googleapis.com`. Elles sont
+dans `assets/fonts/` et référencées par `assets/fonts/fonts.css` (site) et
+`assets/fonts/fonts-admin.css` (admin).
+
+**Le problème corrigé.** Avec le CDN Google, le navigateur devait faire trois
+allers-retours réseau *séquentiels* :
+
+1. télécharger le CSS de Google (`fonts.googleapis.com/css2?...`) ;
+2. **parsing ce CSS** pour seulement alors découvrir les URL des `.woff2` ;
+3. télécharger les `.woff2`.
+
+Entre l'étape 1 et l'étape 3, le navigateur a déjà de quoi peindre la page.
+Avec `font-display: swap`, il peignait donc le texte en **police de secours**,
+puis repeignait tout en Space Grotesk quand la vraie police arrivait. C'est
+exactement la fraction de seconde que tu voyais.
+
+**La correction.** Les URL des `.woff2` étant connues dès le HTML grâce au
+`<link rel="preload" as="font">`, le téléchargement démarre **en parallèle**
+de la page : la police est en place avant le premier rendu.
+
+```html
+<link rel="preload" href=".../SpaceGrotesk-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href=".../assets/fonts/fonts.css?v=1">
+```
+
+Seul le subset `latin` est préchargé ; le subset `latin-ext` (caractères
+accentués) charge ensuite si besoin. `assets/fonts/.htaccess` met les
+`.woff2` en cache 1 an (`immutable`).
+
+### Régénérer les polices
+
+Uniquement pour **mettre à jour** une police (changer de version, ajouter une
+graisse) :
+
+```powershell
+# site public : Space Grotesk + Gravitas One
+powershell -ExecutionPolicy Bypass -File .\build-fonts.ps1 -Profil site
+
+# back-office : Inter + Bebas Neue
+powershell -ExecutionPolicy Bypass -File .\build-fonts.ps1 -Profil admin
+```
+
+Le script télécharge les `.woff2`, **ne garde que les subsets `latin` et
+`latin-ext`**, déduplique les polices variables (Inter = un seul fichier) et
+écrit le CSS en UTF-8 sans BOM. Penser à incrémenter le `?v=` dans
+`site-header.php`, `layout-header.php` et `admin/login.php` après une
+régénération, sinon le navigateur garde l'ancien CSS en cache.
+
+**Si tu changes de police**, pense aussi à vérifier la pile de repli : elle est
+dans `style.css` (`body`, titres) et `admin.css` (`body`). Elle utilise
+`system-ui` pour que le texte de secours reste proche en proportions.
 
 ---
 

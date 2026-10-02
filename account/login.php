@@ -17,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $customer = $stmt->fetch();
 
     if ($customer && password_verify($password, $customer['password_hash'])) {
+        zm_login_session_regenerate();
         $_SESSION['customer_id'] = (int) $customer['id'];
         redirect(BASE_URL . '/index.php');
     } else {

@@ -4,9 +4,58 @@
 // Fallback racine : les chemins relatifs casserait depuis des sous-dossiers
 // (ex. /account/dashboard.php).
 window.ZM_BASE_URL = window.ZM_BASE_URL || '/';
+// Jeton CSRF injecté par site-footer.php (window.ZM_CSRF), pour les fetch().
+window.ZM_CSRF = window.ZM_CSRF || '';
 
-console.log('[ZEROH MOVA] main.js chargé');
 document.addEventListener('DOMContentLoaded', function () {
+
+  // -------------------------------------------------------------------
+  // Bouton « en cours d'envoi » sur les formulaires qui naviguent
+  // -------------------------------------------------------------------
+  // « Envoyer le message », « Passer commande », « Valider ma commande »…
+  // : le navigateur part vers le serveur, qui peut mettre une seconde à
+  // répondre. Sans retour visuel, le bouton ne bouge pas et l'utilisateur
+  // reclique (donc en double). On ajoute donc un état « chargement »
+  // au bouton qui a déclenché l'envoi.
+  //
+  // Volontairement minimal : UNE classe CSS (`.zm-btn-loading`, anneau
+  // déjà défini en CSS) et rien d'autre : pas de HTML reconstruit, pas de
+  // minuterie, pas de blocage du thread. Le libellé reste affiché, donc
+  // le bouton ne change pas de largeur et ne saute pas sous le curseur.
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || form.tagName !== 'FORM') return;
+
+    // Formulaires gérés en AJAX (recherche de commande, quantité) : ils
+    // appellent preventDefault(), le navigateur ne navigue pas, donc
+    // aucune attente visible — l'anneau serait trompeur. Ce listener est
+    // en phase de bulle, donc après le leur : defaultPrevented est à jour.
+    if (e.defaultPrevented) return;
+    // Formulaires envoyés par un autre mécanisme (upload, cible parente).
+    if (form.target && form.target !== '_self') return;
+
+    // Le bouton réellement cliqué (e.submitter) plutôt que le premier
+    // trouvé dans le formulaire : un formulaire peut en contenir plusieurs.
+    var btn = e.submitter
+      || form.querySelector('button[type="submit"], input[type="submit"]');
+    // `data-zm-no-loading` permet de désactiver l'effet au cas par cas.
+    if (!btn || btn.dataset.zmNoLoading !== undefined) return;
+
+    // Une seule classe : c'est `.zm-btn-loading` qui pose `pointer-events:
+    // none` (anti double-clic), l'opacité et l'anneau.
+    btn.classList.add('zm-btn-loading');
+  });
+
+  // Retour arrière depuis le cache du navigateur (« pageshow » avec
+  // persisted) : la page est restaurée à l'identique, mais le bouton est
+  // resté en état « chargement ». On le remet à l'état normal.
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    document.querySelectorAll('.zm-btn-loading').forEach(function (btn) {
+      btn.classList.remove('zm-btn-loading');
+    });
+  });
+
   var toggle = document.getElementById('navToggle');
   var nav = document.getElementById('mainNav');
   if (toggle && nav) {
@@ -58,7 +107,10 @@ document.addEventListener('DOMContentLoaded', function () {
         fetch(window.ZM_BASE_URL + 'api/cart_add.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: 'product_id=' + encodeURIComponent(productId) + '&size=' + encodeURIComponent(selectedSize) + '&qty=' + qty
+          body: 'product_id=' + encodeURIComponent(productId)
+            + '&size=' + encodeURIComponent(selectedSize)
+            + '&qty=' + qty
+            + '&csrf_token=' + encodeURIComponent(window.ZM_CSRF)
         })
           .then(function (r) { return r.json(); })
           .then(function (data) {
@@ -78,7 +130,21 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
 
+  // Boutons quantité du panier.
+
+  // Deux ralentissements corrigés ici :
+  // 1. enchaînement rapide des clics : chaque appel HTTP partait, les
+  //    réponses pouvaient se chevaucher et revenir dans le désordre
+  //    (quantité affichée fausse). On n'envoie plus la requête tant que la
+  //    précédente n'est pas terminée, et on rejoue le clic après ;
+  // 2. l'utilisateur n'avait AUCUN retour pendant l'aller-retour réseau
+  //    (bouton qui ne bougeait pas). La nouvelle quantité s'affiche
+  //    immédiatement et le bouton passe en « en cours », puis on confirme
+  //    (ou on restaure la valeur réelle) quand le serveur répond.
   document.querySelectorAll('.zm-qty-btn').forEach(function (btn) {
+    var busy = false;   // une requête en cours ?
+    var again = false;  // un clic est arrivé pendant la requête
+
     btn.addEventListener('click', function () {
       var form = btn.closest('form.zm-qty-form');
       if (!form) return;
@@ -95,13 +161,35 @@ document.addEventListener('DOMContentLoaded', function () {
       if (next > 20) next = 20;
       if (next === current) return;
 
+      // Retour visuel immédiat : la quantité affichée change tout de suite,
+      // sans attendre l'aller-retour réseau.
+      if (qtyEl) qtyEl.textContent = next;
+      btn.classList.add('zm-busy');
+
+      // Requête encore en vol : on ne la relance pas en parallèle (les
+      // réponses pourraient revenir dans le désordre), on note qu'il
+      // faudra renvoyer la nouvelle valeur une fois la première revenue.
+      if (busy) { again = true; return; }
+      send();
+    });
+
+    function send() {
+      var form = btn.closest('form.zm-qty-form');
+      var csrfInput = form.querySelector('input[name="csrf_token"]');
+      var keyInput = form.querySelector('input[name="key"]');
+      var qtyEl = form.querySelector('.zm-qty-value');
+      // La valeur affichée EST la valeur demandée : elle a déjà été mise à
+      // jour au clic, on n'a plus qu'à la renvoyer.
+      var target = qtyEl ? parseInt(qtyEl.textContent, 10) : 0;
+
       var formData = new URLSearchParams();
       formData.set('csrf_token', csrfInput.value);
       formData.set('key', keyInput.value);
-      formData.set('qty', next);
+      formData.set('qty', target);
       var country = document.getElementById('ship-country');
       if (country) formData.set('country', country.value);
 
+      busy = true;
       fetch(window.ZM_BASE_URL + 'api/cart_update.php', {
         method: 'POST',
         headers: {
@@ -112,7 +200,12 @@ document.addEventListener('DOMContentLoaded', function () {
       })
         .then(function (r) { return r.json(); })
         .then(function (res) {
+          // Quelle que soit la réponse, on recale l'affichage sur ce que le
+          // serveur a réellement enregistré (bornes 0-20, suppression…),
+          // pour ne jamais laisser une valeur optimiste divergente.
+          if (qtyEl && typeof res.qty !== 'undefined') qtyEl.textContent = res.qty;
           if (!res.ok) return;
+
           updateCartCount(res.count);
 
           var item = form.closest('.zm-cart-item');
@@ -122,14 +215,20 @@ document.addEventListener('DOMContentLoaded', function () {
             var remaining = document.querySelectorAll('.zm-cart-item').length;
             if (remaining === 0) { window.location.reload(); return; }
           } else {
-            if (qtyEl) qtyEl.textContent = res.qty;
             var lineTotalEl = document.getElementById('line-subtotal-' + keyInput.value);
             if (lineTotalEl) lineTotalEl.textContent = formatPrice(res.line_subtotal);
           }
           updateSummary(res);
         })
-        .catch(function () { window.location.reload(); });
-    });
+        .catch(function () { window.location.reload(); })
+        .then(function () {
+          busy = false;
+          btn.classList.remove('zm-busy');
+          // Un clic a été fait pendant l'appel : la valeur affichée a
+          // changé, on la renvoie maintenant.
+          if (again) { again = false; send(); }
+        });
+    }
   });
 });
 
@@ -209,7 +308,7 @@ function showToast(message, type) {
 
   console.log('[ZEROH MOVA] toast affiché :', type, '-', message);
 
-  // Disparition automatique
+  // Disparition automatique.
   setTimeout(function () {
     if (container.contains(toast)) container.removeChild(toast);
   }, 2600);

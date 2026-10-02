@@ -20,17 +20,35 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
 <title><?= e($titre_page ?? $nom_boutique) ?></title>
 <meta name="description" content="ZEROH MOVA — zéro excuse, zéro doute, juste du mouvement vers l'avant.">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Gravitas+One&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<!-- Les polices sont auto-hebergees (voir build-fonts.ps1) et NON plus
+     servies par fonts.googleapis.com. Raison : le navigateur devait
+     telecharger le CSS de Google, puis decouvrir les URL des .woff2, puis
+     les telecharger. Le texte s'affichait donc une premiere fois en police
+     de secours avant d'etre repeint : c'etait le clignotement visible.
+     En local, le navigateur connait l'URL du .woff2 immediatement.
+     Les <link rel="preload"> demarrent ces telechargements EN MEME TEMPS que
+     la page, donc la police est en place avant le premier rendu.
+     Seul le subset "latin" est precharge : le subset "latin-ext" ne sert
+     qu'aux caracteres accentues et peut charger apres coup. -->
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/SpaceGrotesk-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/SpaceGrotesk-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/SpaceGrotesk-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/SpaceGrotesk-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/GravitasOne-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/fonts/fonts.css?v=1">
+
+<!-- Connexion anticipée aux 2 CDN utilisés par TOUTES les pages (Bootstrap,
+     Bootstrap Icons, AOS). Sans cela, le navigateur découvre l'hôte au
+     moment de parser le <link>, ce qui allonge le premier rendu : on
+     ouvre le canal réseau pendant qu'il télécharge encore les polices. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=41">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=44">
 <link rel="icon" href="<?= BASE_URL ?>/assets/images/logo.jpeg">
 <?php if (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== 'REMPLACE_MOI'): ?>
 <script src="https://maps.googleapis.com/maps/api/js?key=<?= htmlspecialchars(GOOGLE_MAPS_API_KEY, ENT_QUOTES) ?>&libraries=places&language=fr"></script>

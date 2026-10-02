@@ -9,8 +9,13 @@ $lowStockCount = count_low_stock_items();
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= e($titre_page ?? 'Admin — ' . SITE_NOM) ?></title>
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- Polices auto-hebergees (voir build-fonts.ps1) : plus de CDN Google, donc
+     pas de second aller-retour reseau pour decouvrir les .woff2, et le
+     preload les demarre en meme temps que la page. Sans cela, le texte
+     s'affichait en police de secours puis etait repeint. -->
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/Inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/BebasNeue-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/fonts/fonts-admin.css?v=1">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/admin.css?v=5">

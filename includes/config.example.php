@@ -75,8 +75,22 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// --- Erreurs (désactiver display_errors en production) ---
+// --- Erreurs ---
+// En LOCAL : on affiche tout, pour voir immédiatement un warning ou une
+// erreur durante le développement.
+//
+// En PRODUCTION : display_errors DOIT valoir '0'. Avec '1', un simple
+// warning afficherait le chemin des fichiers, une requête SQL et surtout le
+// contenu de config.php (clé secrète Stripe, mot de passe SMTP) directement
+// dans la page vue par n'importe quel visiteur. Les erreurs restent
+// enregistrées dans le log du serveur (error_log), ce qui suffit à les
+// diagnostiquer sans les exposer.
+define('APP_ENV', getenv('APP_ENV') ?: 'local');   // 'local' | 'production'
+
 error_reporting(E_ALL);
-ini_set('display_errors', '1');
+ini_set('display_errors', APP_ENV === 'production' ? '0' : '1');
+ini_set('log_errors', '1');
+// Les chemins de fichiers ne doivent pas apparaître dans les réponses.
+ini_set('html_errors', '0');
 
 date_default_timezone_set('Europe/Paris');

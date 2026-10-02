@@ -76,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
                 }
 
                 $pdo->commit();
+                zm_login_session_regenerate();
                 $_SESSION['customer_id'] = $customer_id;
                 redirect(BASE_URL . '/index.php');
             } catch (Throwable $e) {

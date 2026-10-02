@@ -36,7 +36,7 @@
   --bs-border-color: var(--zm-border);
 }
 
-body { font-family: 'Space Grotesk', 'Inter', sans-serif; }
+body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
 
@@ -247,6 +247,22 @@ a { text-decoration: none; }
 
 .chart-wrap { position: relative; height: 300px; }
 .chart-wrap-sm { position: relative; height: 220px; }
+
+/* Message affiché à la place d'un graphique sans donnée.
+   Un graphique « tout à zéro » ou une anneau vide n'apprend rien au
+   responsable : mieux vaut une phrase explicite. */
+.zm-chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 220px;
+  margin: 0;
+  color: var(--zm-text-subtle);
+  font-size: 0.88rem;
+  text-align: center;
+}
+.zm-chart-empty i { font-size: 1.2rem; opacity: 0.6; }
 
 /* ---------------- Tables ---------------- */
 

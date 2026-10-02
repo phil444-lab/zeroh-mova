@@ -15,11 +15,21 @@ $pendingMigrations = migrations_pending();
 
 $recentOrders = $pdo->query('SELECT * FROM orders ORDER BY created_at DESC LIMIT 8')->fetchAll();
 
+// Données du graphique « commandes par statut ».
+// La liste des statuts vient de zm_order_status_list() (source unique, partagée
+// avec zm_status_color()) : plus de tableau codé en dur ici, donc plus de
+// risque d'oublier un statut — le graphique avait 6 couleurs pour 7 statuts,
+// la dernière s'affichait sans couleur et restait noire.
 $statusLabels = [];
 $statusValues = [];
-foreach (['pending_payment','pending_confirmation','paid','processing','shipped','delivered','cancelled'] as $s) {
+$statusColors = [];
+$statusTotal = 0;
+foreach (zm_order_status_list() as $s) {
+    $nb = (int) ($statusChart[$s] ?? 0);
     $statusLabels[] = libelle_statut($s);
-    $statusValues[] = $statusChart[$s] ?? 0;
+    $statusValues[] = $nb;
+    $statusColors[] = zm_status_color($s);
+    $statusTotal += $nb;
 }
 
 require __DIR__ . '/includes/layout-header.php';
@@ -85,13 +95,19 @@ require __DIR__ . '/includes/layout-header.php';
   <div class="col-lg-8">
     <div class="panel">
       <div class="panel-title">Chiffre d'affaires (30 derniers jours)</div>
-      <div class="chart-wrap"><canvas id="revenueChart"></canvas></div>
+      <div class="chart-wrap"><canvas id="revenueChart" role="img"
+        aria-label="Évolution du chiffre d'affaires payé sur les 30 derniers jours"></canvas></div>
     </div>
   </div>
   <div class="col-lg-4">
     <div class="panel h-100">
       <div class="panel-title">Commandes par statut</div>
-      <div class="chart-wrap-sm"><canvas id="statusChart"></canvas></div>
+      <?php if ($statusTotal > 0): ?>
+        <div class="chart-wrap-sm"><canvas id="statusChart" role="img"
+          aria-label="Répartition des commandes par statut"></canvas></div>
+      <?php else: ?>
+        <p class="zm-chart-empty"><i class="bi bi-pie-chart"></i> Aucune commande pour le moment.</p>
+      <?php endif; ?>
     </div>
   </div>
 </div>
@@ -100,13 +116,19 @@ require __DIR__ . '/includes/layout-header.php';
   <div class="col-lg-5">
     <div class="panel">
       <div class="panel-title">Top produits (quantité vendue)</div>
-      <div class="chart-wrap-sm"><canvas id="topProductsChart"></canvas></div>
+      <?php if (!empty($topProducts)): ?>
+        <div class="chart-wrap-sm"><canvas id="topProductsChart" role="img"
+          aria-label="Produits les plus vendus"></canvas></div>
+      <?php else: ?>
+        <p class="zm-chart-empty"><i class="bi bi-bar-chart"></i> Aucune vente payée pour le moment.</p>
+      <?php endif; ?>
     </div>
   </div>
   <div class="col-lg-7">
     <div class="panel h-100">
       <div class="panel-title">Répartition des coûts</div>
-      <div class="chart-wrap-sm"><canvas id="costsChart"></canvas></div>
+      <div class="chart-wrap-sm"><canvas id="costsChart" role="img"
+        aria-label="Répartition des coûts et bénéfice net"></canvas></div>
     </div>
   </div>
 </div>
@@ -136,88 +158,164 @@ require __DIR__ . '/includes/layout-header.php';
 </div>
 
 <script>
-function zmVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+/* Initialisation des graphiques du tableau de bord.
+ *
+ * Chart.js est chargé par includes/layout-footer.php, include() APRÈS ce
+ * bloc dans le flux HTML. Or un <script> inline est exécuté dès son parsing :
+ * `Chart` était donc undefined au moment du `new Chart(...)`, et AUCUN
+ * graphique ne s'affichait (le reste du tableau de bord, lui, restait
+ * normal — d'où l'impression que « les chiffres marchent, pas les
+ * graphiques »).
+ *
+ * On attend donc `window.load` : à ce stade Chart.js est forcément chargé.
+ * Le test `typeof` évite en plus de casser la page si le CDN est injoignable
+ * (hors-ligne, bloque) : les KPI en texte restent alors lisibles.
+ */
+function zmVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
 
-Chart.defaults.color = zmVar('--zm-grey');
-Chart.defaults.borderColor = zmVar('--zm-border');
-Chart.defaults.font.family = "'Inter', sans-serif";
+function zmEuro(v) {
+  return Number(v).toLocaleString('fr-FR', {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  }) + ' €';
+}
 
-const zmOrange = zmVar('--zm-orange');
-const zmPanel = zmVar('--zm-panel');
-
-new Chart(document.getElementById('revenueChart'), {
-  type: 'line',
-  data: {
-    labels: <?= json_encode($revenueChart['labels']) ?>,
-    datasets: [{
-      label: 'CA (€)',
-      data: <?= json_encode($revenueChart['values']) ?>,
-      borderColor: zmOrange,
-      backgroundColor: 'rgba(255,106,0,0.12)',
-      fill: true,
-      tension: 0.35,
-      pointRadius: 2,
-    }]
-  },
-  options: {
-    responsive: true, maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
-    scales: { y: { beginAtZero: true } }
+function zmInitCharts() {
+  if (typeof Chart === 'undefined') {
+    console.error('[ZEROH MOVA] Chart.js non chargé (CDN inaccessible ?) : graphiques désactivés.');
+    return;
   }
-});
 
-new Chart(document.getElementById('statusChart'), {
-  type: 'doughnut',
-  data: {
-    labels: <?= json_encode($statusLabels) ?>,
-    datasets: [{
-      data: <?= json_encode($statusValues) ?>,
-      backgroundColor: ['#b8860b','#1565c0','#7a2ff5','#009688','#2ea043','#dc3545'],
-      borderColor: zmPanel,
-      borderWidth: 2,
-    }]
-  },
-  options: {
-    responsive: true, maintainAspectRatio: false,
-    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } } }
-  }
-});
+  Chart.defaults.color = zmVar('--zm-grey');
+  Chart.defaults.borderColor = zmVar('--zm-border');
+  Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
 
-new Chart(document.getElementById('topProductsChart'), {
-  type: 'bar',
-  data: {
-    labels: <?= json_encode(array_column($topProducts, 'product_name')) ?>,
-    datasets: [{
-      label: 'Quantité vendue',
-      data: <?= json_encode(array_map('intval', array_column($topProducts, 'qty'))) ?>,
-      backgroundColor: zmOrange,
-      borderRadius: 4,
-    }]
-  },
-  options: {
-    indexAxis: 'y',
-    responsive: true, maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
-    scales: { x: { beginAtZero: true } }
-  }
-});
+  const zmOrange = zmVar('--zm-orange');
+  const zmPanel = zmVar('--zm-panel');
 
-new Chart(document.getElementById('costsChart'), {
-  type: 'bar',
-  data: {
-    labels: ['Coût marchandises', 'Achats fournisseurs', 'Dépenses', 'Bénéfice net'],
-    datasets: [{
-      data: [<?= (float) $totals['cogs'] ?>, <?= (float) $totals['purchase_costs'] ?>, <?= (float) $totals['expenses_total'] ?>, <?= (float) $totals['net_profit'] ?>],
-      backgroundColor: ['#dc3545', '#b8860b', '#6a5acd', '#2ea043'],
-      borderRadius: 4,
-    }]
-  },
-  options: {
-    responsive: true, maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
-    scales: { y: { beginAtZero: true } }
-  }
-});
+  // Un <canvas> absent ne doit pas empêcher les graphiques suivants de
+  // s'afficher : c'est le cas quand le panneau affiche un message « aucune
+  // donnée » (voir .zm-chart-empty) au lieu du graphique.
+  const mount = function (id, config) {
+    const canvas = document.getElementById(id);
+    return canvas ? new Chart(canvas, config) : null;
+  };
+
+  // Chiffre d'affaires sur 30 jours
+  mount('revenueChart', {
+    type: 'line',
+    data: {
+      labels: <?= json_encode($revenueChart['labels']) ?>,
+      datasets: [{
+        label: 'CA (€)',
+        data: <?= json_encode($revenueChart['values']) ?>,
+        borderColor: zmOrange,
+        backgroundColor: 'rgba(255,106,0,0.12)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 2,
+        pointHoverRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: function (c) { return 'CA : ' + zmEuro(c.parsed.y); } } }
+      },
+      scales: { y: { beginAtZero: true, ticks: { callback: function (v) { return zmEuro(v); } } } }
+    }
+  });
+
+  // Commandes par statut.
+  // Les couleurs reprennent celles des badges du tableau des commandes
+  // (voir zM_status_color() côté PHP) : un statut garde la même couleur
+  // d'une page à l'autre, ce qui évite de réapprendre la légende.
+  mount('statusChart', {
+    type: 'doughnut',
+    data: {
+      labels: <?= json_encode($statusLabels) ?>,
+      datasets: [{
+        data: <?= json_encode($statusValues) ?>,
+        backgroundColor: <?= json_encode($statusColors) ?>,
+        borderColor: zmPanel,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { boxWidth: 12, font: { size: 10 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: function (c) {
+              const total = <?= (int) $statusTotal ?>;
+              const part = total > 0 ? Math.round((c.parsed / total) * 100) : 0;
+              return c.label + ' : ' + c.parsed + ' (' + part + ' %)';
+            }
+          }
+        }
+      }
+    }
+  });
+
+  // Top produits (quantité vendue)
+  mount('topProductsChart', {
+    type: 'bar',
+    data: {
+      labels: <?= json_encode(array_column($topProducts, 'product_name')) ?>,
+      datasets: [{
+        label: 'Quantité vendue',
+        data: <?= json_encode(array_map('intval', array_column($topProducts, 'qty'))) ?>,
+        backgroundColor: zmOrange,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      // `precision: 0` : sans ça, l'axe propose des fractions de pièce
+      // (« 2,5 articles »), ce qui n'a pas de sens pour un nombre d'unités.
+      scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+
+  // Répartition des coûts.
+  // Pas de `beginAtZero` ici : le bénéfice peut être NÉGATIF, et forcer
+  // l'axe à partir de 0 masquerait la perte (barre dessinée vers le haut alors
+  // que l'on perd de l'argent). La couleur du bénéfice suit son signe.
+  mount('costsChart', {
+    type: 'bar',
+    data: {
+      labels: ['Coût marchandises', 'Achats fournisseurs', 'Dépenses', 'Bénéfice net'],
+      datasets: [{
+        data: [<?= (float) $totals['cogs'] ?>, <?= (float) $totals['purchase_costs'] ?>, <?= (float) $totals['expenses_total'] ?>, <?= (float) $totals['net_profit'] ?>],
+        backgroundColor: ['#dc3545', '#b8860b', '#6a5acd', <?= $totals['net_profit'] >= 0 ? "'#2ea043'" : "'#f28b96'" ?>],
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: function (c) { return zmEuro(c.parsed.y); } } }
+      },
+      scales: { y: { ticks: { callback: function (v) { return zmEuro(v); } } } }
+    }
+  });
+}
+
+if (document.readyState === 'complete') {
+  zmInitCharts();
+} else {
+  window.addEventListener('load', zmInitCharts);
+}
 </script>
 
 <?php require __DIR__ . '/includes/layout-footer.php'; ?>

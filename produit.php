@@ -30,7 +30,11 @@ require __DIR__ . '/includes/site-header.php';
   <div class="row g-5">
     <div class="col-lg-6 zm-gallery" data-aos="fade-right" data-pdp-gallery>
       <?php foreach ($images as $img): ?>
-        <img src="<?= BASE_URL . '/' . e($img['path']) ?>" alt="<?= e($product['name']) ?>">
+        <!-- Seule la première photo est chargée en priorité (c'est celle
+             visible sans défiler) ; les suivantes attendent d'approcher de
+             l'écran, pour que la fiche s'affiche immédiatement. -->
+        <img src="<?= BASE_URL . '/' . e($img['path']) ?>" alt="<?= e($product['name']) ?>"
+             decoding="async" <?= $loop_index === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
       <?php endforeach; ?>
     </div>
     <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>" data-pdp-details>

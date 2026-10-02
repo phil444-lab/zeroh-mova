@@ -40,7 +40,10 @@
 }
 
 body {
-  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  /* Space Grotesk est auto-hebergee (assets/fonts/). Si elle echoue quand
+     meme a se charger, on tombe sur la police systeme : proche en
+     proportions, donc pas de reorganisation brutale du texte. */
+  font-family: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
   background: var(--zm-black);
   overflow-x: hidden;
 }
@@ -56,39 +59,76 @@ h1, h2, h3, h4, .display-1, .display-2, .display-3, .display-4 {
 
 a { transition: color 0.15s ease; }
 
-/* ---------------- Ambiance : blobs lumineux ---------------- */
+/* Retour immédiat au clic sur un lien : l'opacité baisse à l'instant du
+   clic. C'est le seul signal perçu avant que la page suivante ne réponde,
+   donc le clic ne « rate » jamais. */
+a:active { opacity: 0.7; }
 
+/* ---------------- Ambiance : blobs lumineux ----------------
+
+   Ces deux gros ronds colorés étaient dessinés avec un vrai
+   `filter: blur(90px)`. C'est très coûteux : le navigateur doit
+   recalculer un flou de 480 px sur toute la surface, à chaque image, alors
+   qu'ils sont en `position: fixed` — donc repeints en continu pendant le
+   défilement. Résultat : scroll saccadé et menu mobile qui rame.
+
+   Le dégradé radial fait exactement le même rendu (halo flou, dégradé
+   du centre vers la transparency) SANS filtre, donc sans coût de flou :
+   le navigateur n'a plus qu'à peindre un dégradé, opération gratuite. */
 .glow-blob {
   position: fixed;
   border-radius: 50%;
-  filter: blur(90px);
   z-index: 0;
   pointer-events: none;
+  /* Aucun filtre : le flou est « peint » dans le dégradé ci-dessous. */
+  will-change: auto;
 }
 
 .glow-blob-1 {
   width: 480px; height: 480px;
-  background: var(--zm-orange);
+  background: radial-gradient(circle closest-side,
+              rgba(255,106,0,1) 0%,
+              rgba(255,106,0,0.55) 35%,
+              rgba(255,106,0,0.18) 65%,
+              rgba(255,106,0,0) 100%);
   top: -120px; left: -140px;
   opacity: var(--zm-blob-opacity-1);
 }
 
 .glow-blob-2 {
   width: 420px; height: 420px;
-  background: #7a2ff5;
+  background: radial-gradient(circle closest-side,
+              rgba(122,47,245,1) 0%,
+              rgba(122,47,245,0.5) 38%,
+              rgba(122,47,245,0.16) 68%,
+              rgba(122,47,245,0) 100%);
   bottom: -160px; right: -120px;
   opacity: var(--zm-blob-opacity-2);
 }
 
 /* ---------------- Navbar ---------------- */
 
+/* `backdrop-filter` est coûteux : sur une barre en `position: fixed`, le
+   navigateur doit re-flouter tout ce qui passe dessous À CHAQUE image de
+   défilement. On le conserve sur desktop (c'est là que l'effet verre se
+   voit), on le remplace par un fond plus opaque sur mobile, où le même
+   effet coûtait cher pour un gain invisible. */
 .zm-navbar {
   background: var(--zm-navbar-bg);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--zm-border);
   padding-top: 12px;
   padding-bottom: 12px;
   z-index: 1050;
+}
+@media (max-width: 767.98px) {
+  .zm-navbar {
+    /* Fond opaque : pas de flou à recalculer pendant le scroll. */
+    background: var(--zm-black);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .zm-brand img {
@@ -110,20 +150,30 @@ a { transition: color 0.15s ease; }
   margin: 0 10px;
 }
 
+/* Soulignement du lien de menu.
+
+   On anime `transform: scaleX()` plutôt que `width` : la largeur force le
+   navigateur à recalculer la mise en page du lien à chaque image, alors
+   qu'une transformation est composée sur le GPU et ne coûte rien. Le
+   rendu est identique, la transition est donc réellement fluide.
+   `transform-origin: left` fait croître le trait depuis la gauche, comme
+   le faisait `width: 0 → 100%`. */
 .navbar-nav .nav-link::after {
   content: '';
   position: absolute;
   left: 0; bottom: 0;
-  width: 0; height: 2px;
+  width: 100%; height: 2px;
   background: var(--zm-orange);
-  transition: width 0.25s ease;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.2s ease;
 }
 
 .navbar-nav .nav-link:hover { color: var(--zm-white) !important; }
-.navbar-nav .nav-link:hover::after { width: 100%; }
+.navbar-nav .nav-link:hover::after { transform: scaleX(1); }
 
 .navbar-nav .nav-link.active { color: var(--zm-orange) !important; font-weight: 800; }
-.navbar-nav .nav-link.active::after { width: 100%; }
+.navbar-nav .nav-link.active::after { transform: scaleX(1); }
 
 .zm-navbar .navbar-toggler { border-color: var(--zm-border); }
 
@@ -171,7 +221,11 @@ a { transition: color 0.15s ease; }
   text-transform: uppercase;
   letter-spacing: 1px;
   border-radius: 6px;
-  transition: all 0.2s ease;
+  /* Liste explicite plutôt que `all` : le navigateur n'anime que ce qui
+     change réellement au survol, sans surveiller les autres propriétés. */
+  transition: transform 0.15s ease, box-shadow 0.25s ease,
+              background 0.25s ease, border-color 0.25s ease,
+              color 0.25s ease;
 }
 
 .btn-brand-outline:hover {
@@ -305,6 +359,14 @@ a { transition: color 0.15s ease; }
 .btn-close:focus-visible {
   transform: rotate(90deg);
   box-shadow: none;
+}
+
+/* Retour tactile au clic : le bouton s'enfonce franchement, et le retour est
+   quasi instantané (50 ms). Sans ça, sur mobile ou sur un bouton peu cliquable,
+   le clic donne l'impression que la page n'a rien reçu. */
+.btn:not(.btn-link):not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: 0.05s;
 }
 
 /* Respect du réglage système « réduire les animations ». */
@@ -507,7 +569,7 @@ a { transition: color 0.15s ease; }
 .zm-home blockquote,
 .zm-home .zm-signature,
 .zm-home .zm-featured-name {
-  font-family: 'Gravitas One', 'Space Grotesk', 'Inter', sans-serif;
+  font-family: 'Gravitas One', 'Space Grotesk', system-ui, sans-serif;
   /* Gravitas One n'existe qu'en graisse 400 : on évite le faux gras
      synthétique des font-weight 800/900 définis plus haut. */
   font-weight: 400;
@@ -670,7 +732,9 @@ a { transition: color 0.15s ease; }
   font-weight: 700;
   border-radius: 5px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  /* Idem : pas de `all`, seules les propriétés qui bougent sont animées. */
+  transition: border-color 0.15s ease, background 0.15s ease,
+              color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .size-btn:hover:not(:disabled) { border-color: var(--zm-orange); }
@@ -881,6 +945,167 @@ a { transition: color 0.15s ease; }
   transform: translate(-0.1px, -0.1px);
 }
 
+/* Bouton quantité pendant l'enregistrement de la nouvelle valeur : on
+   l'atténue pour signaler « en cours ». L'état est posé par main.js dès le
+   clic (retour immédiat) et retiré quand le serveur a répondu.
+
+   On ne désactive PAS le bouton (`pointer-events`) : les clics suivants
+   doivent continuer à être comptés, c'est main.js qui les met en file
+   d'attente et n'envoie qu'une requête à la fois. */
+.zm-qty-btn.btn.zm-busy { opacity: 0.45; }
+
+/* ---------------------------------------------------------------------
+   Bouton en cours d'envoi
+   ---------------------------------------------------------------------
+   Quand un formulaire part vers le serveur, la page met parfois une
+   seconde à répondre. Sans signal, le bouton ne bouge pas et l'utilisateur
+   clique une deuxième fois (donc en double). Ici le bouton passe en
+   « chargement » : libellé conservé, petit anneau qui tourne devant.
+
+   Volontairement minimaliste pour ne PAS coûter de fluidité :
+   - l'anneau est une bordure + une rotation (transform) : rien d'autre
+     n'est repeint, la rotation est composée par le GPU ;
+   - une seule animation CSS, sans JavaScript ni minuterie ;
+   - `width` figée à sa valeur mesurée : sans cela, le texte deviendrait
+     « Envoi… » et le bouton se resserrerait sous le curseur (saut de
+     mise en page, exactement ce qu'on cherche à éviter).
+   --------------------------------------------------------------------- */
+.zm-btn-loading {
+  position: relative;
+  /* Empêche le double-clic : le bouton ne reçoit plus les nouveaux clics. */
+  pointer-events: none;
+  cursor: progress;
+  /* Le contenu est estompé plutôt que masqué : le libellé reste lisible,
+     l'utilisateur sait ce qui est en train de partir. */
+  opacity: 0.75;
+}
+
+.zm-btn-loading .zm-btn-label { opacity: 0.55; }
+
+/* Anneau de chargement injecté en CSS (contenu mis en cache par le
+   navigateur : une seule image pour tous les boutons). */
+.zm-btn-loading::before {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.5em;
+  vertical-align: -0.125em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: zm-spin 0.7s linear infinite;
+}
+
+@keyframes zm-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Si l'utilisateur demande moins d'animations, on garde l'anneau visible
+   (c'est un indicateur d'état, pas une décoration) mais on le fige. */
+@media (prefers-reduced-motion: reduce) {
+  .zm-btn-loading::before {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.5;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Paire de boutons radio (panier : « Adresse sauvegardée » / « Autre adresse »)
+
+   Remplace un `.btn-group` de boutons à contour. Deux différences
+   assumées :
+   - ils sont ESPACÉS (gap) au lieu d'être fusionnés bord à bord comme le
+     fait Bootstrap, qui colle les bordures et ne laisse qu'une ligne entre
+     les deux ;
+   - AUCUNE bordure colorée (ni blanche au repos, ni orange à la
+     sélection). La sélection se lit au fond et à la couleur du texte, ce
+     qui évite deux traits de couleur qui se font face à 20 px.
+
+   Les libellés sont des `<label for>` : le focus clavier et le clic
+   restent gérés nativement par le navigateur via le `.btn-check` caché
+   (Bootstrap), on ne fait que le mettre en forme. */
+.zm-choice-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 1rem;
+}
+
+.zm-choice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 200px;
+  justify-content: center;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--zm-grey);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 12px 18px;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.2s ease, background 0.2s ease,
+              transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.zm-choice-btn:hover {
+  color: var(--zm-white);
+  background: var(--zm-overlay-soft);
+  transform: translateY(-1px);
+}
+
+.zm-choice-btn:active { transform: translateY(0); }
+
+/* Radio réellement sélectionné : le fond + le gras suffisent à le
+   distinguer, sans border-color. `.btn-check` est le input caché de
+   Bootstrap placé AVANT son `<label>` : le sélecteur frère `+` cible donc
+   directement le libellé. */
+.btn-check:checked + .zm-choice-btn {
+  color: var(--zm-white);
+  background: var(--zm-overlay-soft);
+  font-weight: 800;
+}
+
+/* Focus clavier : anneau discret, jamais un contour orange. */
+.btn-check:focus-visible + .zm-choice-btn {
+  outline: 2px solid var(--zm-white);
+  outline-offset: 2px;
+}
+
+.zm-choice-btn .bi { line-height: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .zm-choice-btn { transition: none; }
+  .zm-choice-btn:hover { transform: none; }
+}
+
+/* ---------------------------------------------------------------------
+   Retrait en main propre : masquage des champs de livraison
+   ---------------------------------------------------------------------
+   Le retrait se fait chez la boutique, il n'y a donc ni adresse, ni pays,
+   ni ville, ni code postal à saisir. Les champs restent dans le formulaire
+   (et restent envoyés au serveur) pour ne pas casser la validation : on les
+   masque visuellement, ce qui évite au client de saisir une adresse qui ne
+   sera pas utilisée. Au décochage, tout revient, valeurs comprises.
+
+   `.is-hidden` est une classe générique de masquage (comme celles de
+   Bootstrap), volontairement sans `!important` : le JS ne fait qu'ajouter /
+   retirer la classe, il n'écrit jamais de `style.display` sur ces blocs, donc
+   pas de conflit possible avec une éventuelle réinitialisation côté PHP. */
+#delivery-fields.is-hidden,
+#pickup-notice.is-hidden {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #delivery-fields { transition: none; }
+}
+
 .zm-cart-item .zm-cart-remove {
   margin-left: 10px;
 }
@@ -966,7 +1191,9 @@ a { transition: color 0.15s ease; }
   width: 34px; height: 34px; border-radius: 50%;
   background: var(--zm-panel); border: 2px solid var(--zm-border);
   margin: 0 auto 10px; display: flex; align-items: center; justify-content: center;
-  font-size: 0.95rem; transition: all 0.3s ease;
+  font-size: 0.95rem;
+  transition: background 0.3s ease, border-color 0.3s ease,
+              color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .zm-timeline-step.done .zm-timeline-dot { background: var(--zm-orange); border-color: var(--zm-orange); color: #000; box-shadow: 0 0 16px rgba(255,106,0,0.5); }
@@ -1390,9 +1617,8 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
     margin: 0;
   }
 
-  /* Blobs lumineux : plus petits et moins flous → défilement mobile fluide
-     (un flou plein écran fixe est très coûteux sur téléphone) */
-  .glow-blob { filter: blur(50px); }
+  /* Blobs lumineux : plus petits (le halo est déjà peint dans le dégradé,
+     plus aucun filtre à recalculer) → défilement mobile fluide. */
   .glow-blob-1 { width: 240px; height: 240px; }
   .glow-blob-2 { width: 200px; height: 200px; }
 

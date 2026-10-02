@@ -30,6 +30,44 @@ function redirect(string $url): never
     exit;
 }
 
+/**
+ * Régénère l'identifiant de session au moment d'un changement de privilège
+ * (connexion client, connexion admin, inscription).
+ *
+ * Sans cela, un attaquant qui fixe à l'avance un identifiant de session
+ * (« session fixation ») pourrait réutiliser cet identifiant APRÈS la
+ * connexion de la victime et se retrouverait connecté à son compte.
+ *
+ * `true` = l'ancienne session est supprimée. Le panier et le jeton CSRF ne
+ * survivent donc pas : on les reporte explicitement pour que le client ne
+ * perde pas son panier en se connectant.
+ *
+ * À appeler EXCLUSIVEMENT sur un changement de privilège : régénérer l'ID en
+ * cours de navigation invaliderait le panier de l'utilisateur.
+ */
+function zm_login_session_regenerate(): void
+{
+    // Clés qui doivent survivre au changement d'identifiant de session.
+    // 'cart' : le client ne doit pas perdre son panier en se connectant.
+    // 'csrf_token' : le formulaire qui vient d'être envoyé (et ses jetons
+    //   déjà rendus) restent valides juste après la redirection.
+    // 'register_warning' : message affiché après la redirection d'inscription.
+    $aConserver = ['cart', 'csrf_token', 'register_warning'];
+
+    $reporte = [];
+    foreach ($aConserver as $cle) {
+        if (array_key_exists($cle, $_SESSION)) {
+            $reporte[$cle] = $_SESSION[$cle];
+        }
+    }
+
+    session_regenerate_id(true);
+
+    foreach ($reporte as $cle => $valeur) {
+        $_SESSION[$cle] = $valeur;
+    }
+}
+
 // ---------------------------------------------------------------------
 // CSRF
 // ---------------------------------------------------------------------
@@ -52,11 +90,22 @@ function csrf_verify(?string $token): bool
     return !empty($token) && !empty($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token);
 }
 
-// ---------------------------------------------------------------------
-// Paramètres (table settings)
-// ---------------------------------------------------------------------
+/**
+ * Paramètres (table settings)
+ *
+ * Toute la table est lue en UNE seule requête puis conservée pour la durée du
+ * script : get_setting() est appelé très souvent (nom de la boutique dans le
+ * <head>, le pied de page, chaque e-mail, chaque commande…) et, sans ce cache,
+ * chaque appel ferait un aller-retour MySQL.
+ *
+ * Le cache est réellement PARTAGÉ entre get_setting() et set_setting() : un
+ * `static` déclaré dans chaque fonction serait propre à chacune, donc
+ * l'écriture ne verrait jamais la lecture. On passe donc par une fonction qui
+ * renvoie le tableau PAR RÉFÉRENCE — c'est ce qui rend le cache commun.
+ */
 
-function get_setting(string $cle, string $defaut = ''): string
+/** Cache des paramètres, partagé par référence entre lecture et écriture. */
+function &zm_settings_cache(): array
 {
     static $cache = null;
     if ($cache === null) {
@@ -65,6 +114,12 @@ function get_setting(string $cle, string $defaut = ''): string
             $cache[$row['setting_key']] = $row['setting_value'];
         }
     }
+    return $cache;
+}
+
+function get_setting(string $cle, string $defaut = ''): string
+{
+    $cache = &zm_settings_cache();
     return $cache[$cle] ?? $defaut;
 }
 
@@ -73,6 +128,13 @@ function set_setting(string $cle, string $valeur): void
     $stmt = db()->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (:cle, :valeur)
         ON DUPLICATE KEY UPDATE setting_value = :valeur2');
     $stmt->execute(['cle' => $cle, 'valeur' => $valeur, 'valeur2' => $valeur]);
+
+    // Sans cette mise à jour du cache, la page qui vient d'enregistrer un
+    // paramètre afficherait l'ANCIENNE valeur jusqu'au rechargement : l'admin
+    // voit « Paramètres enregistrés. »… mais l'ancien nom de boutique reste à
+    // l'écran. On aligne donc le cache sur ce qui vient d'être écrit.
+    $cache = &zm_settings_cache();
+    $cache[$cle] = $valeur;
 }
 
 /**
@@ -179,11 +241,26 @@ function current_customer(): ?array
 // Statuts commande (libellés lisibles)
 // ---------------------------------------------------------------------
 
+/**
+ * Libellés lisibles des statuts de commande.
+ *
+ * Les DEUX premiers statuts se ressemblent à première vue, mais décrivent
+ * deux temps différents du même moment :
+ *   - `pending_payment`      : commande FANTÔME, créée par le panier, jamais
+ *                              validée par le client. Elle est supprimée s'il
+ *                              revient au panier et sert de commande de
+ *                              travail pour le récapitulatif. Ce n'est pas
+ *                              encore une commande — d'où « en attente de
+ *                              validation », qui évite de laisser croire au
+ *                              client qu'une commande payée est en attente ;
+ *   - `pending_confirmation` : VRAIE commande, validée par le client, qui
+ *                              attend son règlement auprès de la boutique.
+ */
 function libelle_statut(string $statut): string
 {
     return match ($statut) {
-        'pending_payment' => 'En attente de paiement',
-        'pending_confirmation' => 'Reçue — à régler',
+        'pending_payment' => 'En attente de validation',
+        'pending_confirmation' => 'En attente de paiement',
         'paid' => 'Payée',
         'processing' => 'En préparation',
         'shipped' => 'Expédiée',
@@ -205,6 +282,42 @@ function badge_couleur_statut(string $statut): string
         'cancelled' => 'badge-red',
         default => 'badge-gray',
     };
+}
+
+/**
+ * Couleur d'un statut pour les graphiques (admin/index.php).
+ *
+ * Volontairement alignée sur les couleurs des badges ci-dessus, pour qu'un
+ * statut ne change pas de couleur entre le graphique et le tableau des
+ * commandes. Les deux listes doivent rester cohérentes : ajouter un statut
+ * dans libelle_statut() impose de l'ajouter ici aussi.
+ */
+function zm_status_color(string $statut): string
+{
+    return match ($statut) {
+        'pending_payment' => '#e0ac3f',      // ambre  = en attente de validation
+        'pending_confirmation' => '#bb86e0',  // violet = en attente de paiement
+        'paid' => '#6fa8ea',                 // bleu   = payée
+        'processing' => '#bb86e0',           // violet = en préparation
+        'shipped' => '#4fd1c1',               // turquoise = expédiée
+        'delivered' => '#6fd17a',             // vert   = livrée
+        'cancelled' => '#f28b96',             // rouge  = annulée
+        default => '#6a6a70',
+    };
+}
+
+/** Liste ordonnée des statuts de commande, pour les graphiques et filtres. */
+function zm_order_status_list(): array
+{
+    return [
+        'pending_payment',
+        'pending_confirmation',
+        'paid',
+        'processing',
+        'shipped',
+        'delivered',
+        'cancelled',
+    ];
 }
 
 function libelle_statut_achat(string $statut): string
@@ -232,7 +345,7 @@ function statut_ordre(string $statut): int
 {
     return match ($statut) {
         'pending_payment' => 0,
-        // Commande reçue mais pas encore réglée : la première étape de la
+        // Commande validée mais pas encore réglée : la première étape de la
         // timeline (« Payée ») n'est donc pas atteinte.
         'pending_confirmation' => 0,
         'paid' => 1,
@@ -243,6 +356,72 @@ function statut_ordre(string $statut): int
         default => 0,
     };
 }
+/**
+ * Charge une commande pour la carte de suivi, après avoir vérifié que le
+ * demandeur a le droit de la voir.
+ *
+ * Trois modes d'accès, du plus fort au plus faible :
+ *
+ *  1. client connecté  → la commande doit être la sienne (customer_id) ;
+ *  2. email saisi      → doit correspondre exactement à celui de la
+ *                        commande (preuve d'accès des commandes invités) ;
+ *  3. commande de CETTE session → le client vient de valider cette commande
+ *                        dans ce navigateur (session posée par
+ *                        api/confirm_order.php). C'est ce qui permet au
+ *                        bouton « Suivre ma commande » de la page de
+ *                        confirmation d'amener directement à la carte, sans
+ *                        avoir à faire circuler son email dans l'URL — il
+ *                        finirait dans l'historique du navigateur et dans
+ *                        l'en-tête Referer.
+ *
+ * @param string      $orderNumber Numéro de commande.
+ * @param string      $email       Email fourni (vide pour un client connecté).
+ * @param string|null $error       Sortie : message à afficher si refus.
+ *
+ * @return array{order: array, items: array}|null La commande et ses lignes,
+ *         ou null si refus (le motif est alors dans $error).
+ */
+function zm_load_order_for_tracking(string $orderNumber, string $email, ?string &$error = null): ?array
+{
+    $error = null;
+    $orderNumber = trim($orderNumber);
+    $email = trim($email);
+
+    if ($orderNumber === '') {
+        $error = 'Aucun numéro de commande fourni.';
+        return null;
+    }
+
+    $stmt = db()->prepare('SELECT * FROM orders WHERE order_number = :n');
+    $stmt->execute(['n' => $orderNumber]);
+    $order = $stmt->fetch();
+
+    if (!$order) {
+        $error = "Aucune commande trouvée avec ce numéro et cet email.";
+        return null;
+    }
+
+    $estSaCommandeConnecte = is_customer_logged_in()
+        && (int) $order['customer_id'] === (int) $_SESSION['customer_id'];
+    $estCommandeDeSession = ($_SESSION['last_confirmed_order'] ?? null) === $orderNumber;
+    $emailCorrect = $email !== ''
+        && hash_equals(strtolower($order['email']), strtolower($email));
+
+    if (!$estSaCommandeConnecte && !$estCommandeDeSession && !$emailCorrect) {
+        // Aucune preuve d'accès. Message adapté au cas : un client invité
+        // sans email doit savoir QUOI faire, pas seulement que ça échoue.
+        $error = ($email === '')
+            ? "Renseigne l'email utilisé lors de la commande pour consulter une commande passée sans compte."
+            : "Aucune commande trouvée avec ce numéro et cet email.";
+        return null;
+    }
+
+    $itemsStmt = db()->prepare('SELECT * FROM order_items WHERE order_id = :id ORDER BY id');
+    $itemsStmt->execute(['id' => $order['id']]);
+
+    return ['order' => $order, 'items' => $itemsStmt->fetchAll()];
+}
+
 /**
  * Rend la carte de suivi d'une commande (timeline + articles + totaux + adresse).
  * Source unique du markup : utilisée par account/dashboard.php (rendu serveur,

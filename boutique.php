@@ -43,10 +43,12 @@ require __DIR__ . '/includes/site-header.php';
           <div class="zm-card" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
             <a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="zm-thumb">
               <?php if ($img): ?>
-                <img class="thumb-main" src="<?= BASE_URL . '/' . e($img) ?>" alt="<?= e($product['name']) ?>">
+                <img class="thumb-main" src="<?= BASE_URL . '/' . e($img) ?>" alt="<?= e($product['name']) ?>"
+                     <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?> decoding="async">
               <?php endif; ?>
               <?php if ($imgAlt): ?>
-                <img class="thumb-alt" src="<?= BASE_URL . '/' . e($imgAlt) ?>" alt="<?= e($product['name']) ?>">
+                <img class="thumb-alt" src="<?= BASE_URL . '/' . e($imgAlt) ?>" alt="<?= e($product['name']) ?>"
+                     loading="lazy" decoding="async">
               <?php endif; ?>
             </a>
             <div class="card-body">

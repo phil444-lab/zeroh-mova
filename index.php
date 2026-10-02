@@ -98,10 +98,16 @@ unset($_SESSION['register_warning']);
           <a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="zm-featured-card">
             <div class="zm-thumb zm-featured-thumb">
               <?php if ($img): ?>
-                <img class="thumb-main" src="<?= BASE_URL . '/' . e($img) ?>" alt="<?= e($product['name']) ?>">
+                <!-- `loading="lazy"` + `decoding="async"` : le navigateur ne
+                     bloque plus le rendu sur chaque photo, il ne les charge
+                     et ne les décode qu'à l'approche de l'écran. La page
+                     s'affiche nettement plus vite. -->
+                <img class="thumb-main" src="<?= BASE_URL . '/' . e($img) ?>" alt="<?= e($product['name']) ?>"
+                     <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?> decoding="async">
               <?php endif; ?>
               <?php if ($imgAlt): ?>
-                <img class="thumb-alt" src="<?= BASE_URL . '/' . e($imgAlt) ?>" alt="<?= e($product['name']) ?>">
+                <img class="thumb-alt" src="<?= BASE_URL . '/' . e($imgAlt) ?>" alt="<?= e($product['name']) ?>"
+                     loading="lazy" decoding="async">
               <?php endif; ?>
             </div>
             <div class="zm-featured-meta">

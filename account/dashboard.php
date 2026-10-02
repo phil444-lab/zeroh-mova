@@ -13,32 +13,27 @@ $order = null;
 $items = [];
 $error = null;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ?? null)) {
-    $orderNumber = trim($_POST['order_number'] ?? '');
-    $email = trim($_POST['email'] ?? '');
+// Commande transmise dans l'URL (`?order=…`) : c'est le bouton « Suivre ma
+// commande » de la page de confirmation qui mène ici. On la charge
+// directement pour que la carte de suivi soit déjà à l'écran, sans passer
+// par un clic sur « Suivre » dans la liste.
+$orderDepuisUrl = trim($_GET['order'] ?? '');
 
-    $stmt = db()->prepare('SELECT * FROM orders WHERE order_number = :n');
-    $stmt->execute(['n' => $orderNumber]);
-    $found = $stmt->fetch();
-
-    // Accès autorisé si la commande appartient au client connecté (pas besoin
-    // d'email), ou si l'email saisi correspond à celui de la commande (invité).
-    $allowed = false;
-    if ($found) {
-        if (is_customer_logged_in() && (int) $found['customer_id'] === (int) $_SESSION['customer_id']) {
-            $allowed = true;
-        } elseif ($email !== '' && hash_equals(strtolower($found['email']), strtolower($email))) {
-            $allowed = true;
-        }
+if ($orderDepuisUrl !== '') {
+    $loaded = zm_load_order_for_tracking($orderDepuisUrl, '', $error);
+    if ($loaded) {
+        $order = $loaded['order'];
+        $items = $loaded['items'];
     }
-
-    if ($allowed) {
-        $order = $found;
-        $itemsStmt = db()->prepare('SELECT * FROM order_items WHERE order_id = :id');
-        $itemsStmt->execute(['id' => $order['id']]);
-        $items = $itemsStmt->fetchAll();
-    } else {
-        $error = "Aucune commande trouvée avec ce numéro et cet email.";
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ?? null)) {
+    $loaded = zm_load_order_for_tracking(
+        $_POST['order_number'] ?? '',
+        $_POST['email'] ?? '',
+        $error
+    );
+    if ($loaded) {
+        $order = $loaded['order'];
+        $items = $loaded['items'];
     }
 }
 
@@ -127,7 +122,7 @@ require __DIR__ . '/../includes/site-header.php';
         <form method="post" id="suivi-manual-form">
           <?= csrf_field() ?>
           <label class="form-label">Numéro de commande</label>
-          <input type="text" name="order_number" class="form-control mb-3" placeholder="ZM-260727-0001" required value="<?= e($_POST['order_number'] ?? '') ?>">
+          <input type="text" name="order_number" class="form-control mb-3" placeholder="ZM-260727-0001" required value="<?= e($order['order_number'] ?? $_POST['order_number'] ?? '') ?>">
           <label class="form-label">Email utilisé lors de la commande (optionnel)</label>
           <input type="email" name="email" class="form-control mb-4" placeholder="Uniquement pour une commande invité" value="<?= e($_POST['email'] ?? '') ?>">
           <button type="submit" class="btn btn-brand">Rechercher</button>

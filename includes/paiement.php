@@ -25,51 +25,40 @@ require_once __DIR__ . '/mailer.php';
  * Catalogue des modes de paiement proposés dans le panier.
  * La clé est stockée en base (orders.payment_method), le libellé est celui
  * affiché au client (récapitulatif, confirmation, admin, message Instagram).
+ * Aucun descriptif : uniquement des noms courts, sans texte d'aide.
  *
- * @return array<string, array{label: string, icon: string, hint: string}>
+ * @return array<string, array{label: string, icon: string}>
  */
 function zm_payment_methods(): array
 {
     return [
-        'carte' => [
-            'label' => 'Carte bancaire',
-            'icon'  => 'bi-credit-card',
-            'hint'  => 'Visa, Mastercard, American Express',
-        ],
         'wero' => [
             'label' => 'Wero',
             'icon'  => 'bi-phone',
-            'hint'  => 'Paiement mobile interopérable — Mobile Money',
         ],
         'mobile_money' => [
             'label' => 'Mobile Money',
             'icon'  => 'bi-phone-vibrate',
-            'hint'  => 'MTN, Moov, Orange Money, Vodafone',
         ],
         'apple_pay' => [
             'label' => 'Apple Pay',
             'icon'  => 'bi-apple',
-            'hint'  => 'Validation rapide avec Face ID / Touch ID',
         ],
         'google_pay' => [
             'label' => 'Google Pay',
             'icon'  => 'bi-wallet2',
-            'hint'  => 'Paiement Google sur Android',
         ],
         'paypal' => [
             'label' => 'PayPal',
             'icon'  => 'bi-paypal',
-            'hint'  => 'Règlement via ton compte PayPal',
         ],
         'virement' => [
             'label' => 'Virement bancaire',
             'icon'  => 'bi-bank',
-            'hint'  => 'Idéal pour les commandes importantes',
         ],
         'especes' => [
-            'label' => 'Espèces (retrait en main propre / à la livraison)',
+            'label' => 'Espèces',
             'icon'  => 'bi-cash-coin',
-            'hint'  => 'Si le retrait ou la livraison en main propre est possible',
         ],
     ];
 }

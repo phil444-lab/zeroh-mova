@@ -4,8 +4,9 @@
  *
  * Appelé depuis le récapitulatif (commande-recap.php) quand le client clique
  * « Valider ma commande ». Effets :
- *   1. la commande passe de 'pending_payment' (commande fantôme) à
- *      'pending_confirmation' (vraie commande reçue, à régler) ;
+ *   1. la commande passe de 'pending_payment' (commande fantôme, en attente
+ *      de validation) à 'pending_confirmation' (vraie commande validée, en
+ *      attente de paiement) ;
  *   2. le message de commande est composé et enregistré (orders.instagram_message) ;
  *   3. le panier et le coupon sont vidés, la commande devient suivie ;
  *   4. une notification part vers l'admin (email) — filet de sécurité, car
@@ -62,8 +63,8 @@ $items = $itemsStmt->fetchAll();
 // l'état de la commande telle que le client l'a validée.
 $message = zm_build_instagram_message($order, $items);
 
-// Passage à « reçue, à régler ». La garde WHERE rend l'opération idempotente
-// et protège une commande déjà avancée par l'admin entre-temps.
+// Passage à « en attente de paiement ». La garde WHERE rend l'opération
+// idempotente et protège une commande déjà avancée par l'admin entre-temps.
 $update = db()->prepare(
     "UPDATE orders
         SET status = 'pending_confirmation', instagram_message = :msg

@@ -71,6 +71,21 @@ $username = zm_instagram_username();
 // automatique du message au clic ci-dessous.
 $dmLien = $username !== '' ? 'https://ig.me/m/' . rawurlencode($username) : 'https://www.instagram.com/';
 
+// Où envoyer le client pour le suivi de SA commande ?
+//  - client connecté → son tableau de bord, où ses commandes sont déjà
+//    listées ;
+//  - client invité  → la page de suivi publique.
+// Le numéro voyage dans l'URL (`?order=`) et les deux pages chargent la
+// commande au premier affichage : la carte de suivi est donc déjà là quand
+// le client arrive, sans qu'il ait à cliquer sur « Rechercher ». L'email,
+// lui, ne transite JAMAIS dans l'URL (il resterait dans l'historique du
+// navigateur et fuiterait en en-tête Referer) : c'est la session, posée à
+// la validation, qui prouve au client invité qu'il a bien accès à CETTE
+// commande qu'il vient d'effectuer.
+$lienSuivi = $customer
+    ? BASE_URL . '/account/dashboard.php?order=' . urlencode($order['order_number'])
+    : BASE_URL . '/suivi.php?order=' . urlencode($order['order_number']);
+
 require __DIR__ . '/includes/site-header.php';
 ?>
 
@@ -107,6 +122,14 @@ require __DIR__ . '/includes/site-header.php';
         <div class="d-grid gap-2 mt-3">
           <a href="<?= e($dmLien) ?>" target="_blank" rel="noopener noreferrer" class="zm-btn-instagram" id="dm-btn">
             <i class="bi bi-instagram"></i>Ouvrir la messagerie Instagram
+          </a>
+
+          <!-- Suivi de la commande. La destination est calculée côté serveur
+               ($lienSuivi) : un client connecté va dans son espace, un client
+               invité sur la page de suivi publique. Les deux lisent `?order=`
+               et affichent la carte de suivi immédiatement. -->
+          <a href="<?= e($lienSuivi) ?>" class="btn btn-outline-brand btn-lg">
+            <i class="bi bi-box-seam me-2"></i>Suivre ma commande
           </a>
         </div>
       </div>
