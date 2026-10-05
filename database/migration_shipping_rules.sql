@@ -180,8 +180,11 @@ WHERE NOT EXISTS (
       AND r.max_weight_kg = t.max_weight_kg
 );
 
--- Zone « Afrique de l’Ouest » : le tarif forfaitaire de la boutique (20,00 €,
--- 0 à 5 kg de poids brut) est publié par migration_shipping_west_africa.sql.
+-- Zone « Afrique de l’Ouest » : le tarif au kg dégressif plafonné (15,00 € le kilo
+-- engagé : 7,50 € jusqu’à 0,5 kg, 15,00 € jusqu’à 1 kg, 22,00 € jusqu’à 2 kg,
+-- 28,00 € jusqu’à 3 kg, 35,00 € jusqu’à 5 kg) est publié par
+-- migration_shipping_west_africa_per_kg.sql, qui remplace le forfait de 20,00 €
+-- installé par migration_shipping_west_africa.sql.
 --
 -- Rappel : les grilles s'arrêtent à 5 kg de poids brut — au-delà, aucun tarif
 -- n'est défini (devis manuel nécessaire).

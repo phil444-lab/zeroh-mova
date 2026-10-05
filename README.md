@@ -259,9 +259,9 @@ vide ou nul (défaut proposé : 0,28 kg).
 
 **3. Zones géographiques** — table `shipping_zones` : `FR` France métropolitaine · `EU` Europe
 (Union européenne + Royaume-Uni / Londres) · `US_CA` États-Unis & Canada · `WEST_AFRICA`
-Afrique de l'Ouest (forfait 20 €). Le pays saisi au checkout (texte libre, ex. « Etats-Unis »,
-« USA », « france ») est rapproché de la colonne `countries`, sans tenir compte de la casse, des
-accents ni de la ponctuation.
+Afrique de l'Ouest (tarif au kg : 15,00 € le kilo engagé, dégressif plafonné). Le pays
+saisi au checkout (texte libre, ex. « Etats-Unis », « USA », « france ») est rapproché de la
+colonne `countries`, sans tenir compte de la casse, des accents ni de la ponctuation.
 
 **4. Grilles tarifaires** — table `shipping_rates`, comparées au **poids brut**
 (net + emballage). Le poids brut maximum de chaque tranche est celui des grilles d'origine :
@@ -286,22 +286,29 @@ accents ni de la ponctuation.
 | jusqu'à 3 kg | 55,00 € |
 | jusqu'à 5 kg | 72,00 € |
 
-**Grille 3 — Afrique de l'Ouest** (tarif forfaitaire de la boutique)
+**Grille 3 — Afrique de l'Ouest** (tarif au kg dégressif plafonné : **15,00 €** le kilo engagé, mais le prix de chaque tranche croît moins vite que le poids)
 
 | Poids brut maximum | 🌍 Afrique de l'Ouest |
 | --- | --- |
-| jusqu'à 5 kg | 20,00 € |
+| jusqu'à 0,5 kg | 7,50 € |
+| jusqu'à 1 kg | 15,00 € |
+| jusqu'à 2 kg | 22,00 € |
+| jusqu'à 3 kg | 28,00 € |
+| jusqu'à 5 kg | 35,00 € |
 
 - Exemple : un habit (0,28 kg net) ➔ +0,05 kg d'emballage ➔ **0,33 kg brut** ➔ France
   **6,95 €** (tranche 500 g), Europe **14,50 €**, États-Unis/Canada **31,00 €**,
-  Afrique de l'Ouest **20,00 €**.
+  Afrique de l'Ouest **7,50 €**.
 - Si plusieurs transporteurs couvrent une zone, `shipping_quote()` retient le **tarif le moins
   cher** de la tranche atteinte (les tranches s'ajoutent dans `Admin → phpMyAdmin` ou par
   migration, sans toucher au code).
 - **Afrique de l'Ouest** : le transporteur n'est pas encore choisi, le tarif est donc porté par
-  un libellé neutre (« Forfait ZEROH MOVA », `database/migration_shipping_west_africa.sql`) —
+  un libellé neutre (« Forfait ZEROH MOVA », `database/migration_shipping_west_africa_per_kg.sql`) —
   il suffit de remplacer `carrier` / `service` par le transporteur réel dans `shipping_rates`
   (Colissimo International, DHL, La Poste Afrique…) pour que le devis l'affiche.
+- Modifier les prix de la grille Afrique (ou de toute autre zone) se fait directement en base ou
+  dans **Admin → Ventes → Grille de livraison** : `shipping_quote()` relit `shipping_rates` à
+  chaque devis, sans cache ni code à toucher.
 - **Au-delà de 5 kg de poids brut**, aucune grille ne s'applique : `shipping_quote()` renvoie
   `null` et le tarif doit être établi manuellement (toutes zones confondues).
 - La grille est administrable dans **Admin → Ventes → Grille de livraison** : modification, activation, suppression et ajout des zones et tarifs. Le checkout utilise l'adresse enregistrée sélectionnée ou, à défaut, l'adresse du formulaire ; le montant est recalculé côté serveur avant la commande.

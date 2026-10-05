@@ -369,13 +369,21 @@ JOIN (
 ) t
 WHERE z.code = 'US_CA';
 
--- Afrique de l’Ouest : tarif forfaitaire unique de la boutique (20,00 € pour
--- 0 à 5 kg de poids brut). Au-delà de 5 kg, aucun tarif (devis manuel).
+-- Afrique de l’Ouest : tarif au kg dégressif plafonné, 15,00 € le kilo engagé
+-- (0,5 kg = 7,50 € · 1 kg = 15,00 € · 2 kg = 22,00 € · 3 kg = 28,00 € · 5 kg = 35,00 €).
+-- Au-delà de 5 kg de poids brut, aucun tarif (devis manuel).
 -- Le libellé transporteur est neutre : le remplacer par le transporteur réel
 -- (Colissimo International, DHL, La Poste Afrique…) dès qu'il est choisi.
 INSERT INTO shipping_rates (zone_id, carrier, service, min_weight_kg, max_weight_kg, price, sort_order)
-SELECT z.id, 'Forfait ZEROH MOVA', 'Tarif unique Afrique de l’Ouest (0 à 5 kg)', 0.000, 5.000, 20.00, 1
+SELECT z.id, 'Forfait ZEROH MOVA', 'Afrique de l’Ouest — 15 €/kg (tranches)', t.min_weight_kg, t.max_weight_kg, t.price, t.sort_order
 FROM shipping_zones z
+JOIN (
+    SELECT 0.000 AS min_weight_kg, 0.500 AS max_weight_kg,  7.50 AS price, 1 AS sort_order
+    UNION ALL SELECT 0.500, 1.000, 15.00, 2
+    UNION ALL SELECT 1.000, 2.000, 22.00, 3
+    UNION ALL SELECT 2.000, 3.000, 28.00, 4
+    UNION ALL SELECT 3.000, 5.000, 35.00, 5
+) t
 WHERE z.code = 'WEST_AFRICA';
 
 -- Rappel : toutes les grilles s'arrêtent à 5 kg de poids brut — au-delà, le
