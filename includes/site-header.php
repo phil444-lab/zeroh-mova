@@ -70,7 +70,7 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
     <div class="collapse navbar-collapse" id="zmNav">
       <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
         <li class="nav-item"><a class="nav-link<?= $is_accueil ? ' active' : '' ?>"<?= $is_accueil ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php">Accueil</a></li>
-        <li class="nav-item"><a class="nav-link<?= $is_boutique ? ' active' : '' ?>"<?= $is_boutique ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/boutique.php">Boutique</a></li>
+        <li class="nav-item"><a class="nav-link<?= $is_boutique ? ' active' : '' ?>"<?= $is_boutique ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/boutique.php">Timeless Store</a></li>
         <li class="nav-item"><a class="nav-link<?= $is_contact ? ' active' : '' ?>"<?= $is_contact ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/contact.php">Contact</a></li>
         <?php if ($customer): ?>
           <li class="nav-item"><a class="nav-link<?= $is_compte ? ' active' : '' ?>"<?= $is_compte ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/account/dashboard.php"><i class="bi bi-person"></i> Mon compte</a></li>

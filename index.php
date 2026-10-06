@@ -21,7 +21,7 @@ unset($_SESSION['register_warning']);
   <div class="container position-relative" data-aos="fade-up">
     <h1>ZEROH <span class="gradient-text">MOVA</span></h1>
     <p class="lead">Zéro excuse, zéro doute, juste du mouvement vers l'avant.</p>
-    <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand btn-lg">Voir la boutique <i class="bi bi-arrow-right ms-1"></i></a>
+    <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand btn-lg">Voir Timeless Store <i class="bi bi-arrow-right ms-1"></i></a>
   </div>
 </section>
 
@@ -85,7 +85,7 @@ unset($_SESSION['register_warning']);
         <p class="zm-eyebrow mb-2">◆ La sélection</p>
         <h2 class="zm-section-title text-start mb-0">Pièces phares</h2>
       </div>
-      <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand-outline d-none d-md-inline-block" data-aos="fade-up">Voir toute la boutique <i class="bi bi-arrow-right ms-1"></i></a>
+      <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand-outline d-none d-md-inline-block" data-aos="fade-up">Voir tout Timeless Store <i class="bi bi-arrow-right ms-1"></i></a>
     </div>
     <div class="row g-4">
       <?php foreach ($featured as $i => $product): ?>
@@ -118,7 +118,7 @@ unset($_SESSION['register_warning']);
       <?php endforeach; ?>
     </div>
     <div class="text-center mt-5 d-md-none">
-      <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand-outline">Voir toute la boutique <i class="bi bi-arrow-right ms-1"></i></a>
+      <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand-outline">Voir tout Timeless Store <i class="bi bi-arrow-right ms-1"></i></a>
     </div>
   </div>
 </section>
