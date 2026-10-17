@@ -665,6 +665,36 @@ a:active { opacity: 0.7; }
   box-shadow: 0 6px 20px rgba(255, 106, 0, 0.3);
 }
 
+/* --- Mobile (≤ 768 px) : barre de catégories défilante ---
+   La règle desktop (gap 144 × 160 px, centrée) éparpille les pastilles
+   sur plusieurs lignes avec d'énormes trous : illisible sur un écran de
+   téléphone. On passe à une rangée UNIQUE de pastilles qui défile
+   horizontalement :
+   - le conteneur déborde des bords du container (marge négative + padding)
+     pour que la pastille puisse se retrouver sous le pouce de l'utilisateur ;
+   - `nowrap` + `overflow-x: auto` : on scrolle au lieu de plier ;
+   - les barres de défilement sont masquées (l'action de glisser suffit). */
+@media (max-width: 767.98px) {
+  .zm-cat-filters {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 10px;
+    margin: 0 -20px 36px;       /* débord jusqu'aux bords de l'écran */
+    padding: 4px 20px 10px;     /* respiration à l'intérieur du scroll */
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;      /* Firefox */
+  }
+  .zm-cat-filters::-webkit-scrollbar { display: none; }
+  .zm-cat-filter {
+    flex: 0 0 auto;             /* jamais comprimé par le flex */
+    scroll-snap-align: center;
+    padding: 9px 18px;
+    font-size: 0.78rem;
+  }
+}
+
 /* ---------------- Product cards ---------------- */
 
 .zm-card {

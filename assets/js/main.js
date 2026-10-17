@@ -56,6 +56,20 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  // Filtres catégories de la boutique : sur mobile la rangée défile
+  // horizontalement (voir style.css ≤ 768 px). On amène la catégorie
+  // ACTIVE dans le champ de vision au chargement — sans `scrollIntoView`,
+  // qui ferait aussi bouger le scroll VERTICAL de la page. On règle
+  // `scrollLeft` à la main : seul le défilement horizontal bouge.
+  var catFilters = document.querySelector('.zm-cat-filters');
+  if (catFilters && catFilters.scrollWidth > catFilters.clientWidth) {
+    var activeCat = catFilters.querySelector('.zm-cat-filter.active');
+    if (activeCat) {
+      catFilters.scrollLeft =
+        activeCat.offsetLeft - (catFilters.clientWidth - activeCat.clientWidth) / 2;
+    }
+  }
+
   var toggle = document.getElementById('navToggle');
   var nav = document.getElementById('mainNav');
   if (toggle && nav) {
