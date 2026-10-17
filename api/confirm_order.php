@@ -89,6 +89,9 @@ unset($_SESSION['coupon'], $_SESSION['payment_method'], $_SESSION['pending_order
 $_SESSION['last_confirmed_order'] = $orderNumber;
 
 // Notification à l'admin (jamais bloquante : la commande est déjà validée).
+// + confirmation au CLIENT (jamais bloquante non plus) : sans elle, seul
+// l'admin recevait un email et le client n'avait aucune preuve par email.
 zm_notify_admin_new_order((int) $order['id']);
+zm_notify_customer_new_order((int) $order['id']);
 
 redirect(BASE_URL . '/commande-validee.php?order=' . urlencode($orderNumber));

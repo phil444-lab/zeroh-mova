@@ -22,9 +22,14 @@ require_once __DIR__ . '/functions.php';
  * En cas d'échec, la raison est tracée dans le journal d'erreurs PHP standard
  * (error_log — visible dans les logs du serveur web), pas dans un fichier custom.
  */
-function zm_send_mail_html(string $to, string $subject, string $htmlBody, array $inlineImages = []): bool
+function zm_send_mail_html(string $to, string $subject, string $htmlBody, array $inlineImages = [], ?string $replyTo = null): bool
 {
     try {
+        $to = trim($to);
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            error_log('[ZEROH MOVA][MAIL] destinataire invalide, envoi abandonne : « ' . $to . ' » (sujet : ' . $subject . ')');
+            return false;
+        }
         $from = defined('MAIL_FROM') && MAIL_FROM !== '' ? MAIL_FROM : 'no-reply@zerohmova.com';
         $fromName = defined('MAIL_FROM_NAME') && MAIL_FROM_NAME !== '' ? MAIL_FROM_NAME : 'ZEROH MOVA';
 
@@ -36,6 +41,14 @@ function zm_send_mail_html(string $to, string $subject, string $htmlBody, array 
             'From: ' . $fromName . ' <' . $from . '>',
             'X-Mailer: ZEROH MOVA',
         ];
+
+        // Reply-To optionnel : permet à l'admin de répondre directement au
+        // client quand il reçoit une notification (From reste MAIL_FROM pour
+        // passer SPF/DKIM, Reply-To pointe vers l'adresse du client).
+        $replyTo = $replyTo !== null ? trim($replyTo) : '';
+        if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+            $baseHeaders[] = 'Reply-To: <' . $replyTo . '>';
+        }
 
         if (!empty($inlineImages)) {
             // Images embarquées : message multipart/related (logo inclus dans le mail,
