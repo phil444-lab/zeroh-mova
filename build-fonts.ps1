@@ -16,7 +16,7 @@
 #   que le reste : plus de deuxieme aller-retour, plus de remplacement visible.
 #
 # Chaque profil a son propre CSS car les polices ne sont pas les memes :
-#   - site  : Space Grotesk (texte) + Gravitas One (titres) + Bebas Neue
+#   - site  : Roboto (texte, graisse 400) + Oswald (titres home, gras 700)
 #   - admin : Inter (texte + graphiques) + Bebas Neue (chiffres KPI)
 # A relancer seulement pour mettre a jour une police.
 # ---------------------------------------------------------------------------
@@ -33,11 +33,11 @@ $profils = @{
     site = @{
         dir    = 'assets\fonts'
         css    = 'fonts.css'
-        # Bebas Neue n'est utilise que par l'admin, pas par le site public :
-        # le retirer ici evite 22 Ko inutiles. Graves 300 absente : le CSS
-        # du site n'utilise pas font-weight 300.
-        api    = 'https://fonts.googleapis.com/css2?family=Gravitas+One&family=Space+Grotesk:wght@400;500;600;700&display=swap'
-        poids  = @('400', '500', '600', '700')
+        # Site public : Roboto (texte courant, 400 = normal) + Oswald
+        # (elements de mise en avant de la home, 700 = gras). Oswald est
+        # variable : un seul .woff2 couvre toute la plage 200..700.
+        api    = 'https://fonts.googleapis.com/css2?family=Oswald:wght@200..700&family=Roboto:wght@400&display=swap'
+        poids  = @('400', '700')
     }
     admin = @{
         dir    = 'assets\fonts'
@@ -95,6 +95,11 @@ foreach ($b in $blocks) {
     $tagFile = [regex]::Match($face, 'font-weight:\s*(\d+)').Groups[1].Value
     if ($family -eq 'Inter') {
         $graisse = '100 900'
+        $tagFile = 'var'
+    } elseif ($family -eq 'Oswald') {
+        # Oswald est variable : Google renvoie `font-weight: 200 700` et le
+        # meme fichier .woff2 pour toute la plage de graisses demandee.
+        $graisse = '200 700'
         $tagFile = 'var'
     } else {
         $graisse = $tagFile

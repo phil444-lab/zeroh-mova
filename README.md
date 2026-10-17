@@ -321,7 +321,7 @@ En plus du reçu Stripe, le site envoie **son propre reçu de marque** à chaque
 - **Anti-doublon** : la colonne `orders.receipt_sent_at` est remplie après l'envoi ; un reçu n'est jamais envoyé deux fois pour la même commande.
 - **Jamais bloquant** : si l'envoi échoue, le paiement et le webhook continuent normalement (la raison est tracée dans le journal d'erreurs PHP standard du serveur, pas dans un fichier de l'app).
 - **Reçu aux couleurs de la marque** : header sombre avec **logo** (embarqué en image inline CID via `MAIL_LOGO_PATH` dans `includes/config.php` — visible même si le site est hors ligne) et nom **ZEROH MOVA** en **Gravitas One** (web font Google Fonts chargée dans l'email ; repli sur Georgia pour les clients qui bloquent les web fonts, comme Gmail).
-- **Envoi via SMTP** : renseigner `SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS / SMTP_SECURE` dans `includes/config.php` et passer `SMTP_ENABLED = true` (Gmail avec mot de passe d'application, Brevo, OVH…). Sans SMTP activé, l'app utilise `mail()` de PHP, qui ne fonctionne qu'en production via le relay de l'hébergeur.
+- **Envoi via SMTP** : renseigner `SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS / SMTP_SECURE` dans `includes/config.php` et passer `SMTP_ENABLED = true` (Gmail avec mot de passe d'application, OVH…). Sans SMTP activé, l'app utilise `mail()` de PHP, qui ne fonctionne qu'en production via le relay de l'hébergeur.
 - **Identité de marque dans l'email** : logo (`MAIL_LOGO_PATH`) et nom « ZEROH MOVA » embarqués en **images inline (CID)**. Le nom est **rendu en Gravitas One côté serveur** (GD + `assets/fonts/GravitasOne-Regular.ttf`, police OFL — `MAIL_BRAND_FONT`), car Gmail/Outlook suppriment les polices web : l'image garantit la police exacte dans toutes les messageries (repli texte Georgia si GD/TTF indisponible).
 - **Lien « Suivre ma commande »** du reçu : en local il est auto-détecté (ex. `http://localhost:8000/account/dashboard.php`, même quand l'email est déclenché par le webhook dans `/api/`). En production, renseigner `SITE_URL` dans `includes/config.php` (ex. `define('SITE_URL', 'https://zerohmova.com');`).
 
@@ -479,7 +479,7 @@ allers-retours réseau *séquentiels* :
 
 Entre l'étape 1 et l'étape 3, le navigateur a déjà de quoi peindre la page.
 Avec `font-display: swap`, il peignait donc le texte en **police de secours**,
-puis repeignait tout en Space Grotesk quand la vraie police arrivait. C'est
+puis repeignait tout en Roboto quand la vraie police arrivait. C'est
 exactement la fraction de seconde que tu voyais.
 
 **La correction.** Les URL des `.woff2` étant connues dès le HTML grâce au
@@ -487,8 +487,9 @@ exactement la fraction de seconde que tu voyais.
 de la page : la police est en place avant le premier rendu.
 
 ```html
-<link rel="preload" href=".../SpaceGrotesk-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href=".../assets/fonts/fonts.css?v=1">
+<link rel="preload" href=".../Roboto-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href=".../Oswald-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href=".../assets/fonts/fonts.css?v=3">
 ```
 
 Seul le subset `latin` est préchargé ; le subset `latin-ext` (caractères
@@ -501,7 +502,7 @@ Uniquement pour **mettre à jour** une police (changer de version, ajouter une
 graisse) :
 
 ```powershell
-# site public : Space Grotesk + Gravitas One
+# site public : Roboto (texte, 400) + Oswald (titres home, gras 700)
 powershell -ExecutionPolicy Bypass -File .\build-fonts.ps1 -Profil site
 
 # back-office : Inter + Bebas Neue
@@ -509,8 +510,8 @@ powershell -ExecutionPolicy Bypass -File .\build-fonts.ps1 -Profil admin
 ```
 
 Le script télécharge les `.woff2`, **ne garde que les subsets `latin` et
-`latin-ext`**, déduplique les polices variables (Inter = un seul fichier) et
-écrit le CSS en UTF-8 sans BOM. Penser à incrémenter le `?v=` dans
+`latin-ext`**, déduplique les polices variables (Inter et Oswald = un seul
+fichier chacune) et écrit le CSS en UTF-8 sans BOM. Penser à incrémenter le `?v=` dans
 `site-header.php`, `layout-header.php` et `admin/login.php` après une
 régénération, sinon le navigateur garde l'ancien CSS en cache.
 

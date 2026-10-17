@@ -40,10 +40,13 @@
 }
 
 body {
-  /* Space Grotesk est auto-hebergee (assets/fonts/). Si elle echoue quand
+  /* Roboto est auto-hebergee (assets/fonts/). Si elle echoue quand
      meme a se charger, on tombe sur la police systeme : proche en
-     proportions, donc pas de reorganisation brutale du texte. */
-  font-family: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+     proportions, donc pas de reorganisation brutale du texte.
+     Roboto (400 = normal) est la police du texte courant ; Oswald
+     (700 = gras) est reserve aux elements de mise en avant de la
+     home et au nom de marque du footer. */
+  font-family: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
   background: var(--zm-black);
   overflow-x: hidden;
 }
@@ -53,7 +56,9 @@ body {
 .zm-main { padding-top: 76px; position: relative; z-index: 1; }
 
 h1, h2, h3, h4, .display-1, .display-2, .display-3, .display-4 {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: 'Roboto', sans-serif;
+  /* Graisse normale : seul la home (voir plus bas) passe en Oswald gras. */
+  font-weight: 400;
   letter-spacing: 1px;
 }
 
@@ -141,7 +146,7 @@ a:active { opacity: 0.7; }
 
 .navbar-nav .nav-link {
   color: var(--zm-grey) !important;
-  font-weight: 700;
+  font-weight: 400;
   text-transform: uppercase;
   font-size: 0.82rem;
   letter-spacing: 0.5px;
@@ -172,7 +177,7 @@ a:active { opacity: 0.7; }
 .navbar-nav .nav-link:hover { color: var(--zm-white) !important; }
 .navbar-nav .nav-link:hover::after { transform: scaleX(1); }
 
-.navbar-nav .nav-link.active { color: var(--zm-orange) !important; font-weight: 800; }
+.navbar-nav .nav-link.active { color: var(--zm-orange) !important; font-weight: 400; }
 .navbar-nav .nav-link.active::after { transform: scaleX(1); }
 
 .zm-navbar .navbar-toggler { border-color: var(--zm-border); }
@@ -180,7 +185,7 @@ a:active { opacity: 0.7; }
 .zm-cart-badge {
   background: var(--zm-orange);
   color: #000;
-  font-weight: 900;
+  font-weight: 400;
   font-size: 0.65rem;
   vertical-align: top;
   margin-left: 2px;
@@ -191,7 +196,7 @@ a:active { opacity: 0.7; }
 .btn-brand {
   background: linear-gradient(135deg, var(--zm-orange), var(--zm-orange-dark));
   color: #0a0a0a;
-  font-weight: 900;
+  font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 1px;
   border: none;
@@ -217,7 +222,7 @@ a:active { opacity: 0.7; }
   background: transparent;
   border: 2px solid var(--zm-white);
   color: var(--zm-white);
-  font-weight: 800;
+  font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 1px;
   border-radius: 6px;
@@ -246,7 +251,7 @@ a:active { opacity: 0.7; }
   background: transparent;
   border: 2px solid var(--zm-orange);
   color: var(--zm-orange);
-  font-weight: 800;
+  font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 1px;
   border-radius: 6px;
@@ -468,7 +473,7 @@ a:active { opacity: 0.7; }
 
 .zm-manifesto .zm-eyebrow {
   color: var(--zm-orange);
-  font-weight: 800;
+  font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 3px;
   font-size: 0.85rem;
@@ -477,7 +482,7 @@ a:active { opacity: 0.7; }
 
 .zm-manifesto blockquote {
   font-size: clamp(1.6rem, 4vw, 2.6rem);
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: 'Roboto', sans-serif;
   letter-spacing: 0.5px;
   margin: 0 0 36px;
   color: var(--zm-white);
@@ -491,7 +496,7 @@ a:active { opacity: 0.7; }
 .zm-manifesto .zm-signature {
   margin-top: 44px;
   text-align: right;
-  font-weight: 900;
+  font-weight: 400;
   letter-spacing: 3px;
   color: var(--zm-orange);
   font-size: 1.1rem;
@@ -547,20 +552,22 @@ a:active { opacity: 0.7; }
 
 .zm-featured-meta {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
 }
 
 .zm-featured-name {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: 'Roboto', sans-serif;
   letter-spacing: 1px;
   font-size: 1rem;
   color: var(--zm-white);
+  text-align: center;
 }
 
-/* ---------------- Typo page d'accueil (Gravitas One) ----------------
-   Gravitas One est une police display expressive : on la réserve aux
-   titres et éléments de mise en avant de la home, pas au texte courant. */
+/* ---------------- Typo page d'accueil (Oswald gras) ----------------
+   Le site est en Roboto (400 = normal) ; sur la home, les titres et
+   éléments de mise en avant passent en Oswald 700 (gras). */
 
 .zm-home h1,
 .zm-home h2,
@@ -569,10 +576,8 @@ a:active { opacity: 0.7; }
 .zm-home blockquote,
 .zm-home .zm-signature,
 .zm-home .zm-featured-name {
-  font-family: 'Gravitas One', 'Space Grotesk', system-ui, sans-serif;
-  /* Gravitas One n'existe qu'en graisse 400 : on évite le faux gras
-     synthétique des font-weight 800/900 définis plus haut. */
-  font-weight: 400;
+  font-family: 'Oswald', system-ui, sans-serif;
+  font-weight: 700;
 }
 
 /* ---------------- Tailles réduites sur la page d'accueil ---------------- */
@@ -629,7 +634,7 @@ a:active { opacity: 0.7; }
   background: transparent;
   color: var(--zm-grey);
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 1px;
   text-decoration: none;
@@ -699,9 +704,9 @@ a:active { opacity: 0.7; }
 
 .zm-price {
   color: var(--zm-orange);
-  font-weight: 800;
+  font-weight: 400;
   font-size: 1.15rem;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: 'Roboto', sans-serif;
   letter-spacing: 1px;
 }
 
@@ -729,7 +734,7 @@ a:active { opacity: 0.7; }
   color: var(--zm-white);
   padding: 6px 12px;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 400;
   border-radius: 5px;
   cursor: pointer;
   /* Idem : pas de `all`, seules les propriétés qui bougent sont animées. */
@@ -766,7 +771,7 @@ a:active { opacity: 0.7; }
   border-radius: 8px;
   box-shadow: 0 8px 24px var(--zm-shadow);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .zm-toast .zm-toast-icon {
@@ -878,7 +883,7 @@ a:active { opacity: 0.7; }
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--zm-grey);
 }
 
@@ -1040,7 +1045,7 @@ a:active { opacity: 0.7; }
   flex: 1 1 200px;
   justify-content: center;
   text-align: center;
-  font-weight: 700;
+  font-weight: 400;
   font-size: 0.92rem;
   color: var(--zm-grey);
   background: transparent;
@@ -1061,14 +1066,14 @@ a:active { opacity: 0.7; }
 
 .zm-choice-btn:active { transform: translateY(0); }
 
-/* Radio réellement sélectionné : le fond + le gras suffisent à le
+/* Radio réellement sélectionné : le fond suffit à le
    distinguer, sans border-color. `.btn-check` est le input caché de
    Bootstrap placé AVANT son `<label>` : le sélecteur frère `+` cible donc
    directement le libellé. */
 .btn-check:checked + .zm-choice-btn {
   color: var(--zm-white);
   background: var(--zm-overlay-soft);
-  font-weight: 800;
+  font-weight: 400;
 }
 
 /* Focus clavier : anneau discret, jamais un contour orange. */
@@ -1157,7 +1162,7 @@ a:active { opacity: 0.7; }
 }
 
 .zm-summary .row-line.total {
-  font-weight: 900;
+  font-weight: 400;
   font-size: 1.3rem;
   color: var(--zm-orange);
   border-top: 1px solid var(--zm-border);
@@ -1167,7 +1172,7 @@ a:active { opacity: 0.7; }
 
 /* ---------------- Badges statut ---------------- */
 
-.badge-status { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; padding: 6px 14px; border-radius: 20px; }
+.badge-status { font-size: 0.72rem; font-weight: 400; text-transform: uppercase; padding: 6px 14px; border-radius: 20px; }
 .badge-amber { background: var(--zm-c-amber-bg); color: var(--zm-c-amber); }
 .badge-blue { background: var(--zm-c-blue-bg); color: var(--zm-c-blue); }
 .badge-purple { background: var(--zm-c-purple-bg); color: var(--zm-c-purple); }
@@ -1185,7 +1190,7 @@ a:active { opacity: 0.7; }
   background: var(--zm-border); z-index: 0;
 }
 
-.zm-timeline-step { position: relative; z-index: 1; text-align: center; flex: 1; font-size: 0.68rem; text-transform: uppercase; font-weight: 700; color: var(--zm-grey); }
+.zm-timeline-step { position: relative; z-index: 1; text-align: center; flex: 1; font-size: 0.68rem; text-transform: uppercase; font-weight: 400; color: var(--zm-grey); }
 
 .zm-timeline-dot {
   width: 34px; height: 34px; border-radius: 50%;
@@ -1208,7 +1213,7 @@ a:active { opacity: 0.7; }
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--zm-border);
-  font-weight: 900;
+  font-weight: 400;
   font-size: 1.2rem;
   color: var(--zm-orange);
 }
@@ -1249,7 +1254,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   border-radius: 6px;
   color: var(--zm-white);
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 400;
   text-decoration: none;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -1342,7 +1347,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 .zm-msg-content {
   white-space: pre-wrap;
   word-break: break-word;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Roboto', system-ui, sans-serif;
   font-size: 0.85rem;
   line-height: 1.5;
   color: var(--zm-white);
@@ -1372,7 +1377,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 1px;
-  font-weight: 800;
+  font-weight: 400;
   color: var(--zm-white);
   background: transparent;
   border: 2px solid var(--zm-border);
@@ -1406,7 +1411,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 1px;
-  font-weight: 900;
+  font-weight: 400;
   font-size: 1.05rem;
   color: #0a0a0a;
   background: linear-gradient(135deg, var(--zm-orange), var(--zm-orange-dark));
@@ -1468,8 +1473,8 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   .zm-recap-value { text-align: left; }
 }
 
-.zm-footer-brand { font-family: 'Gravitas One', sans-serif; letter-spacing: 3px; font-size: 0.9rem; margin: 0; }
-.zm-footer-tagline { font-style: italic; color: var(--zm-grey); margin: 0; }
+.zm-footer-brand { font-family: 'Oswald', sans-serif; font-weight: 700; letter-spacing: 3px; font-size: 0.9rem; margin: 0; }
+.zm-footer-tagline { color: var(--zm-grey); margin: 0; }
 /* Bouton Instagram du footer (remplace l'ancienne nav d'icônes) */
 .zm-footer-ig {
   color: var(--zm-grey);
@@ -1487,6 +1492,11 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 .zm-footer-ig:hover { color: var(--zm-orange); border-color: var(--zm-orange); transform: translateY(-2px); }
 .zm-footer-divider { border-color: var(--zm-border); margin: 36px 0 20px; }
 .zm-footer-copy { font-size: 0.75rem; color: var(--zm-text-subtle); }
+/* Liens légaux du pied de page (mentions légales, CGU/CGV, confidentialité) */
+.zm-footer-legal { font-size: 0.75rem; color: var(--zm-text-subtle); }
+.zm-footer-legal a { color: var(--zm-text-subtle); text-decoration: none; }
+.zm-footer-legal a:hover { color: var(--zm-orange); }
+.zm-footer-legal span { margin: 0 8px; opacity: .5; }
 
 /* ---------------- Empty state ---------------- */
 
