@@ -16,7 +16,7 @@
 #   que le reste : plus de deuxieme aller-retour, plus de remplacement visible.
 #
 # Chaque profil a son propre CSS car les polices ne sont pas les memes :
-#   - site  : Roboto (texte, graisse 400) + Oswald (titres home, gras 700)
+#   - site  : Syne seule (400 texte courant, 700-800 titres et mises en avant)
 #   - admin : Inter (texte + graphiques) + Bebas Neue (chiffres KPI)
 # A relancer seulement pour mettre a jour une police.
 # ---------------------------------------------------------------------------
@@ -33,10 +33,10 @@ $profils = @{
     site = @{
         dir    = 'assets\fonts'
         css    = 'fonts.css'
-        # Site public : Roboto (texte courant, 400 = normal) + Oswald
-        # (elements de mise en avant de la home, 700 = gras). Oswald est
-        # variable : un seul .woff2 couvre toute la plage 200..700.
-        api    = 'https://fonts.googleapis.com/css2?family=Oswald:wght@200..700&family=Roboto:wght@400&display=swap'
+        # Site public : Syne seule (400 texte courant, 700-800 titres et
+        # mises en avant). Syne est variable : un seul .woff2 couvre toute
+        # la plage 400..800.
+        api    = 'https://fonts.googleapis.com/css2?family=Syne:wght@400..800&display=swap'
         poids  = @('400', '700')
     }
     admin = @{
@@ -96,10 +96,10 @@ foreach ($b in $blocks) {
     if ($family -eq 'Inter') {
         $graisse = '100 900'
         $tagFile = 'var'
-    } elseif ($family -eq 'Oswald') {
-        # Oswald est variable : Google renvoie `font-weight: 200 700` et le
+    } elseif ($family -eq 'Syne') {
+        # Syne est variable : Google renvoie `font-weight: 400 800` et le
         # meme fichier .woff2 pour toute la plage de graisses demandee.
-        $graisse = '200 700'
+        $graisse = '400 800'
         $tagFile = 'var'
     } else {
         $graisse = $tagFile
@@ -107,7 +107,7 @@ foreach ($b in $blocks) {
 
     $slug = ($family -replace '\s+', '') + '-' + $tagFile + '-' + $subset + '.woff2'
 
-    # Inter est variable : Google renvoie le meme fichier pour chaque graisse
+    # Inter et Syne sont variables : Google renvoie le meme fichier pour chaque graisse
     # demandee. Sans cette deduplication, le CSS contient 6 fois le meme
     # @font-face (bruit inutile) et la liste de preload 6 fois la meme URL.
     $cle = "$slug|$graisse"

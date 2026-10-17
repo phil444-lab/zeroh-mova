@@ -30,11 +30,10 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
      la page, donc la police est en place avant le premier rendu.
      Seul le subset "latin" est precharge : le subset "latin-ext" ne sert
      qu'aux caracteres accentues et peut charger apres coup.
-     Roboto (texte, 400) et Oswald (titres home, 700) ; Oswald est une
+     Syne (400 texte courant, 700-800 titres et mises en avant) ;
      police variable : un seul fichier couvre toutes ses graisses. -->
-<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/Roboto-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/Oswald-var-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/fonts/fonts.css?v=3">
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/Syne-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/fonts/fonts.css?v=5">
 
 <!-- Connexion anticipée aux 2 CDN utilisés par TOUTES les pages (Bootstrap,
      Bootstrap Icons, AOS). Sans cela, le navigateur découvre l'hôte au
@@ -47,7 +46,7 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=46">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=47">
 <link rel="icon" href="<?= BASE_URL ?>/assets/images/logo.jpeg">
 <?php if (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== 'REMPLACE_MOI'): ?>
 <script src="https://maps.googleapis.com/maps/api/js?key=<?= htmlspecialchars(GOOGLE_MAPS_API_KEY, ENT_QUOTES) ?>&libraries=places&language=fr"></script>
