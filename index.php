@@ -21,7 +21,7 @@ unset($_SESSION['register_warning']);
   <div class="container position-relative" data-aos="fade-up">
     <h1>ZEROH <span class="gradient-text">MOVA</span></h1>
     <p class="lead">Zéro excuse, zéro doute, juste du mouvement vers l'avant.</p>
-    <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand btn-lg">Timeless Store <i class="bi bi-arrow-right ms-1"></i></a>
+    <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand btn-l">Timeless Store</a>
   </div>
 </section>
 
