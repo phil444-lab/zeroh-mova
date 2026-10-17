@@ -737,7 +737,15 @@ a:active { opacity: 0.7; }
   min-height: 3.9375rem; /* 3 lignes × 0.875rem × 1.5 */
 }
 
+/* Syne est plus large que l'ancienne police : les boutons de taille
+   débordaient de la colonne de détails et repassaient à la ligne.
+   Sur grand écran (≥ 992 px, la largeur de la colonne détail), XS S M XL
+   restent donc sur UNE seule ligne ; en dessous, le repli reste libre
+   pour ne rien faire déborder sur mobile. */
 .size-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+@media (min-width: 992px) {
+  .size-row { flex-wrap: nowrap; }
+}
 
 .size-btn {
   border: 1px solid var(--zm-border);
