@@ -141,6 +141,32 @@ a:active { opacity: 0.7; }
   transition: filter 0.2s ease, transform 0.2s ease;
 }
 
+/* Logo + nom de marque alignés verticalement (le nom n'apparaît que sur
+   mobile, voir plus bas). */
+.zm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zm-brand-name { display: none; }
+
+@media (max-width: 767.98px) {
+  /* Mobile : le nom de la marque est écrit à côté du logo — sur un
+     petit écran, le logo seul ne suffit pas à identifier la boutique. */
+  .zm-brand-name {
+    display: inline-block;
+    font-family: 'Syne', system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 0.92rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--zm-white);
+    line-height: 1;
+    padding-top: 2px;   /* recentrage optique avec le logo */
+  }
+}
+
 .zm-brand:hover img { filter: drop-shadow(0 0 14px rgba(255,106,0,0.9)); transform: rotate(-6deg); }
 
 .navbar-nav .nav-link {

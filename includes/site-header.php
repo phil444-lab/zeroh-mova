@@ -46,7 +46,7 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=49">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=50">
 <link rel="icon" href="<?= BASE_URL ?>/assets/images/logo.jpeg">
 <?php if (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== 'REMPLACE_MOI'): ?>
 <script src="https://maps.googleapis.com/maps/api/js?key=<?= htmlspecialchars(GOOGLE_MAPS_API_KEY, ENT_QUOTES) ?>&libraries=places&language=fr"></script>
@@ -61,6 +61,9 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
   <div class="container">
     <a href="<?= BASE_URL ?>/index.php" class="navbar-brand zm-brand">
       <img src="<?= BASE_URL ?>/assets/images/logo.jpeg" alt="<?= e($nom_boutique) ?>">
+      <!-- Nom de marque : visible UNIQUEMENT sur mobile (≤ 768 px, voir
+           style.css) — sur desktop le logo seul suffit déjà. -->
+      <span class="zm-brand-name"><?= e($nom_boutique) ?></span>
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#zmNav">
       <span class="navbar-toggler-icon"></span>
