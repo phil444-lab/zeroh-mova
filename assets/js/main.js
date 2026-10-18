@@ -7,6 +7,7 @@ window.ZM_BASE_URL = window.ZM_BASE_URL || '/';
 // Jeton CSRF injecté par site-footer.php (window.ZM_CSRF), pour les fetch().
 window.ZM_CSRF = window.ZM_CSRF || '';
 
+
 document.addEventListener('DOMContentLoaded', function () {
 
   // -------------------------------------------------------------------
@@ -434,4 +435,188 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('resize', zmSyncGalleryHeight);
   window.addEventListener('load', zmSyncGalleryHeight);
   zmSyncGalleryHeight();
+})();
+
+/* ============================================================
+   LIGHTBOX — visionneuse d'images plein écran
+   Toute <img data-lightbox="groupe"> devient cliquable : clic =
+   ouverture dans un overlay sombre, avec navigation (précédente /
+   suivante), clavier (Échap, ←, →) et fermeture au clic sur le
+   fond. Aucune dépendance externe : le DOM de la lightbox est
+   construit à la demande au premier clic.
+   Activation : ajouter simplement l'attribut data-lightbox
+   (avec un nom de groupe, ex. data-lightbox="pdp") sur les
+   images voulues. Les images d'un même groupe forment une série
+   navigable, dans l'ordre du document.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  // Sélection déléguée : on écoute les clics sur le document entier et on
+  // remonte à l'image cliquée via closest(). Cela couvre aussi les images
+  // injectées après le chargement de la page.
+  var overlay = null;
+  var imgEl = null;
+  var captionEl = null;
+  var counterEl = null;
+  var btnPrev = null;
+  var btnNext = null;
+  var btnClose = null;
+  var serie = [];   // images du groupe courant (mêmes data-lightbox)
+  var index = 0;    // image affichée dans la série
+  var lastFocus = null; // élément à restituer le focus à la fermeture
+
+  function buildOverlay() {
+    overlay = document.createElement('div');
+    overlay.className = 'zm-lightbox';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Visionneuse d\'images');
+    overlay.hidden = true;
+
+    // Structure : image + légende + compteur + 3 boutons (fermer,
+    // précédente, suivante). Les <i class="bi"> réutilisent Bootstrap
+    // Icons déjà chargé par site-header.php.
+    overlay.innerHTML =
+      '<div class="zm-lightbox-inner">' +
+        '<img class="zm-lightbox-img" alt="">' +
+        '<p class="zm-lightbox-caption"></p>' +
+      '</div>' +
+      '<span class="zm-lightbox-counter" aria-hidden="true"></span>' +
+      '<button type="button" class="zm-lightbox-btn zm-lightbox-close" aria-label="Fermer">' +
+        '<i class="bi bi-x-lg"></i>' +
+      '</button>' +
+      '<button type="button" class="zm-lightbox-btn zm-lightbox-prev" aria-label="Image précédente">' +
+        '<i class="bi bi-chevron-left"></i>' +
+      '</button>' +
+      '<button type="button" class="zm-lightbox-btn zm-lightbox-next" aria-label="Image suivante">' +
+        '<i class="bi bi-chevron-right"></i>' +
+      '</button>';
+
+    document.body.appendChild(overlay);
+
+    imgEl = overlay.querySelector('.zm-lightbox-img');
+    captionEl = overlay.querySelector('.zm-lightbox-caption');
+    counterEl = overlay.querySelector('.zm-lightbox-counter');
+    btnPrev = overlay.querySelector('.zm-lightbox-prev');
+    btnNext = overlay.querySelector('.zm-lightbox-next');
+    btnClose = overlay.querySelector('.zm-lightbox-close');
+
+    // Fermeture : clic sur le fond ou sur l'image (attente commune d'une
+    // lightbox), ou bouton ✕.
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay || e.target === imgEl ||
+          e.target === btnClose || btnClose.contains(e.target)) {
+        close();
+      }
+    });
+    btnPrev.addEventListener('click', function () { step(-1); });
+    btnNext.addEventListener('click', function () { step(1); });
+  }
+
+  function serieOf(img) {
+    // Toutes les images partageant le même data-lightbox forment la
+    // série navigable, dans l'ordre du document.
+    var group = img.getAttribute('data-lightbox');
+    var all = document.querySelectorAll('img[data-lightbox="' + group + '"]');
+    return Array.prototype.slice.call(all);
+  }
+
+  function show(i) {
+    if (!serie.length) return;
+    index = (i + serie.length) % serie.length; // boucle circulaire
+    var img = serie[index];
+
+    // Source pleine taille : data-lightbox-src si fournie (ex. variante
+    // non recadrée), sinon la source déjà chargée par le navigateur.
+    imgEl.src = img.getAttribute('data-lightbox-src') || img.currentSrc || img.src;
+    imgEl.alt = img.alt || '';
+
+    var caption = img.getAttribute('data-lightbox-caption') || img.alt || '';
+    captionEl.textContent = caption;
+    captionEl.hidden = !caption;
+
+    if (serie.length > 1) {
+      counterEl.textContent = (index + 1) + ' / ' + serie.length;
+      btnPrev.hidden = false;
+      btnNext.hidden = false;
+    } else {
+      counterEl.textContent = '';
+      btnPrev.hidden = true;
+      btnNext.hidden = true;
+    }
+
+    // Préchargement des voisines pour une navigation instantanée.
+    [index + 1, index - 1].forEach(function (n) {
+      var j = (n + serie.length) % serie.length;
+      var preload = new Image();
+      preload.src = serie[j].getAttribute('data-lightbox-src')
+        || serie[j].currentSrc || serie[j].src;
+    });
+  }
+
+  function step(delta) {
+    show(index + delta);
+  }
+
+  function open(img) {
+    if (!overlay) buildOverlay();
+    serie = serieOf(img);
+    lastFocus = document.activeElement;
+    overlay.hidden = false;
+    // Double rAF : laisser le navigateur prendre en compte display:flex
+    // avant d'animer l'opacité (sinon pas de transition).
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        overlay.classList.add('is-open');
+      });
+    });
+    document.documentElement.style.overflow = 'hidden'; // anti-scroll arrière-plan
+    show(serie.indexOf(img));
+    btnClose.focus();
+  }
+
+  function close() {
+    if (!overlay) return;
+    overlay.classList.remove('is-open');
+    document.documentElement.style.overflow = '';
+    // Fin de la transition avant de masquer (display:none) : sinon
+    // l'opacité ne pourrait plus être animée à la réouverture.
+    var hide = function () {
+      overlay.hidden = true;
+      imgEl.removeAttribute('src');
+    };
+    overlay.addEventListener('transitionend', hide, { once: true });
+    // Filet de sécurité si la transition ne se déclenche pas.
+    setTimeout(function () {
+      if (overlay && !overlay.hidden) hide();
+    }, 350);
+    if (lastFocus && typeof lastFocus.focus === 'function') {
+      lastFocus.focus();
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var img = e.target.closest ? e.target.closest('img[data-lightbox]') : null;
+    if (!img) return;
+    e.preventDefault();
+    open(img);
+  });
+
+  // Ouverture et navigation au clavier quand la lightbox est ouverte.
+  document.addEventListener('keydown', function (e) {
+    if (!overlay || overlay.hidden) return;
+    if (e.key === 'Escape') { close(); }
+    else if (e.key === 'ArrowLeft') { step(-1); }
+    else if (e.key === 'ArrowRight') { step(1); }
+  });
+
+  // Focus clavier direct sur une image (Tab) : Entrée/Espace ouvre.
+  document.addEventListener('keypress', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var img = e.target.closest ? e.target.closest('img[data-lightbox]') : null;
+    if (!img) return;
+    e.preventDefault();
+    open(img);
+  });
 })();

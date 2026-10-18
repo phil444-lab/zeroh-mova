@@ -32,8 +32,13 @@ require __DIR__ . '/includes/site-header.php';
       <?php foreach ($images as $img): ?>
         <!-- Seule la première photo est chargée en priorité (c'est celle
              visible sans défiler) ; les suivantes attendent d'approcher de
-             l'écran, pour que la fiche s'affiche immédiatement. -->
+             l'écran, pour que la fiche s'affiche immédiatement.
+             data-lightbox="pdp" : clic sur l'image = ouverture dans la
+             visionneuse plein écran (voir main.js, module LIGHTBOX) ;
+             toutes les images de la fiche forment une série navigable. -->
         <img src="<?= BASE_URL . '/' . e($img['path']) ?>" alt="<?= e($product['name']) ?>"
+             data-lightbox="pdp" role="button" tabindex="0"
+             aria-label="Agrandir l'image <?= e($product['name']) ?>"
              decoding="async" <?= $loop_index === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
       <?php endforeach; ?>
     </div>

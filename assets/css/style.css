@@ -912,6 +912,113 @@ a:active { opacity: 0.7; }
   border: 1px solid var(--zm-border);
 }
 
+/* ---------------- Lightbox (visionneuse d'images) ---------------- */
+
+/* Toute image marquée data-lightbox affiche le curseur « zoom » pour
+   signifier qu'elle est cliquable. */
+img[data-lightbox] { cursor: zoom-in; }
+
+/* Overlay plein écran : fond noir quasi opaque + léger flou, centré.
+   Opacité animée via .is-open (JS) ; [hidden] impose display:none
+   hors usage, y compris pour les éléments flex. */
+.zm-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2050; /* au-dessus de la navbar (fixed-top) et des toasts */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(4, 4, 6, 0.92);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.zm-lightbox.is-open { opacity: 1; }
+
+.zm-lightbox[hidden] { display: none; }
+
+.zm-lightbox-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(1100px, 92vw);
+  max-height: 88vh;
+}
+
+/* L'image garde ses proportions (contain) et ne dépasse jamais l'écran.
+   max-height sur le conteneur + height:auto sur l'image évitent tout
+   scroll interne inutile. */
+.zm-lightbox-img {
+  max-width: 100%;
+  max-height: 80vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--zm-border);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+  cursor: default; /* fermeture déjà assurée par le clic dessus */
+}
+
+.zm-lightbox-caption {
+  margin: 12px 0 0;
+  color: var(--zm-grey);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* Compteur « 2 / 5 » en haut au centre. */
+.zm-lightbox-counter {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--zm-grey);
+  font-size: 0.85rem;
+  letter-spacing: 2px;
+}
+
+/* Boutons ronds (fermer, précédente, suivante) aux couleurs de la marque. */
+.zm-lightbox-btn {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--zm-border);
+  background: var(--zm-overlay-soft);
+  color: var(--zm-white);
+  font-size: 1.15rem;
+  line-height: 1;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.zm-lightbox-btn:hover,
+.zm-lightbox-btn:focus-visible {
+  border-color: var(--zm-orange);
+  color: var(--zm-orange);
+  background: rgba(255, 106, 0, 0.1);
+}
+
+.zm-lightbox-close { top: 18px; right: 18px; }
+.zm-lightbox-prev { left: 18px; top: 50%; transform: translateY(-50%); }
+.zm-lightbox-next { right: 18px; top: 50%; transform: translateY(-50%); }
+
+/* Mobile : flèches plus discrètes et remontées pour ne pas gêner le
+   glissement du pouce ; fermer reste en haut à droite. */
+@media (max-width: 576px) {
+  .zm-lightbox { padding: 12px; }
+  .zm-lightbox-btn { width: 40px; height: 40px; font-size: 1rem; }
+  .zm-lightbox-prev { left: 10px; }
+  .zm-lightbox-next { right: 10px; }
+  .zm-lightbox-close { top: 12px; right: 12px; }
+}
+
 /* ---------------- Forms (override Bootstrap dark) ---------------- */
 
 .form-control, .form-select {
