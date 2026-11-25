@@ -466,6 +466,7 @@ a:active { opacity: 0.7; }
   font-size: clamp(3rem, 10vw, 6.3rem);
   line-height: 0.95;
   margin-bottom: 24px;
+  white-space: nowrap;
 }
 
 .zm-hero .gradient-text {
@@ -1853,7 +1854,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
   /* Hero : titre et vidéo à taille humaine */
   .zm-hero-video { min-height: 400px; padding: 52px 0 28px; }
-  .zm-hero h1 { font-size: clamp(2.3rem, 9vw, 3.2rem); }
+  .zm-hero h1 { font-size: clamp(2.3rem, 9vw, 3.2rem); white-space: nowrap; }
 
   /* Galerie produit : gap plus fin sur très petit écran
      (la grille 2 colonnes est définie dans le bloc ≤ 768px) */

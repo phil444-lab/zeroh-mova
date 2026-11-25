@@ -335,11 +335,11 @@ INSERT INTO shipping_rates (zone_id, carrier, service, min_weight_kg, max_weight
 SELECT z.id, 'Colissimo (La Poste)', 'Colissimo Domicile — France métropolitaine', t.min_weight_kg, t.max_weight_kg, t.price, t.sort_order
 FROM shipping_zones z
 JOIN (
-    SELECT 0.000 AS min_weight_kg, 0.250 AS max_weight_kg, 4.95 AS price, 1 AS sort_order
-    UNION ALL SELECT 0.250, 0.500, 6.95, 2
-    UNION ALL SELECT 0.500, 1.000, 8.89, 3
-    UNION ALL SELECT 1.000, 2.000, 10.49, 4
-    UNION ALL SELECT 2.000, 5.000, 16.69, 5
+    SELECT 0.000 AS min_weight_kg, 0.250 AS max_weight_kg, 5.90 AS price, 1 AS sort_order
+    UNION ALL SELECT 0.250, 0.500, 7.90, 2
+    UNION ALL SELECT 0.500, 1.000, 9.90, 3
+    UNION ALL SELECT 1.000, 2.000, 11.50, 4
+    UNION ALL SELECT 2.000, 5.000, 17.90, 5
 ) t
 WHERE z.code = 'FR';
 
@@ -348,11 +348,10 @@ INSERT INTO shipping_rates (zone_id, carrier, service, min_weight_kg, max_weight
 SELECT z.id, 'Colissimo (La Poste)', 'Colissimo International — Europe & Royaume-Uni', t.min_weight_kg, t.max_weight_kg, t.price, t.sort_order
 FROM shipping_zones z
 JOIN (
-    SELECT 0.000 AS min_weight_kg, 0.250 AS max_weight_kg, 13.50 AS price, 1 AS sort_order
-    UNION ALL SELECT 0.250, 0.500, 14.50, 2
-    UNION ALL SELECT 0.500, 1.000, 17.90, 3
-    UNION ALL SELECT 1.000, 2.000, 21.20, 4
-    UNION ALL SELECT 2.000, 5.000, 29.00, 5
+    SELECT 0.000 AS min_weight_kg, 0.500 AS max_weight_kg, 15.50 AS price, 1 AS sort_order
+    UNION ALL SELECT 0.500, 1.000, 19.90, 2
+    UNION ALL SELECT 1.000, 2.000, 22.90, 3
+    UNION ALL SELECT 2.000, 5.000, 29.50, 4
 ) t
 WHERE z.code = 'EU';
 
@@ -361,28 +360,29 @@ INSERT INTO shipping_rates (zone_id, carrier, service, min_weight_kg, max_weight
 SELECT z.id, 'FedEx Express', 'FedEx International Economy — États-Unis & Canada', t.min_weight_kg, t.max_weight_kg, t.price, t.sort_order
 FROM shipping_zones z
 JOIN (
-    SELECT 0.000 AS min_weight_kg, 0.500 AS max_weight_kg, 31.00 AS price, 1 AS sort_order
-    UNION ALL SELECT 0.500, 1.000, 35.50, 2
-    UNION ALL SELECT 1.000, 2.000, 46.00, 3
-    UNION ALL SELECT 2.000, 3.000, 55.00, 4
-    UNION ALL SELECT 3.000, 5.000, 72.00, 5
+    SELECT 0.000 AS min_weight_kg, 0.500 AS max_weight_kg, 33.50 AS price, 1 AS sort_order
+    UNION ALL SELECT 0.500, 1.000, 38.00, 2
+    UNION ALL SELECT 1.000, 2.000, 49.00, 3
+    UNION ALL SELECT 2.000, 3.000, 59.00, 4
+    UNION ALL SELECT 3.000, 5.000, 77.00, 5
 ) t
 WHERE z.code = 'US_CA';
 
--- Afrique de l’Ouest : tarif au kg dégressif plafonné, 15,00 € le kilo engagé
--- (0,5 kg = 7,50 € · 1 kg = 15,00 € · 2 kg = 22,00 € · 3 kg = 28,00 € · 5 kg = 35,00 €).
--- Au-delà de 5 kg de poids brut, aucun tarif (devis manuel).
--- Le libellé transporteur est neutre : le remplacer par le transporteur réel
--- (Colissimo International, DHL, La Poste Afrique…) dès qu'il est choisi.
+-- Afrique de l’Ouest : tarif par tranches (10 €/kg engagé, dégressif plafonné)
 INSERT INTO shipping_rates (zone_id, carrier, service, min_weight_kg, max_weight_kg, price, sort_order)
-SELECT z.id, 'Forfait ZEROH MOVA', 'Afrique de l’Ouest — 15 €/kg (tranches)', t.min_weight_kg, t.max_weight_kg, t.price, t.sort_order
+SELECT z.id, 'Forfait ZEROH MOVA', 'Afrique de l’Ouest — tranches', t.min_weight_kg, t.max_weight_kg, t.price, t.sort_order
 FROM shipping_zones z
 JOIN (
-    SELECT 0.000 AS min_weight_kg, 0.500 AS max_weight_kg,  7.50 AS price, 1 AS sort_order
-    UNION ALL SELECT 0.500, 1.000, 15.00, 2
-    UNION ALL SELECT 1.000, 2.000, 22.00, 3
-    UNION ALL SELECT 2.000, 3.000, 28.00, 4
-    UNION ALL SELECT 3.000, 5.000, 35.00, 5
+    SELECT 0.000 AS min_weight_kg, 0.500 AS max_weight_kg, 5.00 AS price, 1 AS sort_order
+    UNION ALL SELECT 0.500, 1.000, 10.00, 2
+    UNION ALL SELECT 1.000, 1.500, 15.00, 3
+    UNION ALL SELECT 1.500, 2.000, 20.00, 4
+    UNION ALL SELECT 2.000, 2.500, 25.00, 5
+    UNION ALL SELECT 2.500, 3.000, 30.00, 6
+    UNION ALL SELECT 3.000, 3.500, 35.00, 7
+    UNION ALL SELECT 3.500, 4.000, 40.00, 8
+    UNION ALL SELECT 4.000, 4.500, 45.00, 9
+    UNION ALL SELECT 4.500, 5.000, 50.00, 10
 ) t
 WHERE z.code = 'WEST_AFRICA';
 
