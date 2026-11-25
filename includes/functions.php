@@ -481,14 +481,22 @@ function get_products(bool $price_asc = false, ?int $categoryId = null): array
     // La boutique trie du prix le plus bas au plus élevé (id en tie-break).
     // $categoryId : filtre boutique par catégorie (DISTINCT car la liaison
     // produit↔catégorie est plusieurs-à-plusieurs).
-    $order = $price_asc ? 'ORDER BY price ASC, id ASC' : 'ORDER BY id ASC';
     if ($categoryId !== null) {
-        $stmt = db()->prepare("SELECT DISTINCT p.* FROM products p
+        // En boutique, on affiche d'abord les produits exclusifs à cette
+        // catégorie (une seule catégorie liée, ex. uniquement « Femmes »), puis
+        // les produits mixtes (liés à plusieurs catégories), puis on trie par
+        // prix croissant au sein de chaque groupe.
+        $order = $price_asc ? 'price ASC, ' : '';
+        $stmt = db()->prepare("SELECT DISTINCT p.*,
+            (SELECT COUNT(*) FROM product_categories pc2 WHERE pc2.product_id = p.id) AS cat_count
+            FROM products p
             JOIN product_categories pc ON pc.product_id = p.id
-            WHERE p.active = 1 AND pc.category_id = :category_id $order");
+            WHERE p.active = 1 AND pc.category_id = :category_id
+            ORDER BY cat_count ASC, $order id ASC");
         $stmt->execute(['category_id' => $categoryId]);
         return $stmt->fetchAll();
     }
+    $order = $price_asc ? 'ORDER BY price ASC, id ASC' : 'ORDER BY id ASC';
     return db()->query("SELECT * FROM products WHERE active = 1 $order")->fetchAll();
 }
 

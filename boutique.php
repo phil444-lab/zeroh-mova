@@ -46,8 +46,10 @@ require __DIR__ . '/includes/site-header.php';
                 <img class="thumb-main" src="<?= BASE_URL . '/' . e($img) ?>" alt="<?= e($product['name']) ?>"
                      <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?> decoding="async">
               <?php endif; ?>
-              <?php if ($imgAlt): ?>
-                <img class="thumb-alt" src="<?= BASE_URL . '/' . e($imgAlt) ?>" alt="<?= e($product['name']) ?>"
+              <?php if ($img): ?>
+                <!-- Au survol : si l'article n'a qu'une seule image, on la réaffiche
+                     (évite le fond noir quand il n'y a pas de deuxième photo). -->
+                <img class="thumb-alt" src="<?= BASE_URL . '/' . e($imgAlt ?? $img) ?>" alt="<?= e($product['name']) ?>"
                      loading="lazy" decoding="async">
               <?php endif; ?>
             </a>

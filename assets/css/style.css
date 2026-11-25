@@ -1075,29 +1075,41 @@ img[data-lightbox] { cursor: zoom-in; }
 /* ---------------- Cart / summary ---------------- */
 
 .zm-cart-item {
-  display: flex;
-  flex-wrap: wrap;        /* sécurité : la ligne se replie proprement si trop étroite */
-  row-gap: 10px;
-  gap: 16px;
+  display: grid;
+  /* image | nom+taille | quantité | prix | supprimer */
+  grid-template-columns: 76px 1fr auto auto auto;
+  gap: 16px 12px;
+  align-items: center;
   padding: 18px 0;
   border-bottom: 1px solid var(--zm-border);
-  align-items: center;
 }
 
 .zm-cart-item img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
 
+/* Infos produit : la colonne centrale peut rétrécir et le nom revient à la ligne */
+.zm-cart-item .flex-grow-1 {
+  min-width: 0;           /* permet à la colonne 1fr de passer sous la taille du contenu */
+}
+.zm-cart-item .flex-grow-1 strong {
+  display: block;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+}
+
+/* « Taille L · 25,00 € » : jamais replié sur deux lignes */
+.zm-cart-item .flex-grow-1 .small { white-space: nowrap; }
+
 .zm-qty-form {
   width: auto;            /* le stepper se resserre sur son contenu */
   justify-content: center;
-  margin: 0 0 0 auto;     /* poussé à droite : libère la place du texte taille + prix */
+  margin: 0;              /* plus de poussée à droite : il garde sa place dans la grille */
+  flex-shrink: 0;
 }
 
 /* Stepper compact dans le panier (le produit garde ses 44px) */
 .zm-qty-form .zm-qty-btn.btn { width: 38px; height: 38px; }
 .zm-qty-form .zm-qty-value { min-width: 26px; text-align: center; }
-
-/* « Taille L · 25,00 € » : jamais replié sur deux lignes */
-.zm-cart-item .flex-grow-1 .small { white-space: nowrap; }
 
 /* Sélecteur de quantité sur la fiche produit (label au-dessus, contrôles en dessous) */
 .zm-pdp-qty {
@@ -1314,19 +1326,33 @@ img[data-lightbox] { cursor: zoom-in; }
 }
 
 @media (max-width: 575.98px) {
-  .zm-cart-item { row-gap: 10px; }
-  .zm-cart-item img { width: 64px; height: 64px; }
+  .zm-cart-item {
+    display: flex;
+    flex-direction: column;
+    row-gap: 10px;
+    gap: 0;
+    align-items: flex-start;
+  }
+  .zm-cart-item img { width: 64px; height: 64px; align-self: center; }
 
-  /* Prix + corbeille : ligne dédiée SOUS le stepper quantité (− / 1 / +),
-     alignés à droite pour rester dans l'axe du stepper */
+  .zm-cart-item .flex-grow-1 { width: 100%; }
+  .zm-cart-item .flex-grow-1 strong { display: block; }
+
+  .zm-cart-item .zm-qty-form {
+    width: 100%;
+    justify-content: flex-end;
+    margin: 0;
+  }
+
+  /* Prix + corbeille : ligne dédiée sous le stepper, alignés à droite */
   .zm-cart-item .zm-cart-foot {
     display: flex;
-    flex-basis: 100%;        /* force le passage sur sa propre ligne */
+    width: 100%;
     align-items: center;
     justify-content: flex-end;
     gap: 12px;
   }
-  .zm-cart-item .zm-cart-foot .ms-3 { margin-left: 0; }
+  .zm-cart-item .zm-cart-foot .ms-3 { margin-left: 0; width: auto; }
   .zm-cart-item .zm-cart-foot .zm-cart-remove { margin-left: 0; }
 }
 
