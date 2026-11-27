@@ -31,7 +31,7 @@ require __DIR__ . '/includes/site-header.php';
       <p class="text-center text-secondary">Aucun produit<?= $currentCategory ? ' dans cette catégorie' : '' ?> pour le moment.</p>
     <?php endif; ?>
 
-    <div class="row g-4">
+    <div class="row g-5 justify-content-center">
       <?php foreach ($products as $i => $product): ?>
         <?php
           $images = get_product_images($product['id']);
@@ -39,7 +39,7 @@ require __DIR__ . '/includes/site-header.php';
           $img = $images[0]['path'] ?? null;
           $imgAlt = $images[1]['path'] ?? null;
         ?>
-        <div class="col-sm-6 col-lg-3" data-aos="fade-up" data-aos-delay="<?= $i * 50 ?>">
+        <div class="col-12 col-sm-6 col-lg-4 col-xl-4" data-aos="fade-up" data-aos-delay="<?= ($i % 3) * 80 ?>">
           <div class="zm-card" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
             <a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="zm-thumb">
               <?php if ($img): ?>
@@ -54,15 +54,37 @@ require __DIR__ . '/includes/site-header.php';
               <?php endif; ?>
             </a>
             <div class="card-body">
-              <h3 class="h6 mb-1"><a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="text-white text-decoration-none"><?= e($product['name']) ?></a></h3>
-              <p class="small text-secondary mb-1"><?= e($product['description']) ?></p>
+              <h3 class="zm-card-title"><a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="text-white text-decoration-none"><?= e($product['name']) ?></a></h3>
+              <p class="zm-card-desc"><?= e($product['description']) ?></p>
               <span class="zm-price"><?= format_prix((float) $product['price']) ?></span>
+              <?php
+              $isSleeve = str_contains((string)($product['slug'] ?? ''), 'sleeve');
+              $slugLower = strtolower((string)($product['slug'] ?? ''));
+              $nameLower = strtolower((string)($product['name'] ?? ''));
+              if (str_contains($slugLower, 'black') || str_contains($nameLower, 'noir')) {
+                  $productColor = 'black';
+              } elseif (str_contains($slugLower, 'red') || str_contains($nameLower, 'rouge')) {
+                  $productColor = 'red';
+              } elseif (str_contains($slugLower, 'pink') || str_contains($nameLower, 'rose')) {
+                  $productColor = 'pink';
+              } else {
+                  $productColor = 'other';
+              }
+              $lateDecemberSizes = [];
+              if ($isSleeve) {
+                  switch ($productColor) {
+                      case 'black': $lateDecemberSizes = ['S', 'L', 'M']; break;
+                      case 'red':   $lateDecemberSizes = ['S', 'M']; break;
+                      case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
+                  }
+              }
+              ?>
               <div class="size-row">
                 <?php foreach ($sizes as $s): ?>
-                  <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
+                  <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $isSleeve ? 'data-long-sleeve="1"' : '' ?> <?= in_array($s['size'], $lateDecemberSizes) ? 'data-late-december="1"' : '' ?> <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
                 <?php endforeach; ?>
               </div>
-              <button type="button" class="btn btn-brand btn-sm w-100" data-add-btn disabled>Ajouter au panier</button>
+              <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn disabled>Ajouter au panier</button>
             </div>
           </div>
         </div>

@@ -166,8 +166,10 @@ function zm_build_instagram_message(array $order, array $items): string
     $lines[] = '';
     $lines[] = '🛒 ARTICLES';
     foreach ($items as $item) {
+        $couleur = zm_format_couleur_motif($item);
         $lines[] = '• ' . $item['product_name']
             . ' — Taille ' . $item['size']
+            . ($couleur !== '' ? ' — Couleur ' . $couleur : '')
             . ' × ' . (int) $item['quantity']
             . ' — ' . format_prix((float) $item['subtotal']);
     }
@@ -274,7 +276,7 @@ function zm_notify_customer_new_order(int $orderId): bool
             return false;
         }
 
-        $itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal FROM order_items WHERE order_id = :id ORDER BY id');
+        $itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle FROM order_items WHERE order_id = :id ORDER BY id');
         $itemsStmt->execute(['id' => $orderId]);
         $items = $itemsStmt->fetchAll();
 
@@ -287,6 +289,7 @@ function zm_notify_customer_new_order(int $orderId): bool
             $rows .= '<tr>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['product_name']) . '</td>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['size']) . '</td>'
+                . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h(zm_format_couleur_motif($item)) . '</td>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:center;">' . (int) $item['quantity'] . '</td>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right;">' . $h(format_prix((float) $item['subtotal'])) . '</td>'
                 . '</tr>';
@@ -306,6 +309,7 @@ function zm_notify_customer_new_order(int $orderId): bool
             . '<thead><tr style="background:#f5f5f5;">'
             . '<th align="left" style="padding:8px 10px;">Article</th>'
             . '<th align="left" style="padding:8px 10px;">Taille</th>'
+            . '<th align="left" style="padding:8px 10px;">Couleur motif</th>'
             . '<th align="center" style="padding:8px 10px;">Qté</th>'
             . '<th align="right" style="padding:8px 10px;">Sous-total</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table>'
@@ -356,7 +360,7 @@ function zm_notify_admin_new_order(int $orderId): bool
             return false;
         }
 
-        $itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal FROM order_items WHERE order_id = :id ORDER BY id');
+        $itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle FROM order_items WHERE order_id = :id ORDER BY id');
         $itemsStmt->execute(['id' => $orderId]);
         $items = $itemsStmt->fetchAll();
 
@@ -370,6 +374,7 @@ function zm_notify_admin_new_order(int $orderId): bool
             $rows .= '<tr>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['product_name']) . '</td>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['size']) . '</td>'
+                . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h(zm_format_couleur_motif($item)) . '</td>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:center;">' . (int) $item['quantity'] . '</td>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right;">' . $h(format_prix((float) $item['subtotal'])) . '</td>'
                 . '</tr>';
@@ -396,6 +401,7 @@ function zm_notify_admin_new_order(int $orderId): bool
             . '<thead><tr style="background:#f5f5f5;">'
             . '<th align="left" style="padding:8px 10px;">Article</th>'
             . '<th align="left" style="padding:8px 10px;">Taille</th>'
+            . '<th align="left" style="padding:8px 10px;">Couleur motif</th>'
             . '<th align="center" style="padding:8px 10px;">Qté</th>'
             . '<th align="right" style="padding:8px 10px;">Sous-total</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table>'

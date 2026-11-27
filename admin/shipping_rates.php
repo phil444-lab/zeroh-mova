@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
             $success = 'Zone enregistrée.';
         } elseif ($action === 'save_rate') {
             $id = (int) ($_POST['rate_id'] ?? 0);
-            $zoneId = (int) ($_POST['zone_id'] ?? 0);
+            $zone_id = (int) ($_POST['zone_id'] ?? 0);
             $carrier = trim($_POST['carrier'] ?? '');
             $service = trim($_POST['service'] ?? '');
             $min = $decimal($_POST['min_weight_kg'] ?? 0);
@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
             $price = round((float) str_replace(',', '.', $_POST['price'] ?? ''), 2);
             $currency = strtoupper(trim($_POST['currency'] ?? 'EUR'));
             $active = isset($_POST['is_active']) ? 1 : 0;
-            if ($zoneId < 1 || $carrier === '' || $service === '' || $min < 0 || ($max !== null && $max <= $min) || $price < 0 || !preg_match('/^[A-Z]{3}$/', $currency)) {
+            if ($zone_id < 1 || $carrier === '' || $service === '' || $min < 0 || ($max !== null && $max <= $min) || $price < 0 || !preg_match('/^[A-Z]{3}$/', $currency)) {
                 throw new RuntimeException('Vérifiez la zone, le transporteur, le service, les bornes et le prix. Le maximum doit être supérieur au minimum.');
             }
             if ($id > 0) {

@@ -55,7 +55,7 @@ if (!$ownsOrder) {
     redirect(BASE_URL . '/panier.php');
 }
 
-$itemsStmt = db()->prepare('SELECT product_name, size, quantity, unit_price, subtotal FROM order_items WHERE order_id = :id ORDER BY id');
+$itemsStmt = db()->prepare('SELECT product_name, size, quantity, unit_price, subtotal, color_mode, color_value, color_angle FROM order_items WHERE order_id = :id ORDER BY id');
 $itemsStmt->execute(['id' => $order['id']]);
 $items = $itemsStmt->fetchAll();
 

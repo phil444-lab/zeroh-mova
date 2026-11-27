@@ -28,6 +28,13 @@ if (!$product || !$product['active']) {
     exit;
 }
 
-cart_add($productId, $size, $qty);
+// Couleur du motif (optionnelle : unie ou dégradé).
+$colorMode   = trim($_POST['color_mode'] ?? '');
+$colorValue  = trim($_POST['color_value'] ?? '');
+$colorAngle  = isset($_POST['color_angle']) ? (int) $_POST['color_angle'] : null;
+if ($colorMode === '') { $colorMode = null; }
+if ($colorValue === '') { $colorValue = null; }
+
+cart_add($productId, $size, $qty, $colorMode, $colorValue, $colorAngle);
 
 echo json_encode(['ok' => true, 'count' => cart_count()]);

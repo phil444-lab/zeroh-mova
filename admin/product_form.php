@@ -86,14 +86,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
 
         // Nouvelles images
         if (!empty($_FILES['images']['name'][0])) {
-            $allowedMimes = ['image/jpeg' => 'jpeg', 'image/png' => 'png', 'image/webp' => 'webp'];
+            $allowedMimes = ['image/jpeg' => 'jpeg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/svg+xml' => 'svg'];
             $maxOrder = (int) $pdo->query('SELECT COALESCE(MAX(sort_order),-1) FROM product_images WHERE product_id = ' . (int) $productId)->fetchColumn();
             $uploadDir = __DIR__ . '/../assets/images/products/';
             foreach ($_FILES['images']['tmp_name'] as $i => $tmpName) {
                 if (!is_uploaded_file($tmpName)) continue;
                 $mime = mime_content_type($tmpName);
                 if (!isset($allowedMimes[$mime])) continue;
-                if ($_FILES['images']['size'][$i] > 3 * 1024 * 1024) continue;
+                if ($_FILES['images']['size'][$i] > 10 * 1024 * 1024) continue;
                 $maxOrder++;
                 $filename = $slug . '-' . uniqid() . '.' . $allowedMimes[$mime];
                 move_uploaded_file($tmpName, $uploadDir . $filename);
@@ -197,7 +197,7 @@ require __DIR__ . '/includes/layout-header.php';
   <?php endif; ?>
 
   <label class="form-label">Ajouter des images</label>
-  <input type="file" name="images[]" class="form-control mb-4" accept="image/jpeg,image/png,image/webp" multiple>
+  <input type="file" name="images[]" class="form-control mb-4" accept="image/jpeg,image/png,image/webp,image/svg+xml" multiple>
 
   <button type="submit" class="btn btn-brand">Enregistrer</button>
 </form>

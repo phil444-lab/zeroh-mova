@@ -450,6 +450,7 @@ function zm_render_tracking_card(array $order, array $items): string
         $rows .= '<tr>'
             . '<td>' . e($item['product_name']) . '</td>'
             . '<td>' . e($item['size']) . '</td>'
+            . '<td>' . zm_format_couleur_motif($item) . '</td>'
             . '<td>' . (int) $item['quantity'] . '</td>'
             . '<td>' . format_prix((float) $item['subtotal']) . '</td>'
             . '</tr>';
@@ -462,7 +463,7 @@ function zm_render_tracking_card(array $order, array $items): string
         . '</div>'
         . $timeline
         . '<div class="table-responsive"><table class="table zm-table">'
-        . '<thead><tr><th>Article</th><th>Taille</th><th>Qté</th><th>Sous-total</th></tr></thead>'
+        . '<thead><tr><th>Article</th><th>Taille</th><th>Couleur motif</th><th>Qté</th><th>Sous-total</th></tr></thead>'
         . '<tbody>' . $rows . '</tbody></table></div>'
         . '<div class="zm-track-total"><span>Total</span><span>' . format_prix((float) $order['total']) . '</span></div>'
         . '<p class="small text-secondary mt-3 mb-0">Livraison à : '
@@ -605,16 +606,30 @@ function &cart_items(): array
     return $_SESSION['cart'];
 }
 
-function cart_add(int $productId, string $size, int $qty = 1): void
+function cart_add(int $productId, string $size, int $qty = 1, ?string $colorMode = null, ?string $colorValue = null, ?int $colorAngle = null): void
 {
     // Même borne que le panier : entre 1 et 20 par ligne.
     $qty = max(1, min(20, $qty));
     $cart = &cart_items();
     $key = $productId . '_' . $size;
+    $couleur = [];
+    if ($colorMode !== null) {
+        $couleur['color_mode'] = $colorMode;
+    }
+    if ($colorValue !== null) {
+        $couleur['color_value'] = $colorValue;
+    }
+    if ($colorAngle !== null) {
+        $couleur['color_angle'] = $colorAngle;
+    }
     if (isset($cart[$key])) {
         $cart[$key]['qty'] = min(20, $cart[$key]['qty'] + $qty);
+        // Si une couleur est fournie, on la met à jour sur la ligne existante.
+        if ($couleur !== []) {
+            $cart[$key] = array_merge($cart[$key], $couleur);
+        }
     } else {
-        $cart[$key] = ['product_id' => $productId, 'size' => $size, 'qty' => $qty];
+        $cart[$key] = array_merge(['product_id' => $productId, 'size' => $size, 'qty' => $qty], $couleur);
     }
 }
 
@@ -666,8 +681,12 @@ function cart_lines(): array
             'name' => $product['name'],
             'size' => $item['size'],
             'qty' => $item['qty'],
-            'price' => (float) $product['price'],
-            'subtotal' => (float) $product['price'] * $item['qty'],
+            // Surcharge dégradé : +10 € par article quand le motif est en dégradé.
+            'price' => (float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 10.0 : 0.0),
+            'subtotal' => ((float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 10.0 : 0.0)) * (int) $item['qty'],
+            'color_mode' => $item['color_mode'] ?? null,
+            'color_value' => $item['color_value'] ?? null,
+            'color_angle' => $item['color_angle'] ?? null,
             // Poids unitaire en kg (déf. 0,3 kg si non renseigné) — attribut
             // produit, disponible pour le système de livraison.
             'weight_kg' => (float) ($product['weight_kg'] ?? 0) > 0 ? (float) $product['weight_kg'] : 0.3,
@@ -684,6 +703,40 @@ function cart_subtotal(): float
         $total += $line['subtotal'];
     }
     return $total;
+}
+
+// ---------------------------------------------------------------------
+// Vérifie si un article du panier est un sleeve dont la taille est
+// concernée par la disponibilité fin décembre (20 décembre).
+// Règles : noir → S, L, M ; rouge → S, M ; rose → S, L, M.
+// ---------------------------------------------------------------------
+function is_late_december_sleeve(int $productId, string $size): bool
+{
+    $product = get_product_by_id($productId);
+    if (!$product) {
+        return false;
+    }
+    $slugLower = strtolower((string)($product['slug'] ?? ''));
+    $nameLower = strtolower((string)($product['name'] ?? ''));
+    if (!str_contains($slugLower, 'sleeve')) {
+        return false;
+    }
+    if (str_contains($slugLower, 'black') || str_contains($nameLower, 'noir')) {
+        $color = 'black';
+    } elseif (str_contains($slugLower, 'red') || str_contains($nameLower, 'rouge')) {
+        $color = 'red';
+    } elseif (str_contains($slugLower, 'pink') || str_contains($nameLower, 'rose')) {
+        $color = 'pink';
+    } else {
+        return false;
+    }
+    $allowed = match ($color) {
+        'black' => ['S', 'L', 'M'],
+        'red'   => ['S', 'M'],
+        'pink'  => ['S', 'L', 'M'],
+        default => [],
+    };
+    return in_array($size, $allowed, true);
 }
 
 // ---------------------------------------------------------------------
@@ -787,6 +840,88 @@ function cancel_pending_order(int $orderId): bool
 function sql_client_visible_orders(): string
 {
     return "NOT (status = 'cancelled' AND payment_status IN ('pending', 'failed'))";
+}
+
+/**
+ * Formate l'affichage de la couleur du motif choisie pour une ligne de commande.
+ *
+ * - Unie : '#EE156C'
+ * - Dégradé : '#FF9A1F → #FF3D6E (45°)'
+ *
+ * @param array $item Ligne de order_items (doit contenir color_mode, color_value, color_angle).
+ * @return string Libellé à afficher, ou '' si aucune couleur n'est enregistrée.
+ */
+function zm_format_couleur_motif(array $item, bool $useDashes = false): string
+{
+    $mode = $item['color_mode'] ?? null;
+    $value = $item['color_value'] ?? null;
+    $angle = $item['color_angle'] ?? null;
+
+    if ($mode === null || $value === null) {
+        return '';
+    }
+
+    if ($mode === 'solid') {
+        return e((string) $value);
+    }
+
+    if ($mode === 'gradient') {
+        $colors = json_decode((string) $value, true);
+        if (!is_array($colors) || empty($colors)) {
+            return '';
+        }
+        $separator = $useDashes ? ' - ' : ' → ';
+        $couleurs = implode($separator, array_map('e', array_filter($colors, fn($c) => is_string($c) && $c !== '')));
+        if ($angle !== null) {
+            $couleurs .= ' (' . (int) $angle . '°)';
+        }
+        return $couleurs;
+    }
+
+    return '';
+}
+
+/**
+ * Formate la couleur du motif pour le récapitulatif de commande.
+ *
+ * - Unie : le code hexadécimal.
+ * - Dégradé : les couleurs séparées par des tirets, l'angle, et la spécification
+ *   du dégradé SVG (linearGradient, gradientUnits="userSpaceOnUse") dont le
+ *   design a besoin pour reproduire le motif. Ces infos n'apparaissent pas
+ *   dans le panier (trop chargées), seulement dans le récapitulatif de la commande.
+ *
+ * @param array $item Ligne de order_items (doit contenir color_mode, color_value, color_angle).
+ * @return string Libellé à afficher, ou '' si aucune couleur n'est enregistrée.
+ */
+function zm_format_couleur_motif_recap(array $item): string
+{
+    $mode = $item['color_mode'] ?? null;
+    $value = $item['color_value'] ?? null;
+    $angle = $item['color_angle'] ?? null;
+
+    if ($mode === null || $value === null) {
+        return '';
+    }
+
+    if ($mode === 'solid') {
+        return e((string) $value);
+    }
+
+    if ($mode === 'gradient') {
+        $colors = json_decode((string) $value, true);
+        if (!is_array($colors) || empty($colors)) {
+            return '';
+        }
+        $couleurs = implode(' - ', array_map('e', array_filter($colors, fn($c) => is_string($c) && $c !== '')));
+        if ($angle !== null) {
+            $couleurs .= ' (' . (int) $angle . '°)';
+        }
+        // Spécification design du dégradé (reprise dans le fichier de production du motif).
+        $couleurs .= ' — dégradé linearGradient (userSpaceOnUse)';
+        return $couleurs;
+    }
+
+    return '';
 }
 
 function cart_discount(float $subtotal): float

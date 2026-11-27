@@ -37,6 +37,9 @@ services:
       - "8000:8000"
     volumes:
       - .:/app
+    # Limites d'upload augmentées pour le serveur web intégré PHP (php -S)
+    # ne lit ni .htaccess ni .user.ini : on passe les directives en ligne de commande.
+    command: php -d post_max_size=32M -d upload_max_filesize=30M -S 0.0.0.0:8000
     depends_on:
       mysql:
         condition: service_healthy

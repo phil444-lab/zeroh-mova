@@ -138,7 +138,9 @@ a:active { opacity: 0.7; }
 .zm-brand img {
   width: 38px; height: 38px; object-fit: contain;
   filter: drop-shadow(0 0 6px rgba(255,106,0,0.5));
-  transition: filter 0.2s ease, transform 0.2s ease;
+  transition: filter 0.2s ease;
+  /* Battement de cœur lent en permanence */
+  animation: zm-pulse 3s ease-in-out infinite;
 }
 
 /* Logo + nom de marque alignés verticalement (le nom n'apparaît que sur
@@ -167,7 +169,16 @@ a:active { opacity: 0.7; }
   }
 }
 
-.zm-brand:hover img { filter: drop-shadow(0 0 14px rgba(255,106,0,0.9)); transform: rotate(-6deg); }
+.zm-brand:hover img { filter: drop-shadow(0 0 14px rgba(255,106,0,0.9)); }
+
+@keyframes zm-pulse {
+  0% { transform: scale(1); }
+  20% { transform: scale(1.18); }
+  40% { transform: scale(1); }
+  60% { transform: scale(1.12); }
+  80% { transform: scale(1); }
+  100% { transform: scale(1); }
+}
 
 .navbar-nav .nav-link {
   color: var(--zm-grey) !important;
@@ -655,10 +666,10 @@ a:active { opacity: 0.7; }
 
 .zm-cat-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 144px 160px;
+  gap: 24px;
   margin: 0 0 60px;
 }
 
@@ -765,7 +776,7 @@ a:active { opacity: 0.7; }
 .zm-thumb:hover img.thumb-alt { opacity: 1; transform: scale(1.06); }
 
 .zm-card .card-body {
-  padding: 20px;
+  padding: 28px 20px;
   display: flex;
   flex-direction: column;
 }
@@ -799,10 +810,7 @@ a:active { opacity: 0.7; }
    Sur grand écran (≥ 992 px, la largeur de la colonne détail), XS S M XL
    restent donc sur UNE seule ligne ; en dessous, le repli reste libre
    pour ne rien faire déborder sur mobile. */
-.size-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
-@media (min-width: 992px) {
-  .size-row { flex-wrap: nowrap; }
-}
+.size-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; }
 
 .size-btn {
   border: 1px solid var(--zm-border);
@@ -817,6 +825,14 @@ a:active { opacity: 0.7; }
   /* Idem : pas de `all`, seules les propriétés qui bougent sont animées. */
   transition: border-color 0.15s ease, background 0.15s ease,
               color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Bouton « Ajouter au panier » : le texte reste centré quelle que soit sa largeur */
+.btn[data-add-btn] {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
 }
 
 .size-btn:hover:not(:disabled) { border-color: var(--zm-orange); }
@@ -896,6 +912,16 @@ a:active { opacity: 0.7; }
     height: auto;
     aspect-ratio: 3 / 4;
     object-fit: cover;
+    margin-bottom: 0;
+    border-radius: 10px;
+    border: 1px solid var(--zm-border);
+  }
+
+  .zm-gallery .zm-pdp-svg {
+    width: 100%;                  /* largeur doublée par rapport aux photos */
+    height: auto;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
     margin-bottom: 0;
     border-radius: 10px;
     border: 1px solid var(--zm-border);
@@ -1097,8 +1123,13 @@ img[data-lightbox] { cursor: zoom-in; }
   line-height: 1.35;
 }
 
-/* « Taille L · 25,00 € » : jamais replié sur deux lignes */
-.zm-cart-item .flex-grow-1 .small { white-space: nowrap; }
+/* « Taille XL · #FFC9B8 - #F7B0CF - #C3A6EE (45°) · 35,27 € »
+   Le libellé revient à la ligne dans sa colonne : il ne déborde jamais sous
+   les boutons de quantité, même quand le texte du dégradé est long. */
+.zm-cart-item .flex-grow-1 .small {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
 
 .zm-qty-form {
   width: auto;            /* le stepper se resserre sur son contenu */
@@ -1909,4 +1940,619 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
     font-size: 0.8rem;
   }
   .zm-card .card-body .zm-price { font-size: 1.25rem; }
+}
+
+/* ============================================================
+   Fiche produit — sélecteur de couleur du motif (SVG en ligne)
+   Image en ligne : largeur pleine, hauteur proportionnelle,
+   curseur « zoom » identique aux photos. ============================================================ */
+/* ---------- SVG de la fiche produit ---------- */
+.zm-pdp-svg {
+  width: 100%;                    /* largeur doublée par rapport aux photos */
+  aspect-ratio: 3 / 4;            /* même format que les photos */
+  overflow: hidden;
+  margin: 0 0 14px;
+  cursor: zoom-in;
+  border-radius: 10px;
+  border: 1px solid var(--zm-border);
+  /* Fond 100 % transparent : le motif SVG doit se fondre sur le teeshirt
+     exactement comme dans la lightbox. Un fond opaque (ex. --zm-black-soft)
+     créait un cadre rectangulaire plus clair autour du motif et altérait la
+     perception de la couleur. */
+  /* Fond océan haute définition derrière le motif SVG, contenu dans le cadre */
+  background: url('/assets/images/fond_ocean_haute_def.png') no-repeat center/container;
+  background-size: contain;
+}
+/* Le CSS l'emporte sur width/height="1080/1350" écrits dans le fichier SVG */
+.zm-pdp-svg > svg { display: block; width: 100%; height: 100%; }
+
+/* Force la couleur du motif SVG (mode UNIE) : évite tout résidu de la couleur d'origine.
+   data-zm-nofill protège les fonds / patterns qui ne doivent pas changer de couleur. */
+.zm-pdp-svg:not(.zm-gradient) #logo:not([data-zm-nofill]),
+.zm-pdp-svg:not(.zm-gradient) #logo *:not([data-zm-nofill]) {
+  fill: var(--zm-pdp-color, inherit) !important;
+}
+
+/* Mode dégradé : le dégradé SVG s'applique sur #logo et se propage aux enfants */
+.zm-pdp-svg.zm-gradient #logo:not([data-zm-nofill]) { fill: url(#grad-logo) !important; }
+.zm-pdp-svg.zm-gradient #logo *:not([data-zm-nofill]) { fill: inherit !important; }
+
+@media (max-width: 767.98px) { .zm-pdp-svg { margin: 0; } }
+
+/* ---------- Panneau de couleur du motif ---------- */
+.zm-pdp-colors {
+  border: 1px solid var(--zm-border);
+  background: var(--zm-panel);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0 0 32px;               /* espace avant « Ajouter au panier » */
+}
+
+.zm-color-mode { display: inline-flex; gap: 6px; margin-bottom: 14px; }
+
+.zm-mode-btn {
+  padding: 6px 16px;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  border: 1px solid var(--zm-border);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--zm-grey);
+  cursor: pointer;
+  transition: color .15s ease, border-color .15s ease, background .15s ease;
+}
+.zm-mode-btn:hover { color: var(--zm-white); border-color: var(--zm-grey); }
+.zm-mode-btn.active {
+  color: var(--zm-orange);
+  border-color: var(--zm-orange);
+  background: rgba(255, 106, 0, 0.1);
+}
+
+.zm-mode-btn:focus-visible,
+.zm-swatch:focus-visible,
+.zm-btn-reset:focus-visible {
+  outline: 2px solid var(--zm-white);
+  outline-offset: 2px;
+}
+
+.zm-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.zm-swatch-label { font-size: 0.8rem; color: var(--zm-grey); white-space: nowrap; }
+
+.zm-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);  /* visible même pour le noir */
+  background: var(--zm-border);                 /* repli si aucune couleur n'est posée */
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .1s ease;
+}
+.zm-swatch:not(.zm-swatch-picker):active { transform: scale(0.92); }
+.zm-swatch.active {
+  outline: 2px solid var(--zm-orange);
+  outline-offset: 3px;
+  transform: scale(1.08);
+}
+.zm-swatch.active::after {
+  content: '✔';
+  font-size: 0.7rem;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;      /* lisible sur toutes les couleurs */
+}
+
+/* Sélecteur libre : le rond montre la couleur choisie */
+.zm-swatch-picker { position: relative; overflow: hidden; background: none; }
+.zm-swatch-picker input[type="color"] {
+  position: absolute; inset: -4px;
+  width: calc(100% + 8px); height: calc(100% + 8px);
+  border: 0; padding: 0; background: none; cursor: pointer;
+}
+.zm-swatch-picker input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.zm-swatch-picker input[type="color"]::-webkit-color-swatch { border: 0; }
+.zm-swatch-picker input[type="color"]::-moz-color-swatch { border: 0; }
+
+.zm-btn-reset {
+  margin-top: 4px;
+  padding: 6px 16px;
+  font-size: 0.8rem;
+  border: 1px solid var(--zm-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--zm-grey);
+  cursor: pointer;
+}
+.zm-btn-reset:hover { border-color: var(--zm-white); color: var(--zm-white); }
+
+/* ---------- Panneau couleur : titres, pastilles carrées ---------- */
+.zm-sub-title {
+  margin: 0 0 12px;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--zm-grey);
+}
+.zm-color-panel > .zm-sub-title:not(:first-child) { margin-top: 22px; }
+
+/* Pastille carrée arrondie (dégradés prédéfinis + sélecteurs libres) */
+.zm-chip {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .12s ease, border-color .15s ease;
+}
+.zm-chip:hover { transform: scale(1.05); border-color: rgba(255, 255, 255, 0.45); }
+.zm-chip:active { transform: scale(0.95); }
+.zm-chip:focus-visible { outline: 2px solid var(--zm-white); outline-offset: 3px; }
+.zm-chip.active {
+  border-color: transparent;
+  outline: 2px solid var(--zm-white);
+  outline-offset: 3px;
+}
+
+.zm-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 60px));
+  gap: 14px 12px;
+}
+
+.zm-own-grad,
+.zm-own-color {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.zm-own-grad .zm-chip,
+.zm-own-color .zm-chip { width: 48px; aspect-ratio: 1; flex: none; }
+
+/* Le <input type="color"> remplit la pastille : on voit la couleur choisie */
+.zm-chip-picker input[type="color"] {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.zm-chip-picker input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.zm-chip-picker input[type="color"]::-webkit-color-swatch { border: 0; }
+.zm-chip-picker input[type="color"]::-moz-color-swatch { border: 0; }
+
+/* Champ code hexadécimal */
+.zm-hex {
+  width: 112px;
+  padding: 10px 12px;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--zm-white);
+  background: var(--zm-black-soft);
+  border: 1px solid var(--zm-border);
+  border-radius: 8px;
+}
+.zm-hex:focus {
+  outline: none;
+  border-color: var(--zm-orange);
+  box-shadow: 0 0 0 0.2rem rgba(255, 106, 0, 0.2);
+}
+
+.zm-panel-solid .zm-btn-reset { margin-top: 18px; }
+
+/* Couleurs unies : rectangles comme les dégradés (taille fixe dans le panneau solide) */
+.zm-panel-solid .zm-chip {
+  width: 60px;
+  flex: none;
+}
+.zm-solid-chip.active {
+  border-color: transparent;
+  outline: 2px solid var(--zm-white);
+  outline-offset: 3px;
+}
+.zm-solid-chip:active { transform: scale(0.95); }
+
+/* ---------- Disposition des options PDP (taille + quantité côte à côte) ---------- */
+.pdp-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.pdp-option-col {
+  flex: 1;
+  min-width: 200px;
+}
+.pdp-option-col .form-label { margin-bottom: 12px; font-weight: 600; }
+.pdp-option-col .size-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 30px;
+}
+.pdp-option-col .size-btn {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+}
+
+/* ---------- Sélecteur de couleur : mieux utiliser l'espace ---------- */
+.zm-pdp-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.zm-color-mode {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.zm-color-mode .zm-mode-btn {
+  flex: 1;
+  text-align: center;
+}
+
+/* Les panneaux prennent toute la largeur disponible */
+.zm-color-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Grille des pastilles unies : plus de colonnes, mieux rempli */
+.zm-panel-solid .zm-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.zm-panel-solid .zm-chip {
+  width: 48px;
+  aspect-ratio: 1;
+}
+
+/* Sélecteur libre (couleur + hex) sur une même ligne */
+.zm-own-color {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.zm-own-color .zm-chip { width: 48px; aspect-ratio: 1; flex: none; }
+
+/* Dégradés : presets en grille large */
+.zm-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 48px);
+  gap: 12px;
+}
+.zm-presets .zm-chip { width: 48px; aspect-ratio: 1; }
+
+@media (max-width: 576px) {
+  .pdp-options-row { flex-direction: column; gap: 16px; }
+  .zm-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .zm-own-grad { justify-content: flex-start; }
+  .zm-angle-slider { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .zm-panel-solid .zm-chip { width: 48px; }
+}
+
+/* ---------- Sélecteur d'angle rectiligne du dégradé ---------- */
+.zm-angle-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.zm-angle-label {
+  font-size: 0.85rem;
+  color: var(--zm-grey);
+  white-space: nowrap;
+}
+.zm-angle-label b {
+  color: var(--zm-white);
+  font-family: 'Syne', system-ui, sans-serif;
+}
+.zm-angle-slider input[type="range"] {
+  flex: 1;
+  width: 100%;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+.zm-angle-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  background: var(--zm-orange);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.zm-angle-slider input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  background: var(--zm-orange);
+  border-radius: 50%;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- Ancien cadran d'angle (supprimé) ---------- */
+.zm-dial {
+  --zm-ang: 45deg;
+  --zm-g1: #EE156C;
+  --zm-g2: #F97316;
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;           /* le doigt tourne le cadran, il ne fait pas défiler la page */
+  user-select: none;
+  /* 0° du cadran = vers la droite ; en CSS 0deg = vers le haut, d'où le +90deg */
+  background: linear-gradient(calc(var(--zm-ang) + 90deg), var(--zm-g1), var(--zm-g2));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 22px -6px var(--zm-g1);
+  transition: box-shadow .2s ease, transform .15s ease;
+}
+.zm-dial:hover { transform: scale(1.03); }
+.zm-dial.is-drag { cursor: grabbing; transform: scale(1.06); }
+.zm-dial:focus-visible { outline: 2px solid var(--zm-white); outline-offset: 4px; }
+
+/* Disque sombre central : ne laisse visible qu'un anneau de dégradé */
+.zm-dial-center {
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  background: var(--zm-panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  color: var(--zm-grey);
+  pointer-events: none;
+}
+.zm-dial-center b {
+  font-family: 'Syne', system-ui, sans-serif;
+  font-size: 1.15rem;
+  color: var(--zm-white);
+  min-width: 2ch;
+  text-align: right;
+}
+
+/* Poignée : tourne autour du centre, le point se trouve sur l'anneau */
+.zm-dial-handle {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--zm-ang));
+  pointer-events: none;
+}
+.zm-dial-handle span {
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--zm-black);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  transition: transform .15s ease;
+}
+.zm-dial.is-drag .zm-dial-handle span { transform: scale(1.2); }
+
+@media (max-width: 576px) {
+  .zm-pdp-colors { padding: 12px; border-radius: 10px; }
+  .zm-swatch { width: 28px; height: 28px; }
+  .zm-angle { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zm-dial, .zm-dial-handle span { transition: none; }
+}
+
+/* ============================================================
+   Lightbox — zoom (à AJOUTER tout à la fin de style.css)
+   ============================================================ */
+
+/* Un peu moins haute : laisse la place à la barre de zoom en bas. */
+.zm-lightbox-img {
+  max-height: 74vh;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  touch-action: none;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+/* L'image zoomée peut déborder de son cadre : rien ne doit la couper. */
+.zm-lightbox,
+.zm-lightbox-inner { overflow: visible; }
+.zm-lightbox { overflow: hidden; }
+
+/* Barre de zoom : − / pourcentage / + */
+.zm-lightbox-tools {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.zm-lightbox-tools .zm-lightbox-btn {
+  position: static;
+  transform: none;
+}
+
+.zm-lightbox-tools .zm-lightbox-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.zm-lightbox-zoomlabel {
+  min-width: 68px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--zm-border);
+  background: var(--zm-overlay-soft);
+  color: var(--zm-white);
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.zm-lightbox-zoomlabel:hover,
+.zm-lightbox-zoomlabel:focus-visible {
+  border-color: var(--zm-orange);
+  color: var(--zm-orange);
+  background: rgba(255, 106, 0, 0.1);
+}
+
+/* Image zoomée : légende et compteur s'effacent pour ne pas gêner. */
+.zm-lightbox.is-zoomed .zm-lightbox-caption,
+.zm-lightbox.is-zoomed .zm-lightbox-counter {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 576px) {
+  .zm-lightbox-img { max-height: 70vh; }
+  .zm-lightbox-tools { bottom: 10px; }
+  .zm-lightbox-tools .zm-lightbox-btn { width: 40px; height: 40px; }
+}
+
+/* Cartes boutique : les tailles se partagent la largeur de la carte,
+   sur une seule ligne, sans jamais déborder (XS S M L XL, XXL…). */
+.zm-card .size-row {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 16px 0;
+}
+.zm-card .size-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9px 0;
+  text-align: center;
+}
+
+/* Fiche produit : la rangée s'aligne sur le libellé « Taille » */
+.pdp-option-col .size-row { margin: 0; }
+
+/* Bonus : « AJOUTER AU PANIER » tient sur une seule ligne dans la carte */
+.zm-card .btn-brand {
+  padding: 14px 12px;
+  letter-spacing: 0.5px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+
+/* ===== Boutique : cartes produits ===== */
+.zm-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;                 /* toutes les cartes d'une rangée ont la même hauteur */
+}
+
+.zm-card .zm-thumb {
+  display: block;
+  position: relative;
+  aspect-ratio: 4 / 5;          /* ratio constant, plus de sauts de taille */
+  overflow: hidden;
+}
+.zm-card .zm-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.zm-card .card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;                      /* occupe la hauteur restante */
+  padding: 1.25rem 1.5rem 1.5rem;
+  gap: .75rem;                  /* espacement régulier entre chaque bloc */
+}
+
+.zm-card-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.zm-card-desc {
+  font-size: .875rem;
+  line-height: 1.5;
+  color: var(--bs-secondary-color, #9aa0a6);
+  margin: 0;
+  /* limite à 2 lignes pour garder des cartes homogènes */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.zm-card .zm-price {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.zm-card .size-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 0;
+}
+.zm-card .size-btn {
+  min-width: 2.75rem;
+  padding: .45rem .75rem;
+}
+
+/* Le bouton est poussé en bas : alignement parfait d'une carte à l'autre */
+.zm-card .zm-card-cta {
+  margin-top: auto;
+  padding: .7rem 1rem;
+  font-weight: 600;
+}
+
+/* Tablette / mobile */
+@media (max-width: 575.98px) {
+  .zm-card .card-body { padding: 1rem 1.1rem 1.25rem; }
+  .zm-card .zm-thumb { aspect-ratio: 1 / 1; }
 }

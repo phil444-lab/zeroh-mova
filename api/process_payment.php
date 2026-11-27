@@ -44,7 +44,7 @@ function handle_stripe_payment($orderNumber, $order)
 {
     try {
         // Récupérer les lignes de la commande
-        $stmt = db()->prepare('SELECT product_name, unit_price, quantity FROM order_items WHERE order_id = (SELECT id FROM orders WHERE order_number = :n)');
+        $stmt = db()->prepare('SELECT product_name, unit_price, quantity, color_mode, color_value, color_angle FROM order_items WHERE order_id = (SELECT id FROM orders WHERE order_number = :n)');
         $stmt->execute(['n' => $orderNumber]);
         $items = $stmt->fetchAll();
 

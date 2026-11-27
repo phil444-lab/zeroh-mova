@@ -196,6 +196,13 @@ CREATE TABLE order_items (
     unit_price DECIMAL(10,2) NOT NULL,
     quantity INT NOT NULL,
     subtotal DECIMAL(10,2) NOT NULL,
+    -- Couleur du motif choisie par le client sur la fiche produit.
+    -- color_mode  : 'solid' (unie) ou 'gradient' (dégradé)
+    -- color_value : code hex (#EE156C) pour l'unie ; tableau JSON de hex pour le dégradé
+    -- color_angle : angle du dégradé en degrés (NULL en mode unie)
+    color_mode ENUM('solid','gradient') NULL DEFAULT NULL,
+    color_value TEXT NULL DEFAULT NULL,
+    color_angle INT NULL DEFAULT NULL,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;

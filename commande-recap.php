@@ -42,7 +42,7 @@ if ($order['status'] !== 'pending_payment') {
     redirect(BASE_URL . '/commande-validee.php?order=' . urlencode($orderNumber));
 }
 
-$itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal FROM order_items WHERE order_id = :id ORDER BY id');
+$itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle FROM order_items WHERE order_id = :id ORDER BY id');
 $itemsStmt->execute(['id' => $order['id']]);
 $items = $itemsStmt->fetchAll();
 
@@ -144,12 +144,13 @@ require __DIR__ . '/includes/site-header.php';
           <div class="zm-recap-label mb-2"><i class="bi bi-bag"></i> Articles</div>
           <div class="table-responsive">
             <table class="table zm-table mb-0">
-              <thead><tr><th>Article</th><th>Taille</th><th>Qté</th><th class="text-end">Sous-total</th></tr></thead>
+              <thead><tr><th>Article</th><th>Taille</th><th>Couleur motif</th><th>Qté</th><th class="text-end">Sous-total</th></tr></thead>
               <tbody>
                 <?php foreach ($items as $item): ?>
                   <tr>
                     <td><?= e($item['product_name']) ?></td>
                     <td><?= e($item['size']) ?></td>
+                    <td><?= zm_format_couleur_motif_recap($item) ?></td>
                     <td><?= (int) $item['quantity'] ?></td>
                     <td class="text-end"><?= e(format_prix((float) $item['subtotal'])) ?></td>
                   </tr>

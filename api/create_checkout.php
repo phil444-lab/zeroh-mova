@@ -161,8 +161,8 @@ try {
     $stmt->execute($params);
     $orderId = (int) $pdo->lastInsertId();
 
-    $itemStmt = $pdo->prepare('INSERT INTO order_items (order_id, product_id, product_name, size, unit_price, quantity, subtotal)
-        VALUES (:order_id, :product_id, :product_name, :size, :unit_price, :quantity, :subtotal)');
+    $itemStmt = $pdo->prepare('INSERT INTO order_items (order_id, product_id, product_name, size, unit_price, quantity, subtotal, color_mode, color_value, color_angle)
+        VALUES (:order_id, :product_id, :product_name, :size, :unit_price, :quantity, :subtotal, :color_mode, :color_value, :color_angle)');
     foreach ($lines as $line) {
         $itemStmt->execute([
             'order_id' => $orderId,
@@ -172,6 +172,9 @@ try {
             'unit_price' => $line['price'],
             'quantity' => $line['qty'],
             'subtotal' => $line['subtotal'],
+            'color_mode' => $line['color_mode'] ?? null,
+            'color_value' => $line['color_value'] ?? null,
+            'color_angle' => $line['color_angle'] ?? null,
         ]);
     }
 

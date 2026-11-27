@@ -89,6 +89,16 @@ if ($pendingOrder !== null) {
 $titre_page = 'Panier — ' . SITE_NOM;
 $lines = cart_lines();
 $subtotal = cart_subtotal();
+
+// Détecte si le panier contient au moins un sleeve avec une taille
+// concernée par la disponibilité fin décembre (20 décembre).
+$hasLateDecemberSleeve = false;
+foreach ($lines as $line) {
+    if (is_late_december_sleeve((int) $line['product_id'], (string) $line['size'])) {
+        $hasLateDecemberSleeve = true;
+        break;
+    }
+}
 $discount = cart_discount($subtotal);
 $customer = current_customer();
 $coupon = $_SESSION['coupon'] ?? null;
@@ -136,6 +146,14 @@ require __DIR__ . '/includes/site-header.php';
   </p>
   <h1 class="zm-section-title" data-aos="fade-up">Mon panier</h1>
 
+  <?php if ($hasLateDecemberSleeve): ?>
+    <div class="d-flex justify-content-between align-items-center mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
+      <i class="bi bi-info-circle me-2"></i>
+      <span class="small fw-semibold">Disponible à partir du 20 décembre</span>
+      <span class="small">Certaines tailles de ce(s) article(s) (sleeves) seront disponibles à partir du 20 décembre.</span>
+    </div>
+  <?php endif; ?>
+
   <?php if ($error): ?>
     <div data-zm-flash="<?= e($error) ?>" data-zm-flash-type="error" hidden></div>
   <?php endif; ?>
@@ -155,7 +173,11 @@ require __DIR__ . '/includes/site-header.php';
           <?php endif; ?>
           <div class="flex-grow-1">
             <strong><?= e($line['name']) ?></strong>
-            <div class="small text-secondary">Taille <?= e($line['size']) ?> · <?= format_prix($line['price']) ?></div>
+            <div class="small text-secondary">
+              Taille <?= e($line['size']) ?>
+              <?= $line['color_mode'] ? ' · ' . e(zm_format_couleur_motif($line, true)) : '' ?>
+              · <?= format_prix($line['price']) ?>
+            </div>
           </div>
           <form method="post" action="<?= BASE_URL ?>/api/cart_update.php" class="zm-qty-form d-flex align-items-center gap-2">
             <?= csrf_field() ?>
