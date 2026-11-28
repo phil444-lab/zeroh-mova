@@ -27,8 +27,8 @@ function zm_session_start(): void
         function ($savePath, $sessionName) use ($table) {
             return true;
         },
-        // close
-        function ($sessionName) use ($table) {
+        // close (PHP 8.x ne passe aucun argument à close())
+        function () use ($table) {
             return true;
         },
         // read
