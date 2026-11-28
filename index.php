@@ -100,12 +100,11 @@ $galerie_images = array_slice(array_values($galerie_files), 0, 7);
         <?php
           $file_path = BASE_URL . '/assets/images/galerie/' . urlencode($file);
         ?>
-        <a href="<?= BASE_URL ?>/boutique.php"
-           class="zm-bento-item zm-bento-<?= $i + 1 ?>"
+        <div class="zm-bento-item zm-bento-<?= $i + 1 ?>"
            data-aos="fade-up" data-aos-delay="<?= $i * 60 ?>">
           <img src="<?= $file_path ?>" class="zm-bento-img zm-bento-img-main"
                alt="" loading="lazy" decoding="async">
-        </a>
+        </div>
       <?php endforeach; ?>
     </div>
   </div>
