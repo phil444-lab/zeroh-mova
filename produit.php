@@ -50,33 +50,67 @@ require __DIR__ . '/includes/site-header.php';
         <?php $isSvg = pathinfo($img['path'], PATHINFO_EXTENSION) === 'svg'; ?>
         <?php if ($isSvg): ?>
           <!-- SVG injecte en ligne dans le HTML (pas en balise image).
+               TOUTES les images SVG sont injectées en ligne (et non plus seulement
+               la première) afin que chacune soit recolorable via le sélecteur de
+               couleur du motif. La classe zm-recolor signale a la lightbox que le
+               motif est recolorable (couleur / degrade choisis par le client).
                Le fichier SVG a ete allege : sa photo PNG embarquee (8,5 Mo)
-               a ete extraite et convertie en WebP cote à cote.
-               La classe zm-recolor signale a la lightbox que le motif est
-               recolorable (couleur / degrade choisis par le client). -->
+               a ete extraite et convertie en WebP cote à cote. -->
           <figure data-lightbox="pdp"
-                  data-lightbox-src="<?= BASE_URL . '/' . e($img['path']) ?>"
+                  data-lightbox-src="<?= e(image_url($img['path'])) ?>"
                   data-lightbox-caption="<?= e($product['name']) ?>"
                   role="button" tabindex="0"
                   aria-label="Agrandir l'image <?= e($product['name']) ?>"
                   class="zm-pdp-svg zm-recolor">
             <?php
-              $svg = file_get_contents(__DIR__ . '/' . $img['path']);
+              $svgPath = $img['path'];
+              $isRemoteSvg = preg_match('#^https?://#i', $svgPath);
 
-              // Une fois injecte en ligne dans la page, les URLs relatives du
-              // SVG (WebP extraits de la photo PNG) se resolvent par rapport a
-              // la page HTML, pas par rapport au fichier SVG : on les ramene a
-              // la racine du site.
-              // BASE_URL peut etre vide, un sous-dossier ("/boutique" ou
-              // "boutique") ou une URL complete : on normalise pour ne jamais
-              // produire une URL du type "//boutique/..." (protocole relatif).
-              $svgBase = rtrim((string) BASE_URL, '/');
-              if ($svgBase !== '' && !preg_match('#^https?://#i', $svgBase)) {
-                  $svgBase = '/' . ltrim($svgBase, '/');
+              // Lire le contenu SVG : fichier local ou URL distante (Cloudinary après migration).
+              if ($isRemoteSvg) {
+                  $svg = @file_get_contents($svgPath);
+                  if ($svg === false) {
+                      $ch = curl_init($svgPath);
+                      curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_SSL_VERIFYPEER => false]);
+                      $svg = curl_exec($ch) ?: false;
+                      curl_close($ch);
+                  }
+              } else {
+                  $svg = @file_get_contents(__DIR__ . '/' . $svgPath);
               }
-              $svgDir = dirname($img['path']); // ex. assets/images/products
-              $svgRoot = $svgBase . '/' . $svgDir . '/';
-              $svg = preg_replace(
+
+              if ($svg === false) {
+                  // Le SVG est illisible : repli sur une balise img classique.
+              ?>
+            <img src="<?= e(image_url($svgPath)) ?>" alt="<?= e($product['name']) ?>"
+                 data-lightbox="pdp" role="button" tabindex="0"
+                 aria-label="Agrandir l'image <?= e($product['name']) ?>"
+                 decoding="async" <?= $loop_index === 1 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+            <?php
+                  $skipSvg = true;
+              } else {
+                  $skipSvg = false;
+                  // Déterminer l'URL de base pour réécrire les références relatives (.webp embarquées).
+                  if ($isRemoteSvg) {
+                      // URL Cloudinary : https://res.cloudinary.com/zo80qty4/image/upload/v1795880299/zeroh-mova/products/FICHIER.svg
+                      if (preg_match('#^(https?://[^/]+/image/upload/v\d+/.+/)#', $svgPath, $m)) {
+                          $svgRoot = $m[1]; // finie par /
+                      } else {
+                          $svgRoot = '';
+                      }
+                  } else {
+                      $svgBase = rtrim((string) BASE_URL, '/');
+                      if ($svgBase !== '' && !preg_match('#^https?://#i', $svgBase)) {
+                          $svgBase = '/' . ltrim($svgBase, '/');
+                      }
+                      $svgDir = dirname($svgPath); // ex. assets/images/products
+                      $svgRoot = $svgBase . '/' . $svgDir . '/';
+                  } // fin if/else distant vs local
+              } // fin else ($svg lisible)
+              ?>
+              <?php if (!$skipSvg): ?>
+                  <?php
+                      $svg = preg_replace(
                   '{(xlink:)?href="([^"]+\.webp)"}',
                   '${1}href="' . $svgRoot . '${2}"',
                   $svg
@@ -90,8 +124,15 @@ require __DIR__ . '/includes/site-header.php';
               $svg = preg_replace('{<g filter="url\(#filter0_n[^"]*\)">\s*(<rect[^>]*/>)\s*</g>}s', '$1', $svg);
               $svg = preg_replace('{<filter id="filter0_n.*?</filter>}s', '', $svg);
               echo $svg;
-            ?>
+                  ?>
+              <?php endif; ?>
           </figure>
+        <?php elseif ($isSvg): ?>
+          <!-- SVG suivant : chargé en lazy via une balise img classique -->
+          <img src="<?= e(image_url($img['path'])) ?>" alt="<?= e($product['name']) ?>"
+               data-lightbox="pdp" role="button" tabindex="0"
+               aria-label="Agrandir l'image <?= e($product['name']) ?>"
+               decoding="async" loading="lazy">
         <?php else: ?>
           <!-- Seule la première photo est chargée en priorité (c'est celle
                visible sans défiler) ; les suivantes attendent d'approcher de
@@ -99,7 +140,7 @@ require __DIR__ . '/includes/site-header.php';
                data-lightbox="pdp" : clic sur l'image = ouverture dans la
                visionneuse plein écran (voir main.js, module LIGHTBOX) ;
                toutes les images de la fiche forment une série navigable. -->
-          <img src="<?= BASE_URL . '/' . e($img['path']) ?>" alt="<?= e($product['name']) ?>"
+          <img src="<?= e(image_url($img['path'])) ?>" alt="<?= e($product['name']) ?>" width="800" height="800"
                data-lightbox="pdp" role="button" tabindex="0"
                aria-label="Agrandir l'image <?= e($product['name']) ?>"
                decoding="async" <?= $loop_index === 1 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>

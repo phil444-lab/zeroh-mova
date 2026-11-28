@@ -64,13 +64,52 @@ function db(): PDO
     static $pdo = null;
 
     if ($pdo === null) {
-        $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4';
-        $pdo = new PDO($dsn, DB_USER, DB_PASS, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        // Sous Docker, les variables d'environnement (DB_HOST=mysql, DB_NAME=zeroh_mova_db,
+        // DB_USER=root, DB_PASS=root) surchargent les constantes de config.php.
+        $host = getenv('DB_HOST') ?: DB_HOST;
+        $port = getenv('DB_PORT') ?: DB_PORT;
+        $name = getenv('DB_NAME') ?: DB_NAME;
+        $user = getenv('DB_USER') ?: DB_USER;
+        $pass = getenv('DB_PASS') ?: DB_PASS;
+
+        $dsn = 'mysql:host=' . $host . ';port=' . $port . ';dbname=' . $name . ';charset=utf8mb4';
+
+        $options = [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
-        ]);
+            PDO::ATTR_EMULATE_PREPARES   => false,
+            PDO::ATTR_PERSISTENT         => false, // serverless : pas de persistent
+        ];
+
+        // SSL pour TiDB Cloud (obligatoire avec sslaccept=strict).
+        // Sous Docker ciblant TiDB Cloud, on active aussi le SSL :
+        // le certificat est monté dans le conteneur via le volume .:/app.
+        $isDocker = getenv('DB_HOST') !== false;
+        if (defined('DB_SSL') && DB_SSL) {
+            $sslCert = defined('DB_SSL_CERT') && DB_SSL_CERT !== ''
+                ? DB_SSL_CERT
+                : __DIR__ . '/../certs/tidb-ca.pem';
+
+            $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCert;
+            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
+        }
+
+        try {
+            $pdo = new PDO($dsn, $user, $pass, $options);
+        } catch (PDOException $e) {
+            error_log('[ZEROH MOVA][DB] Erreur de connexion TiDB : ' . $e->getMessage());
+            throw $e;
+        }
     }
 
     return $pdo;
+}
+
+// -----------------------------------------------------------------------------
+// Démarrage de la session stockée dans TiDB (requis sur Vercel serverless)
+// Le filesystem de Vercel est read-only : $_SESSION classique ne fonctionne pas.
+// -----------------------------------------------------------------------------
+if (session_status() === PHP_SESSION_NONE && defined('SESSION_DB_TABLE')) {
+    require_once __DIR__ . '/session.php';
+    zm_session_start();
 }

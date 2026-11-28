@@ -27,7 +27,7 @@ require __DIR__ . '/includes/layout-header.php';
           <tr>
             <td>
               <?php if (!empty($images)): ?>
-                <img src="<?= BASE_URL . '/' . e($images[0]['path']) ?>" style="width:46px; height:46px; object-fit:cover; border-radius:6px;">
+                <img src="<?= e(image_url($images[0]['path'])) ?>" style="width:46px; height:46px; object-fit:cover; border-radius:6px;">
               <?php endif; ?>
             </td>
             <td><?= e($p['name']) ?></td>

@@ -3,7 +3,7 @@ vendor/
 *.log
 
 # --- Config locale avec secrets (ne jamais committer) ---
-includes/config.php
+# includes/config.php est désormais versionné (sans secrets en dur, tout passe par getenv / variables d'environnement Vercel)
 includes/config.local.php
 .env
 

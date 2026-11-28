@@ -17,6 +17,27 @@ if (!$currentCategory) {
 $showPreorderBanner = ($currentCategory['slug'] ?? '') === 'i-feel-the-zeroh';
 
 $products = get_products(true, $currentCategory['id'] ?? null); // tri : prix croissant
+
+// Pré-chargement en une seule requête de toutes les images et tailles des produits
+// (évite les requêtes N+1 dans la boucle ci-dessous).
+$productIds = array_map(fn($p) => (int) $p['id'], $products);
+$allImages = [];
+$allSizes = [];
+if (!empty($productIds)) {
+    $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+    $pdo = db();
+    $stmt = $pdo->prepare("SELECT * FROM product_images WHERE product_id IN ($placeholders) ORDER BY sort_order ASC");
+    $stmt->execute($productIds);
+    foreach ($stmt->fetchAll() as $img) {
+        $allImages[$img['product_id']][] = $img;
+    }
+    $stmt = $pdo->prepare("SELECT * FROM product_sizes WHERE product_id IN ($placeholders) ORDER BY FIELD(size,'XS','S','M','L','XL')");
+    $stmt->execute($productIds);
+    foreach ($stmt->fetchAll() as $s) {
+        $allSizes[$s['product_id']][] = $s;
+    }
+}
+
 require __DIR__ . '/includes/site-header.php';
 ?>
 
@@ -48,22 +69,28 @@ require __DIR__ . '/includes/site-header.php';
     <div class="row g-5 justify-content-center">
       <?php foreach ($products as $i => $product): ?>
         <?php
-          $images = get_product_images($product['id']);
-          $sizes = get_product_sizes($product['id']);
+          $images = $allImages[(int) $product['id']] ?? [];
+          $sizes = $allSizes[(int) $product['id']] ?? [];
           $img = $images[0]['path'] ?? null;
           $imgAlt = $images[1]['path'] ?? null;
         ?>
-        <div class="col-12 col-sm-6 col-lg-4 col-xl-4" data-aos="fade-up" data-aos-delay="<?= ($i % 3) * 80 ?>">
+        <div class="col-12 col-sm-6 col-lg-4 col-xl-4" data-aos="fade-up">
           <div class="zm-card" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
             <a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="zm-thumb">
               <?php if ($img): ?>
-                <img class="thumb-main" src="<?= BASE_URL . '/' . e($img) ?>" alt="<?= e($product['name']) ?>"
+                <img class="thumb-main" src="<?= e(image_url($img)) ?>"
+                     srcset="<?= e(image_url($img)) ?> 400w, <?= e(image_url($img)) ?> 800w"
+                     sizes="(max-width: 576px) 100vw, 33vw"
+                     alt="<?= e($product['name']) ?>" width="400" height="400"
                      <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?> decoding="async">
               <?php endif; ?>
               <?php if ($img): ?>
                 <!-- Au survol : si l'article n'a qu'une seule image, on la réaffiche
                      (évite le fond noir quand il n'y a pas de deuxième photo). -->
-                <img class="thumb-alt" src="<?= BASE_URL . '/' . e($imgAlt ?? $img) ?>" alt="<?= e($product['name']) ?>"
+                <img class="thumb-alt" src="<?= e(image_url($imgAlt ?? $img)) ?>"
+                     srcset="<?= e(image_url($imgAlt ?? $img)) ?> 400w, <?= e(image_url($imgAlt ?? $img)) ?> 800w"
+                     sizes="(max-width: 576px) 100vw, 33vw"
+                     alt="<?= e($product['name']) ?>" width="400" height="400"
                      loading="lazy" decoding="async">
               <?php endif; ?>
             </a>

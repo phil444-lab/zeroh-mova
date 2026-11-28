@@ -186,7 +186,7 @@ require __DIR__ . '/includes/layout-header.php';
     <div class="d-flex gap-3 flex-wrap mb-4">
       <?php foreach ($images as $img): ?>
         <div class="text-center">
-          <img src="<?= BASE_URL . '/' . e($img['path']) ?>" style="width:90px; height:90px; object-fit:cover; border-radius:6px;">
+          <img src="<?= e(image_url($img['path'])) ?>" style="width:90px; height:90px; object-fit:cover; border-radius:6px;">
           <div class="form-check mt-1 d-flex align-items-center justify-content-center gap-1">
             <input class="form-check-input mt-0" type="checkbox" name="delete_images[]" value="<?= (int) $img['id'] ?>" id="delimg<?= (int) $img['id'] ?>">
             <label class="form-check-label small" for="delimg<?= (int) $img['id'] ?>">Supprimer</label>

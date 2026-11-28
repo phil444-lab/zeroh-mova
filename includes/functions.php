@@ -16,6 +16,22 @@ function e(?string $valeur): string
     return htmlspecialchars($valeur ?? '', ENT_QUOTES, 'UTF-8');
 }
 
+/**
+ * Construit l'URL d'une image produit.
+ *
+ * Si le chemin stocké en base est déjà une URL absolue (Cloudinary, ex.
+ * https://res.cloudinary.com/...), on le retourne tel quel. Sinon on préfixe
+ * BASE_URL pour obtenir une URL locale (assets/images/products/...).
+ */
+function image_url(string $path): string
+{
+    if ($path === '' || preg_match('#^https?://#i', $path)) {
+        return $path;
+    }
+    $base = rtrim((string) BASE_URL, '/');
+    return $base !== '' ? $base . '/' . ltrim($path, '/') : '/' . ltrim($path, '/');
+}
+
 function slugify(string $texte): string
 {
     $texte = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $texte);
@@ -491,13 +507,18 @@ function get_products(bool $price_asc = false, ?int $categoryId = null): array
         // catégorie (une seule catégorie liée, ex. uniquement « Femmes »), puis
         // les produits mixtes (liés à plusieurs catégories), puis on trie par
         // prix croissant au sein de chaque groupe.
-        $order = $price_asc ? 'price ASC, ' : '';
-        $stmt = db()->prepare("SELECT DISTINCT p.*,
-            (SELECT COUNT(*) FROM product_categories pc2 WHERE pc2.product_id = p.id) AS cat_count
+        // Remplacement de la sous-requête corrélée (N+1) par un LEFT JOIN +
+        // GROUP BY : une seule passe sur product_categories suffit.
+        $order = $price_asc ? 'price ASC, id ASC' : 'id ASC';
+        $stmt = db()->prepare("
+            SELECT p.*, COUNT(pc2.category_id) AS cat_count
             FROM products p
             JOIN product_categories pc ON pc.product_id = p.id
+            LEFT JOIN product_categories pc2 ON pc2.product_id = p.id
             WHERE p.active = 1 AND pc.category_id = :category_id
-            ORDER BY cat_count ASC, $order id ASC");
+            GROUP BY p.id
+            ORDER BY cat_count ASC, $order
+        ");
         $stmt->execute(['category_id' => $categoryId]);
         return $stmt->fetchAll();
     }
