@@ -1,21 +1,25 @@
-FROM php:8.1-cli
-
-RUN apt-get update && apt-get install -y \
-    curl \
-    libcurl4-openssl-dev \
-    pkg-config \
-    && docker-php-ext-install pdo_mysql curl \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+FROM dunglas/frankenphp:8.4
 
 WORKDIR /app
 
-EXPOSE 8000
+# Dépendances système (ajoute ce dont ton projet a besoin)
+RUN apt-get update && apt-get install -y \
+    git \
+    unzip \
+    libzip-dev \
+    && docker-php-ext-install zip \
+    && rm -rf /var/lib/apt/lists/*
 
-# Default environment variables (can be overridden in docker-compose.yml)
-ENV DB_HOST=mysql \
-    DB_PORT=3306 \
-    DB_NAME=zeroh_mova_db \
-    DB_USER=root \
-    DB_PASS=root
+# Copier les fichiers Composer d'abord pour le cache de layers
+COPY composer.json composer.lock ./
 
-CMD ["php", "-S", "0.0.0.0:8000"]
+# Installer les dépendances PHP (production uniquement)
+RUN composer install --no-dev --optimize-autoloader --no-interaction
+
+# Copier le code de l'application
+COPY . .
+
+# Vercel Functions attend un serveur HTTP sur le port 80 (overridable via PORT)
+EXPOSE 80
+
+# FrankenPHP lance Caddy + PHP automatiquement via le Caddyfile

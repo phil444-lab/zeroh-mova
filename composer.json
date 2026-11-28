@@ -1,7 +1,7 @@
 {
-    "name": "vercel/php-starter",
+    "name": "zeroh/mova",
     "type": "project",
-    "description": "PHP starter for Vercel with FrankenPHP (Docker)",
+    "description": "PHP application on Vercel with FrankenPHP",
     "require": {},
     "config": {
         "optimize-autoloader": true,
