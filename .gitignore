@@ -3,13 +3,22 @@ vendor/
 *.log
 
 # --- Config locale avec secrets (ne jamais committer) ---
-includes/config.php
+# includes/config.php est désormais versionné (sans secrets en dur, tout passe par getenv / variables d'environnement Vercel)
 includes/config.local.php
 .env
+
+# Le modèle de configuration, lui, EST versionné (il ne contient aucun secret) :
+!includes/config.example.php
 
 # --- Uploads / médias générés ---
 uploads/*
 !uploads/.gitkeep
+
+# --- Tests ---
+# Cookies de session temporaires créés par database/test_http_commande.php
+# et database/apercu_commande.php (supprimés en fin de script).
+cookies_test_commande.txt
+cookies_apercu_commande.txt
 
 # --- OS / IDE ---
 .DS_Store

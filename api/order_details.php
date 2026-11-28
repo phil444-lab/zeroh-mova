@@ -1,5 +1,5 @@
 <?php
-// Détails d'une commande pour le suivi AJAX (page suivi.php, bouton « Suivre »
+// Détails d'une commande pour le suivi AJAX (espace client : bouton « Suivre »
 // et recherche manuelle). Renvoie le HTML de la carte déjà rendu côté serveur.
 require_once __DIR__ . '/../includes/functions.php';
 
@@ -23,28 +23,14 @@ if ($orderNumber === '') {
     respond(['ok' => false, 'error' => 'Numéro de commande manquant.'], 422);
 }
 
-$stmt = db()->prepare('SELECT * FROM orders WHERE order_number = :n');
-$stmt->execute(['n' => $orderNumber]);
-$order = $stmt->fetch();
+// Même règle d'accès que suivi.php et account/dashboard.php, via la fonction
+// partagée : c'est important, sinon l'API validerait des commandes que les
+// pages refusent (ou l'inverse). zm_load_order_for_tracking couvre les trois
+// modes : client connecté, commande de la session, email correspondant.
+$loaded = zm_load_order_for_tracking($orderNumber, $email, $error);
 
-// Accès autorisé si : la commande appartient au client connecté (pas besoin
-// d'email), OU l'email fourni correspond exactement à celui de la commande
-// (cas des commandes invités).
-$allowed = false;
-if ($order) {
-    if (is_customer_logged_in() && (int) $order['customer_id'] === (int) $_SESSION['customer_id']) {
-        $allowed = true;
-    } elseif ($email !== '' && hash_equals(strtolower($order['email']), strtolower($email))) {
-        $allowed = true;
-    }
+if (!$loaded) {
+    respond(['ok' => false, 'error' => $error], 404);
 }
 
-if (!$order || !$allowed) {
-    respond(['ok' => false, 'error' => 'Aucune commande trouvée avec ce numéro et cet email.'], 404);
-}
-
-$itemsStmt = db()->prepare('SELECT * FROM order_items WHERE order_id = :id');
-$itemsStmt->execute(['id' => $order['id']]);
-$items = $itemsStmt->fetchAll();
-
-respond(['ok' => true, 'html' => zm_render_tracking_card($order, $items)]);
+respond(['ok' => true, 'html' => zm_render_tracking_card($loaded['order'], $loaded['items'])]);

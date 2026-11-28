@@ -3,7 +3,7 @@ require_once __DIR__ . '/../includes/functions.php';
 $titre_page = 'Connexion — ' . SITE_NOM;
 
 if (is_customer_logged_in()) {
-    redirect(BASE_URL . '/account/dashboard.php');
+    redirect(BASE_URL . '/index.php');
 }
 
 $error = null;
@@ -17,8 +17,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $customer = $stmt->fetch();
 
     if ($customer && password_verify($password, $customer['password_hash'])) {
+        zm_login_session_regenerate();
         $_SESSION['customer_id'] = (int) $customer['id'];
-        redirect(BASE_URL . '/account/dashboard.php');
+        redirect(BASE_URL . '/index.php');
     } else {
         $error = "Email ou mot de passe incorrect.";
     }
@@ -40,7 +41,7 @@ require __DIR__ . '/../includes/site-header.php';
       <button type="submit" class="btn btn-brand w-100">Se connecter</button>
     </form>
     <p class="mt-3 small">Pas encore de compte ? <a href="<?= BASE_URL ?>/account/register.php" class="text-decoration-none" style="color:var(--zm-orange);">Créer un compte</a></p>
-    <p class="mt-1 small text-secondary">Tu peux aussi <a href="<?= BASE_URL ?>/panier.php" style="color:var(--zm-orange);">payer sans créer de compte</a>.</p>
+    <p class="mt-1 text-secondary text-center" style="font-size:1.1rem;">Tu peux aussi <a href="<?= BASE_URL ?>/panier.php" style="color:var(--zm-orange);">payer sans créer de compte</a> et <a href="<?= BASE_URL ?>/suivi.php" style="color:var(--zm-orange);">suivre ta commande</a>.</p>
   </div>
 </div>
 

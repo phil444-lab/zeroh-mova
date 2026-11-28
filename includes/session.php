@@ -1,0 +1,94 @@
+<?php
+// ---------------------------------------------------------------------
+// Sessions PHP stockées dans TiDB (requis sur Vercel serverless)
+// Le système de fichiers de Vercel est éphémère et read-only :
+// $_SESSION classique ne fonctionne pas.
+// ---------------------------------------------------------------------
+
+if (!defined('SESSION_DB_TABLE')) {
+    define('SESSION_DB_TABLE', 'sessions');
+}
+
+/**
+ * Démarre une session avec stockage dans TiDB.
+ * Remplacer session_start() par zm_session_start() dans config.php.
+ */
+function zm_session_start(): void
+{
+    if (session_status() !== PHP_SESSION_NONE) {
+        return;
+    }
+
+    $table   = SESSION_DB_TABLE;
+    $lifetime = (int) ini_get('session.gc_maxlifetime');
+
+    session_set_save_handler(
+        // open
+        function ($savePath, $sessionName) use ($table) {
+            return true;
+        },
+        // close
+        function ($sessionName) use ($table) {
+            return true;
+        },
+        // read
+        function ($sessionId) use ($table, $lifetime) {
+            try {
+                $pdo = db();
+                $stmt = $pdo->prepare(
+                    "SELECT session_data FROM {$table} WHERE session_id = :id AND expiry > :now"
+                );
+                $stmt->execute(['id' => $sessionId, 'now' => time()]);
+                $row = $stmt->fetch();
+                return $row ? $row['session_data'] : '';
+            } catch (Throwable $e) {
+                error_log('[ZEROH MOVA][SESSION] Erreur lecture : ' . $e->getMessage());
+                return '';
+            }
+        },
+        // write
+        function ($sessionId, $sessionData) use ($table, $lifetime) {
+            try {
+                $pdo = db();
+                $expiry = time() + $lifetime;
+                $stmt = $pdo->prepare(
+                    "INSERT INTO {$table} (session_id, session_data, expiry)
+                     VALUES (:id, :data, :expiry)
+                     ON DUPLICATE KEY UPDATE session_data = :data, expiry = :expiry"
+                );
+                return $stmt->execute([
+                    'id'     => $sessionId,
+                    'data'   => $sessionData,
+                    'expiry' => $expiry,
+                ]);
+            } catch (Throwable $e) {
+                error_log('[ZEROH MOVA][SESSION] Erreur écriture : ' . $e->getMessage());
+                return false;
+            }
+        },
+        // destroy
+        function ($sessionId) use ($table) {
+            try {
+                $pdo = db();
+                $stmt = $pdo->prepare("DELETE FROM {$table} WHERE session_id = :id");
+                return $stmt->execute(['id' => $sessionId]);
+            } catch (Throwable $e) {
+                error_log('[ZEROH MOVA][SESSION] Erreur destruction : ' . $e->getMessage());
+                return false;
+            }
+        },
+        // gc
+        function ($maxlifetime) use ($table) {
+            try {
+                $pdo = db();
+                $stmt = $pdo->prepare("DELETE FROM {$table} WHERE expiry < :now");
+                return $stmt->execute(['now' => time()]);
+            } catch (Throwable $e) {
+                error_log('[ZEROH MOVA][SESSION] Erreur GC : ' . $e->getMessage());
+                return false;
+            }
+        }
+    );
+
+    session_start();
+}

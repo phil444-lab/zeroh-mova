@@ -16,8 +16,23 @@ if (!$product) {
 $titre_page = e($product['name']) . ' — ' . SITE_NOM;
 $images = get_product_images($product['id']);
 $sizes = get_product_sizes($product['id']);
+
+// Bande défilante précommande : affichée uniquement pour l'article « I FEEL THE ZEROH ».
+$showPreorderBanner = zm_produit_requiert_noms($product);
+
 require __DIR__ . '/includes/site-header.php';
 ?>
+
+<?php if ($showPreorderBanner): ?>
+  <div class="zm-preorder-marquee">
+    <div class="zm-marquee-track">
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+    </div>
+  </div>
+<?php endif; ?>
 
 <div class="container zm-section" style="padding-top:60px;">
   <p class="zm-breadcrumb">
@@ -28,33 +43,274 @@ require __DIR__ . '/includes/site-header.php';
     <span class="current"><?= e($product['name']) ?></span>
   </p>
   <div class="row g-5">
-    <div class="col-lg-6 zm-gallery" data-aos="fade-right">
+    <div class="col-lg-6 zm-gallery" data-aos="fade-right" data-pdp-gallery>
+      <?php $loop_index = 0; ?>
       <?php foreach ($images as $img): ?>
-        <img src="<?= BASE_URL . '/' . e($img['path']) ?>" alt="<?= e($product['name']) ?>">
+        <?php $loop_index++; ?>
+        <?php $isSvg = pathinfo($img['path'], PATHINFO_EXTENSION) === 'svg'; ?>
+        <?php if ($isSvg): ?>
+          <!-- SVG injecte en ligne dans le HTML (pas en balise image).
+               TOUTES les images SVG sont injectées en ligne (et non plus seulement
+               la première) afin que chacune soit recolorable via le sélecteur de
+               couleur du motif. La classe zm-recolor signale a la lightbox que le
+               motif est recolorable (couleur / degrade choisis par le client).
+               Le fichier SVG a ete allege : sa photo PNG embarquee (8,5 Mo)
+               a ete extraite et convertie en WebP cote à cote. -->
+          <figure data-lightbox="pdp"
+                  data-lightbox-src="<?= e(image_url($img['path'])) ?>"
+                  data-lightbox-caption="<?= e($product['name']) ?>"
+                  role="button" tabindex="0"
+                  aria-label="Agrandir l'image <?= e($product['name']) ?>"
+                  class="zm-pdp-svg zm-recolor">
+            <?php
+              $svgPath = $img['path'];
+              $isRemoteSvg = preg_match('#^https?://#i', $svgPath);
+
+              // Lire le contenu SVG : fichier local ou URL distante (Cloudinary après migration).
+              if ($isRemoteSvg) {
+                  $svg = @file_get_contents($svgPath);
+                  if ($svg === false) {
+                      $ch = curl_init($svgPath);
+                      curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_SSL_VERIFYPEER => false]);
+                      $svg = curl_exec($ch) ?: false;
+                      curl_close($ch);
+                  }
+              } else {
+                  $svg = @file_get_contents(__DIR__ . '/' . $svgPath);
+              }
+
+              if ($svg === false) {
+                  // Le SVG est illisible : repli sur une balise img classique.
+              ?>
+            <img src="<?= e(image_url($svgPath)) ?>" alt="<?= e($product['name']) ?>"
+                 data-lightbox="pdp" role="button" tabindex="0"
+                 aria-label="Agrandir l'image <?= e($product['name']) ?>"
+                 decoding="async" <?= $loop_index === 1 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+            <?php
+                  $skipSvg = true;
+              } else {
+                  $skipSvg = false;
+                  // Déterminer l'URL de base pour réécrire les références relatives (.webp embarquées).
+                  if ($isRemoteSvg) {
+                      // URL Cloudinary : https://res.cloudinary.com/zo80qty4/image/upload/v1795880299/zeroh-mova/products/FICHIER.svg
+                      if (preg_match('#^(https?://[^/]+/image/upload/v\d+/.+/)#', $svgPath, $m)) {
+                          $svgRoot = $m[1]; // finie par /
+                      } else {
+                          $svgRoot = '';
+                      }
+                  } else {
+                      $svgBase = rtrim((string) BASE_URL, '/');
+                      if ($svgBase !== '' && !preg_match('#^https?://#i', $svgBase)) {
+                          $svgBase = '/' . ltrim($svgBase, '/');
+                      }
+                      $svgDir = dirname($svgPath); // ex. assets/images/products
+                      $svgRoot = $svgBase . '/' . $svgDir . '/';
+                  } // fin if/else distant vs local
+              } // fin else ($svg lisible)
+              ?>
+              <?php if (!$skipSvg): ?>
+                  <?php
+                      $svg = preg_replace(
+                  '{(xlink:)?href="([^"]+\.webp)"}',
+                  '${1}href="' . $svgRoot . '${2}"',
+                  $svg
+              );
+
+              // Remplit le cadre 3/4 sans déformer (léger recadrage latéral, le teeshirt reste centré)
+              if (!preg_match('/<svg\b[^>]*preserveAspectRatio/i', $svg)) {
+                  $svg = preg_replace('/<svg\b/i', '<svg preserveAspectRatio="xMidYMid slice"', $svg, 1);
+              }
+              // Supprime le filtre de grain (taches visibles sur la photo de fond)
+              $svg = preg_replace('{<g filter="url\(#filter0_n[^"]*\)">\s*(<rect[^>]*/>)\s*</g>}s', '$1', $svg);
+              $svg = preg_replace('{<filter id="filter0_n.*?</filter>}s', '', $svg);
+              echo $svg;
+                  ?>
+              <?php endif; ?>
+          </figure>
+        <?php elseif ($isSvg): ?>
+          <!-- SVG suivant : chargé en lazy via une balise img classique -->
+          <img src="<?= e(image_url($img['path'])) ?>" alt="<?= e($product['name']) ?>"
+               data-lightbox="pdp" role="button" tabindex="0"
+               aria-label="Agrandir l'image <?= e($product['name']) ?>"
+               decoding="async" loading="lazy">
+        <?php else: ?>
+          <!-- Seule la première photo est chargée en priorité (c'est celle
+               visible sans défiler) ; les suivantes attendent d'approcher de
+               l'écran, pour que la fiche s'affiche immédiatement.
+               data-lightbox="pdp" : clic sur l'image = ouverture dans la
+               visionneuse plein écran (voir main.js, module LIGHTBOX) ;
+               toutes les images de la fiche forment une série navigable. -->
+          <img src="<?= e(image_url($img['path'])) ?>" alt="<?= e($product['name']) ?>" width="800" height="800"
+               data-lightbox="pdp" role="button" tabindex="0"
+               aria-label="Agrandir l'image <?= e($product['name']) ?>"
+               decoding="async" <?= $loop_index === 1 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+        <?php endif; ?>
       <?php endforeach; ?>
     </div>
-    <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
+    <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>" data-pdp-details>
       <h1 class="display-5"><?= e($product['name']) ?></h1>
-      <span class="zm-price fs-3 d-block mb-3"><?= format_prix((float) $product['price']) ?></span>
+      <span class="zm-price fs-3 d-block mb-3" data-pdp-base-price="<?= (float) $product['price'] ?>"><?= format_prix((float) $product['price']) ?></span>
+<span class="zm-pdp-surcharge text-muted small d-none mt-1">+ 10,00 € (dégradé)</span>
       <p class="text-secondary"><?= nl2br(e($product['description'])) ?></p>
 
-      <label class="form-label mt-4">Taille</label>
-      <div class="size-row mb-4">
-        <?php foreach ($sizes as $s): ?>
-          <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
-        <?php endforeach; ?>
+      <!-- Taille et Quantité sur la même ligne -->
+      <div class="pdp-options-row">
+        <div class="pdp-option-col">
+          <label class="form-label">Taille</label>
+          <?php
+          $isSleeve = str_contains((string)($product['slug'] ?? ''), 'sleeve');
+          $slugLower = strtolower((string)($product['slug'] ?? ''));
+          $nameLower = strtolower((string)($product['name'] ?? ''));
+          if (str_contains($slugLower, 'black') || str_contains($nameLower, 'noir')) {
+              $productColor = 'black';
+          } elseif (str_contains($slugLower, 'red') || str_contains($nameLower, 'rouge')) {
+              $productColor = 'red';
+          } elseif (str_contains($slugLower, 'pink') || str_contains($nameLower, 'rose')) {
+              $productColor = 'pink';
+          } else {
+              $productColor = 'other';
+          }
+          $lateDecemberSizes = [];
+          if ($isSleeve) {
+              switch ($productColor) {
+                  case 'black': $lateDecemberSizes = ['S', 'L', 'M']; break;
+                  case 'red':   $lateDecemberSizes = ['S', 'M']; break;
+                  case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
+              }
+          }
+          ?>
+          <div class="size-row">
+            <?php foreach ($sizes as $s): ?>
+              <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $isSleeve ? 'data-long-sleeve="1"' : '' ?> <?= in_array($s['size'], $lateDecemberSizes) ? 'data-late-december="1"' : '' ?> <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
+            <?php endforeach; ?>
+          </div>
+        </div>
+        <div class="pdp-option-col">
+          <label class="form-label">Quantité</label>
+          <div class="zm-pdp-qty" data-pdp-qty>
+            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="-1" aria-label="Diminuer la quantité"><i class="bi bi-dash"></i></button>
+            <span class="zm-qty-value fw-bold" data-pdp-qty-value>1</span>
+            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="1" aria-label="Augmenter la quantité"><i class="bi bi-plus"></i></button>
+          </div>
+        </div>
       </div>
 
-      <label class="form-label">Quantité</label>
-      <div class="zm-pdp-qty mb-4" data-pdp-qty>
-        <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="-1" aria-label="Diminuer la quantité"><i class="bi bi-dash"></i></button>
-        <span class="zm-qty-value fw-bold" data-pdp-qty-value>1</span>
-        <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="1" aria-label="Augmenter la quantité"><i class="bi bi-plus"></i></button>
-      </div>
+      <?php
+      // La section « Couleur du motif » ne s'affiche que si le produit a au moins une image SVG
+      $hasSvgImage = false;
+      foreach ($images as $imgCheck) {
+        if (pathinfo($imgCheck['path'], PATHINFO_EXTENSION) === 'svg') {
+          $hasSvgImage = true;
+          break;
+        }
+      }
+      // Personnalisation par noms : affichée uniquement pour l'article "I FEEL THE ZEROH".
+      $requiertNoms = zm_produit_requiert_noms($product);
+      if ($hasSvgImage || $requiertNoms): ?>
+        <?php if ($requiertNoms): ?>
+          <!-- Champ obligatoire : un nom par exemplaire commandé (article "I FEEL THE ZEROH"). -->
+          <label class="form-label mt-4">Noms à personnaliser <span class="text-danger">*</span></label>
+          <p class="form-text small mb-2">Saisis un nom par ligne. </p>
+          <textarea class="form-control" name="personnalisation_noms" id="personnalisation-noms" rows="3" required
+                    placeholder="Ex.&#160;: Jean&#160;;
+Marie&#160;;
+Sophie"></textarea>
+          <div class="mt-2 small text-secondary" id="noms-compte"></div>
+        <?php endif; ?>
+        <?php if ($hasSvgImage): ?>
+        <?php
+        // [nom, couleurs (2 à 5), angle]
+        $gradPresets = [
+          ['Coucher de soleil', ['#FF9A1F', '#FF3D6E'], 45],
+          ['Lagon',             ['#00E6A8', '#14B8E6', '#8B5CF6'], 45],
+          ['Océan',             ['#00C6FF', '#0072FF'], 45],
+          ['Pastel',            ['#DDF57A', '#C8A2FF'], 45],
+          ['Arc-en-ciel',       ['#FF3B3B', '#FFD23B', '#3BFF6A', '#3BB0FF', '#B03BFF'], 45],
+          ['Chrome',            ['#F2F2F5', '#8A8D96', '#EDEDF0', '#9A9DA6'], 45],
+          ['Feu',               ['#FFC107', '#FF6A00', '#E00000'], 45],
+          ['Rose pêche',        ['#FFC9B8', '#F7B0CF', '#C3A6EE'], 45],
+        ];
+        ?>
+        <!-- Sélecteur de couleur du motif du vêtement (côté client, sans framework).
+             mb-4 : espace garanti avant le bouton « Ajouter au panier ». -->
+        <label class="form-label mt-4">Couleur du motif</label>
+        <div class="zm-pdp-colors mb-4" data-pdp-colors>
+          <div class="zm-color-mode" role="group" aria-label="Mode de couleur du motif">
+            <button type="button" class="zm-mode-btn active" data-mode="solid">Unie</button>
+            <button type="button" class="zm-mode-btn" data-mode="gradient">Dégradé</button>
+          </div>
+
+          <!-- ========== Couleurs unies ========== -->
+          <div class="zm-color-panel zm-panel-solid">
+            <p class="zm-sub-title">Couleurs</p>
+            <div class="zm-swatches" aria-label="Couleurs unies du motif">
+              <?php
+              $solidColors = [
+                '#EE156C' => "Rose d'origine", '#FF0000' => 'Noir', '#FFFFFF' => 'Blanc',
+                '#F97316' => 'Orange', '#2563EB' => 'Bleu', '#10B981' => 'Vert',
+              ];
+              foreach ($solidColors as $hex => $label): ?>
+                <button type="button"
+                        class="zm-chip zm-solid-chip<?= $hex === '#EE156C' ? ' active' : '' ?>"
+                        data-color="<?= $hex ?>"
+                        style="background:<?= $hex ?>"
+                        title="<?= e($label) ?>" aria-label="<?= e($label) ?>"></button>
+              <?php endforeach; ?>
+            </div>
+
+            <p class="zm-sub-title">Ta propre couleur</p>
+            <div class="zm-own-color">
+              <label class="zm-chip zm-chip-picker" title="Choisir une couleur">
+                <input type="color" value="#ee156c" data-zm-picker aria-label="Choisir une couleur">
+              </label>
+              <input type="text" class="zm-hex" value="#EE156C" maxlength="7"
+                     spellcheck="false" autocomplete="off" data-zm-hex
+                     aria-label="Code couleur hexadécimal">
+            </div>
+
+            <button type="button" class="zm-btn-reset" data-zm-reset>Réinitialiser</button>
+          </div>
+
+          <!-- ========== Dégradés ========== -->
+          <div class="zm-color-panel zm-panel-gradient" hidden>
+            <p class="zm-sub-title">Direction du dégradé</p>
+            <div class="zm-angle-slider">
+              <span class="zm-angle-label">Angle : <b data-zm-angle-text>45</b>°</span>
+              <input type="range" min="0" max="360" step="5" value="45" data-zm-angle>
+            </div>
+
+            <p class="zm-sub-title">Dégradés &amp; mélanges</p>
+            <div class="zm-presets" role="group" aria-label="Dégradés prédéfinis">
+              <?php foreach ($gradPresets as $p): ?>
+                <button type="button" class="zm-chip"
+                        data-zm-gradient
+                        data-colors="<?= e(implode(',', $p[1])) ?>"
+                        data-angle="<?= (int) $p[2] ?>"
+                        title="<?= e($p[0]) ?>" aria-label="<?= e($p[0]) ?>"
+                        style="background:linear-gradient(<?= (int) $p[2] + 90 ?>deg, <?= e(implode(', ', $p[1])) ?>)"></button>
+              <?php endforeach; ?>
+            </div>
+
+            <p class="zm-sub-title">Ton propre dégradé</p>
+            <div class="zm-own-grad">
+              <label class="zm-chip zm-chip-picker" title="Couleur de début">
+                <input type="color" value="#ee156c" data-zm-grad-color1 aria-label="Couleur de début">
+              </label>
+              <label class="zm-chip zm-chip-picker" title="Couleur du milieu">
+                <input type="color" value="#f44441" data-zm-grad-color-mid aria-label="Couleur du milieu">
+              </label>
+              <label class="zm-chip zm-chip-picker" title="Couleur de fin">
+                <input type="color" value="#f97316" data-zm-grad-color2 aria-label="Couleur de fin">
+              </label>
+            </div>
+          </div>
+        </div>
+        <?php endif; ?>
+      <?php endif; ?>
 
       <button type="button" class="btn btn-brand btn-lg w-100" data-add-btn disabled>Ajouter au panier</button>
 
-      <p class="mt-4">
+      <p class="mt-4 d-lg-none">
         <a href="<?= BASE_URL ?>/panier.php" class="btn btn-brand-outline">Voir mon panier <i class="bi bi-arrow-right ms-1"></i></a>
       </p>
     </div>

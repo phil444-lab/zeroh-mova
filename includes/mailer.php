@@ -22,9 +22,14 @@ require_once __DIR__ . '/functions.php';
  * En cas d'échec, la raison est tracée dans le journal d'erreurs PHP standard
  * (error_log — visible dans les logs du serveur web), pas dans un fichier custom.
  */
-function zm_send_mail_html(string $to, string $subject, string $htmlBody, array $inlineImages = []): bool
+function zm_send_mail_html(string $to, string $subject, string $htmlBody, array $inlineImages = [], ?string $replyTo = null): bool
 {
     try {
+        $to = trim($to);
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            error_log('[ZEROH MOVA][MAIL] destinataire invalide, envoi abandonne : « ' . $to . ' » (sujet : ' . $subject . ')');
+            return false;
+        }
         $from = defined('MAIL_FROM') && MAIL_FROM !== '' ? MAIL_FROM : 'no-reply@zerohmova.com';
         $fromName = defined('MAIL_FROM_NAME') && MAIL_FROM_NAME !== '' ? MAIL_FROM_NAME : 'ZEROH MOVA';
 
@@ -36,6 +41,14 @@ function zm_send_mail_html(string $to, string $subject, string $htmlBody, array 
             'From: ' . $fromName . ' <' . $from . '>',
             'X-Mailer: ZEROH MOVA',
         ];
+
+        // Reply-To optionnel : permet à l'admin de répondre directement au
+        // client quand il reçoit une notification (From reste MAIL_FROM pour
+        // passer SPF/DKIM, Reply-To pointe vers l'adresse du client).
+        $replyTo = $replyTo !== null ? trim($replyTo) : '';
+        if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+            $baseHeaders[] = 'Reply-To: <' . $replyTo . '>';
+        }
 
         if (!empty($inlineImages)) {
             // Images embarquées : message multipart/related (logo inclus dans le mail,
@@ -342,11 +355,18 @@ function zm_build_receipt_html(array $order, array $items, string $logoSrc = '',
 
     $rows = '';
     foreach ($items as $it) {
+        $couleur = zm_format_couleur_motif($it);
+        $noms = zm_format_personnalisation_noms($it);
+        $nomsHtml = $noms !== ''
+            ? '<br><span style="color:#ff9142;font-size:12px;"><strong>Noms :</strong> ' . $noms . '</span>'
+            : '';
         $rows .= '<tr>'
             . '<td style="padding:10px 8px;border-bottom:1px solid #26262b;color:#f5f5f5;font-size:14px;">'
             . htmlspecialchars($it['product_name'] ?? 'Article', ENT_QUOTES, 'UTF-8')
             . '<br><span style="color:#9a9aa3;font-size:12px;">Taille '
             . htmlspecialchars((string) $it['size'], ENT_QUOTES, 'UTF-8')
+            . ($couleur !== '' ? ' &middot; Couleur ' . $couleur : '')
+            . $nomsHtml
             . ' &middot; Qt&eacute; ' . (int) $it['quantity'] . '</span></td>'
             . '<td style="padding:10px 8px;border-bottom:1px solid #26262b;color:#f5f5f5;font-size:14px;text-align:right;white-space:nowrap;">'
             . zm_money((float) $it['subtotal']) . '</td>'
@@ -430,10 +450,10 @@ function zm_build_receipt_html(array $order, array $items, string $logoSrc = '',
         . '<tr><td style="padding:10px 8px;color:#c9c9d1;font-size:13px;line-height:1.6;">' . $address . '<br>Paiement r&eacute;gl&eacute; en ligne.</td></tr></table>'
         . '</td></tr>'
 
-        // CTA suivi
+        // CTA suivi (l'espace client affiche la timeline de la commande)
         . '<tr><td style="padding:24px 28px 6px 28px;text-align:center;">'
-        . '<a href="' . zm_site_url('suivi.php?order=' . urlencode((string) ($order['order_number'] ?? ''))) . '" style="display:inline-block;background:#ff6a00;color:#0e0e10;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 28px;border-radius:999px;letter-spacing:1px;">SUIVRE MA COMMANDE</a>'
-        . '<p style="margin:14px 0 0 0;color:#9a9aa3;font-size:12px;line-height:1.6;">Conserve cet email comme preuve d\'achat. Pour toute question, r&eacute;ponds simplement &agrave; ce message.</p>'
+        . '<a href="' . zm_site_url('account/dashboard.php') . '" style="display:inline-block;background:#ff6a00;color:#0e0e10;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 28px;border-radius:999px;letter-spacing:1px;">SUIVRE MA COMMANDE</a>'
+        . '<p style="margin:14px 0 0 0;color:#9a9aa3;font-size:12px;line-height:1.6;">Conserve cet email comme preuve d\'achat. Une question ? &Eacute;cris-nous depuis la page Contact du site.</p>'
         . '</td></tr>'
 
         // Footer
@@ -471,7 +491,7 @@ function zm_send_order_receipt(int $orderId): bool
             return false; // reçu déjà envoyé
         }
 
-        $itemsStmt = $pdo->prepare('SELECT product_name, size, quantity, unit_price, subtotal FROM order_items WHERE order_id = :id ORDER BY id');
+        $itemsStmt = $pdo->prepare('SELECT product_name, size, quantity, unit_price, subtotal, color_mode, color_value, color_angle, personnalisation_noms FROM order_items WHERE order_id = :id ORDER BY id');
         $itemsStmt->execute(['id' => $orderId]);
         $items = $itemsStmt->fetchAll();
 

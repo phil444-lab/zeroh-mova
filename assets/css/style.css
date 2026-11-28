@@ -40,7 +40,11 @@
 }
 
 body {
-  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  /* Syne auto-hebergee (assets/fonts/) en police unique du site :
+     400 pour le texte courant, 700-800 pour les titres et mises en avant.
+     Si elle echoue a se charger, on tombe sur la police systeme. */
+  font-family: 'Syne', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-weight: 400;
   background: var(--zm-black);
   overflow-x: hidden;
 }
@@ -48,66 +52,138 @@ body {
 .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
 
 .zm-main { padding-top: 76px; position: relative; z-index: 1; }
+.zm-main.zm-has-preorder { padding-top: 124px; }
 
 h1, h2, h3, h4, .display-1, .display-2, .display-3, .display-4 {
-  font-family: 'Space Grotesk', sans-serif;
-  letter-spacing: 1px;
+  font-family: 'Syne', system-ui, sans-serif;
+  /* Titres en Syne gras sur TOUT le site : la hierarchie se lit d'un
+     coup d'oeil. */
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 
 a { transition: color 0.15s ease; }
 
-/* ---------------- Ambiance : blobs lumineux ---------------- */
+/* Retour immédiat au clic sur un lien : l'opacité baisse à l'instant du
+   clic. C'est le seul signal perçu avant que la page suivante ne réponde,
+   donc le clic ne « rate » jamais. */
+a:active { opacity: 0.7; }
 
+/* ---------------- Ambiance : blobs lumineux ----------------
+
+   Ces deux gros ronds colorés étaient dessinés avec un vrai
+   `filter: blur(90px)`. C'est très coûteux : le navigateur doit
+   recalculer un flou de 480 px sur toute la surface, à chaque image, alors
+   qu'ils sont en `position: fixed` — donc repeints en continu pendant le
+   défilement. Résultat : scroll saccadé et menu mobile qui rame.
+
+   Le dégradé radial fait exactement le même rendu (halo flou, dégradé
+   du centre vers la transparency) SANS filtre, donc sans coût de flou :
+   le navigateur n'a plus qu'à peindre un dégradé, opération gratuite. */
 .glow-blob {
   position: fixed;
   border-radius: 50%;
-  filter: blur(90px);
   z-index: 0;
   pointer-events: none;
+  /* Aucun filtre : le flou est « peint » dans le dégradé ci-dessous. */
+  will-change: auto;
 }
 
 .glow-blob-1 {
   width: 480px; height: 480px;
-  background: var(--zm-orange);
+  background: radial-gradient(circle closest-side,
+              rgba(255,106,0,1) 0%,
+              rgba(255,106,0,0.55) 35%,
+              rgba(255,106,0,0.18) 65%,
+              rgba(255,106,0,0) 100%);
   top: -120px; left: -140px;
   opacity: var(--zm-blob-opacity-1);
 }
 
 .glow-blob-2 {
   width: 420px; height: 420px;
-  background: #7a2ff5;
+  background: radial-gradient(circle closest-side,
+              rgba(122,47,245,1) 0%,
+              rgba(122,47,245,0.5) 38%,
+              rgba(122,47,245,0.16) 68%,
+              rgba(122,47,245,0) 100%);
   bottom: -160px; right: -120px;
   opacity: var(--zm-blob-opacity-2);
 }
 
 /* ---------------- Navbar ---------------- */
 
+/* `backdrop-filter` est coûteux : sur une barre en `position: fixed`, le
+   navigateur doit re-flouter tout ce qui passe dessous À CHAQUE image de
+   défilement. On le conserve sur desktop (c'est là que l'effet verre se
+   voit), on le remplace par un fond plus opaque sur mobile, où le même
+   effet coûtait cher pour un gain invisible. */
 .zm-navbar {
   background: var(--zm-navbar-bg);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--zm-border);
   padding-top: 12px;
   padding-bottom: 12px;
   z-index: 1050;
 }
-
-.zm-brand {
-  font-family: 'Gravitas One', sans-serif;
-  font-size: 1.2rem;
-  letter-spacing: 2px;
-  color: var(--zm-white) !important;
+@media (max-width: 767.98px) {
+  .zm-navbar {
+    /* Fond opaque : pas de flou à recalculer pendant le scroll. */
+    background: var(--zm-black);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .zm-brand img {
   width: 38px; height: 38px; object-fit: contain;
   filter: drop-shadow(0 0 6px rgba(255,106,0,0.5));
-  transition: filter 0.2s ease, transform 0.2s ease;
+  transition: filter 0.2s ease;
+  /* Battement de cœur lent en permanence */
+  animation: zm-pulse 3s ease-in-out infinite;
 }
 
-.zm-brand:hover img { filter: drop-shadow(0 0 14px rgba(255,106,0,0.9)); transform: rotate(-6deg); }
+/* Logo + nom de marque alignés verticalement (le nom n'apparaît que sur
+   mobile, voir plus bas). */
+.zm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zm-brand-name { display: none; }
+
+@media (max-width: 767.98px) {
+  /* Mobile : le nom de la marque est écrit à côté du logo — sur un
+     petit écran, le logo seul ne suffit pas à identifier la boutique. */
+  .zm-brand-name {
+    display: inline-block;
+    font-family: 'Syne', system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 0.92rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--zm-white);
+    line-height: 1;
+    padding-top: 2px;   /* recentrage optique avec le logo */
+  }
+}
+
+.zm-brand:hover img { filter: drop-shadow(0 0 14px rgba(255,106,0,0.9)); }
+
+@keyframes zm-pulse {
+  0% { transform: scale(1); }
+  20% { transform: scale(1.18); }
+  40% { transform: scale(1); }
+  60% { transform: scale(1.12); }
+  80% { transform: scale(1); }
+  100% { transform: scale(1); }
+}
 
 .navbar-nav .nav-link {
   color: var(--zm-grey) !important;
+  font-family: 'Syne', system-ui, sans-serif;
   font-weight: 700;
   text-transform: uppercase;
   font-size: 0.82rem;
@@ -117,27 +193,37 @@ a { transition: color 0.15s ease; }
   margin: 0 10px;
 }
 
+/* Soulignement du lien de menu.
+
+   On anime `transform: scaleX()` plutôt que `width` : la largeur force le
+   navigateur à recalculer la mise en page du lien à chaque image, alors
+   qu'une transformation est composée sur le GPU et ne coûte rien. Le
+   rendu est identique, la transition est donc réellement fluide.
+   `transform-origin: left` fait croître le trait depuis la gauche, comme
+   le faisait `width: 0 → 100%`. */
 .navbar-nav .nav-link::after {
   content: '';
   position: absolute;
   left: 0; bottom: 0;
-  width: 0; height: 2px;
+  width: 100%; height: 2px;
   background: var(--zm-orange);
-  transition: width 0.25s ease;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.2s ease;
 }
 
 .navbar-nav .nav-link:hover { color: var(--zm-white) !important; }
-.navbar-nav .nav-link:hover::after { width: 100%; }
+.navbar-nav .nav-link:hover::after { transform: scaleX(1); }
 
-.navbar-nav .nav-link.active { color: var(--zm-orange) !important; font-weight: 800; }
-.navbar-nav .nav-link.active::after { width: 100%; }
+.navbar-nav .nav-link.active { color: var(--zm-orange) !important; font-weight: 700; }
+.navbar-nav .nav-link.active::after { transform: scaleX(1); }
 
 .zm-navbar .navbar-toggler { border-color: var(--zm-border); }
 
 .zm-cart-badge {
   background: var(--zm-orange);
   color: #000;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 0.65rem;
   vertical-align: top;
   margin-left: 2px;
@@ -148,7 +234,8 @@ a { transition: color 0.15s ease; }
 .btn-brand {
   background: linear-gradient(135deg, var(--zm-orange), var(--zm-orange-dark));
   color: #0a0a0a;
-  font-weight: 900;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
   border: none;
@@ -158,10 +245,14 @@ a { transition: color 0.15s ease; }
   transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
 
-.btn-brand:hover {
+.btn-brand:hover,
+.btn-brand:focus {
   color: #0a0a0a;
+  /* Le dégradé s'inverse (on part de la teinte claire vers l'orange vif) :
+     le bouton « s'allume » au survol au lieu de rester figé. */
+  background: linear-gradient(135deg, var(--zm-orange-2), var(--zm-orange));
   transform: translateY(-2px);
-  box-shadow: 0 10px 30px rgba(255,106,0,0.45);
+  box-shadow: 0 14px 38px rgba(255,106,0,0.50);
 }
 
 .btn-brand:active { transform: translateY(0); }
@@ -170,17 +261,180 @@ a { transition: color 0.15s ease; }
   background: transparent;
   border: 2px solid var(--zm-white);
   color: var(--zm-white);
-  font-weight: 800;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
   border-radius: 6px;
-  transition: all 0.2s ease;
+  /* Liste explicite plutôt que `all` : le navigateur n'anime que ce qui
+     change réellement au survol, sans surveiller les autres propriétés. */
+  transition: transform 0.15s ease, box-shadow 0.25s ease,
+              background 0.25s ease, border-color 0.25s ease,
+              color 0.25s ease;
 }
 
 .btn-brand-outline:hover {
   border-color: var(--zm-orange);
   color: var(--zm-orange);
   background: rgba(255,106,0,0.08);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(255,106,0,0.28);
+}
+.btn-brand-outline:active { transform: translateY(0); }
+
+/* Alias historique : plusieurs pages utilisent `btn-outline-brand` (bouton
+   « Retour », « Copier le message », paiement en ligne). Cette classe
+   n'existait pas dans la feuille de style — le bouton héritait donc du
+   gris Bootstrap. On la rattache à la variante de marque pour qu'elle
+   rende exactement comme les autres boutons de contour. */
+.btn-outline-brand {
+  background: transparent;
+  border: 2px solid var(--zm-orange);
+  color: var(--zm-orange);
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border-radius: 6px;
+  transition: transform 0.15s ease, box-shadow 0.25s ease,
+              background 0.25s ease, border-color 0.25s ease,
+              color 0.25s ease;
+}
+.btn-outline-brand:hover,
+.btn-outline-brand:focus-visible {
+  color: #0a0a0a;
+  background: var(--zm-orange);
+  border-color: var(--zm-orange);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(255,106,0,0.35);
+}
+.btn-outline-brand:active { transform: translateY(0); }
+
+/* ---------------------------------------------------------------------
+   Effets de survol communs à TOUS les boutons du site public.
+
+   Le principe est unique et volontairement homogène : au survol, le bouton
+   se soulève de 2 px et s'entoure d'un halo orange. Les variantes gardent
+   leur propre couleur (secondaire = blanc, danger = rouge, lien = aucune
+   levée) mais partagent le mouvement et l'anneau de focus.
+
+   On cible `.btn` (la classe Bootstrap), en excluant les classes qui ont
+   déjà leur propre traitement (`.btn-brand`, `.btn-brand-outline`,
+   `.zm-btn-instagram`) et `.btn-link`, car un lien ne doit pas « flotter ».
+
+   La levée est appliquée à la fois sur `:hover` et sur `:focus-visible`
+   pour que la navigation au clavier donne exactement le même retour que
+   la souris. */
+.btn:not(.btn-link):not(.btn-brand):not(.btn-brand-outline):not(.zm-btn-instagram):not(:disabled) {
+  transition: transform 0.15s ease, box-shadow 0.25s ease,
+              background-color 0.25s ease, border-color 0.25s ease,
+              color 0.25s ease;
+}
+
+.btn:not(.btn-link):not(.btn-brand):not(.btn-brand-outline):not(.zm-btn-instagram):not(:disabled):hover,
+.btn:not(.btn-link):not(.btn-brand):not(.btn-brand-outline):not(.zm-btn-instagram):not(:disabled):focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(255,106,0,0.28);
+}
+
+.btn:not(.btn-link):not(.btn-brand):not(.btn-brand-outline):not(.zm-btn-instagram):not(:disabled):active {
+  transform: translateY(0);
+}
+
+/* Anneau de focus blanc commun : visible sur fond sombre, sur toutes les
+   variantes (Bootstrap ne le dessine que sur `.btn:focus`, trop discret ici). */
+.btn:focus-visible {
+  outline: 2px solid var(--zm-white);
+  outline-offset: 3px;
+}
+
+/* Variante secondaire : le halo prend la couleur du texte, pas l'orange,
+   pour rester cohérent avec le gris de la bordure. */
+.btn-outline-secondary:hover,
+.btn-outline-secondary:focus-visible {
+  color: var(--zm-white);
+  background: var(--zm-overlay-soft);
+  border-color: var(--zm-white);
+  box-shadow: 0 12px 30px rgba(245,245,245,0.18);
+}
+
+/* Variante danger (vider le panier) : halo rouge, pour ne pas faire croire
+   à un bouton d'action positive. */
+.btn-outline-danger:hover,
+.btn-outline-danger:focus-visible {
+  color: var(--zm-c-red);
+  background: var(--zm-c-red-bg);
+  border-color: var(--zm-c-red);
+  box-shadow: 0 12px 30px rgba(220,53,69,0.30);
+}
+
+/* Boutons icônes circulaires du panier (+ / −) et boutons de taille :
+   le halo plein serait trop lourd sur des cibles de 38-44 px, on se
+   contente donc d'un agrandissement de 4 %.
+
+   Sélecteur volontairement doublé (`.zm-qty-btn.btn.zm-qty-btn.btn`) : ces
+   boutons portent AUSSI la classe Bootstrap `.btn`, qui reçoit par-dessus
+   la levée générique de 2 px. Sans ce doublon, la règle générique
+   l'emporterait et le bouton monterait au lieu de grossir. */
+.zm-qty-btn.btn.zm-qty-btn.btn:hover,
+.zm-qty-btn.btn.zm-qty-btn.btn:focus-visible {
+  transform: scale(1.04);
+  box-shadow: 0 8px 22px rgba(255,106,0,0.35);
+}
+.size-btn:hover:not(:disabled),
+.size-btn:focus-visible {
+  transform: scale(1.05);
+  box-shadow: 0 8px 20px rgba(255,106,0,0.30);
+}
+
+/* Boutons de taille « déjà sélectionnés » : le survol ne doit pas donner
+   l'impression qu'ils sont cliquables alors qu'ils sont juste l'état actif. */
+.size-btn.active:hover { transform: none; box-shadow: none; }
+
+/* Bouton lien (retrait d'un article) : pas de levée, seulement un
+   changement de couleur — un lien ne se comporte pas comme un bouton. */
+.btn-link {
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+.btn-link:hover,
+.btn-link:focus-visible { transform: none; box-shadow: none; }
+
+/* Fermeture des alertes : petite rotation au survol, pour signaler
+   « cliquable » sans salir le design. */
+.btn-close:hover,
+.btn-close:focus-visible {
+  transform: rotate(90deg);
+  box-shadow: none;
+}
+
+/* Retour tactile au clic : le bouton s'enfonce franchement, et le retour est
+   quasi instantané (50 ms). Sans ça, sur mobile ou sur un bouton peu cliquable,
+   le clic donne l'impression que la page n'a rien reçu. */
+.btn:not(.btn-link):not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: 0.05s;
+}
+
+/* Respect du réglage système « réduire les animations ». */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn-brand,
+  .btn-brand-outline,
+  .zm-btn-instagram,
+  .zm-qty-btn.btn,
+  .size-btn,
+  .btn-close {
+    transition: none;
+  }
+  .btn:hover,
+  .btn:focus-visible,
+  .btn-brand:hover,
+  .btn-brand-outline:hover,
+  .zm-qty-btn.btn:hover,
+  .size-btn:hover,
+  .btn-close:hover {
+    transform: none;
+  }
 }
 
 /* ---------------- Hero ---------------- */
@@ -224,6 +478,7 @@ a { transition: color 0.15s ease; }
   font-size: clamp(3rem, 10vw, 6.3rem);
   line-height: 0.95;
   margin-bottom: 24px;
+  white-space: nowrap;
 }
 
 .zm-hero .gradient-text {
@@ -260,7 +515,8 @@ a { transition: color 0.15s ease; }
 
 .zm-manifesto .zm-eyebrow {
   color: var(--zm-orange);
-  font-weight: 800;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 3px;
   font-size: 0.85rem;
@@ -269,7 +525,8 @@ a { transition: color 0.15s ease; }
 
 .zm-manifesto blockquote {
   font-size: clamp(1.6rem, 4vw, 2.6rem);
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
   letter-spacing: 0.5px;
   margin: 0 0 36px;
   color: var(--zm-white);
@@ -283,7 +540,8 @@ a { transition: color 0.15s ease; }
 .zm-manifesto .zm-signature {
   margin-top: 44px;
   text-align: right;
-  font-weight: 900;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
   letter-spacing: 3px;
   color: var(--zm-orange);
   font-size: 1.1rem;
@@ -314,7 +572,13 @@ a { transition: color 0.15s ease; }
   display: inline-block;
 }
 
-.zm-pillar h3 { margin-bottom: 12px; }
+/* Réserve la hauteur de 2 lignes pour chaque titre de pilier : « Mouvement
+   universel » passe sur 2 lignes, « Zéro doute/excuse » restent sur 1 — les
+   paragraphes des 3 cartes démarrent ainsi au même niveau. */
+.zm-pillar h3 {
+  margin-bottom: 12px;
+  min-height: 2.4em; /* 2 lignes × line-height 1.2 (h5 Bootstrap) */
+}
 .zm-pillar p { margin: 0; }
 
 /* ---------------- Pièces phares (accueil) ---------------- */
@@ -333,20 +597,23 @@ a { transition: color 0.15s ease; }
 
 .zm-featured-meta {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
 }
 
 .zm-featured-name {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
   letter-spacing: 1px;
   font-size: 1rem;
   color: var(--zm-white);
+  text-align: center;
 }
 
-/* ---------------- Typo page d'accueil (Gravitas One) ----------------
-   Gravitas One est une police display expressive : on la réserve aux
-   titres et éléments de mise en avant de la home, pas au texte courant. */
+/* ---------------- Typo Syne (titres + mises en avant) ----------------
+   Syne est la police unique du site : 400 pour le texte courant,
+   700-800 pour les titres et les elements de mise en avant. */
 
 .zm-home h1,
 .zm-home h2,
@@ -355,11 +622,12 @@ a { transition: color 0.15s ease; }
 .zm-home blockquote,
 .zm-home .zm-signature,
 .zm-home .zm-featured-name {
-  font-family: 'Gravitas One', 'Space Grotesk', 'Inter', sans-serif;
-  /* Gravitas One n'existe qu'en graisse 400 : on évite le faux gras
-     synthétique des font-weight 800/900 définis plus haut. */
-  font-weight: 400;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
 }
+
+/* Hero de la home : un cran au-dessus (800) pour marquer le coup. */
+.zm-home h1 { font-weight: 800; }
 
 /* ---------------- Tailles réduites sur la page d'accueil ---------------- */
 
@@ -394,6 +662,77 @@ a { transition: color 0.15s ease; }
 .zm-breadcrumb a:hover { color: var(--zm-orange); }
 .zm-breadcrumb .sep { margin: 0 8px; opacity: 0.5; }
 .zm-breadcrumb .current { color: var(--zm-grey); }
+
+/* ---------------- Filtres catégories (page boutique) ---------------- */
+
+.zm-cat-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  margin: 0 0 60px;
+}
+
+.zm-cat-filter {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--zm-border);
+  background: transparent;
+  color: var(--zm-grey);
+  font-size: 0.85rem;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-decoration: none;
+  transition: color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.zm-cat-filter:hover {
+  color: var(--zm-white);
+  border-color: var(--zm-orange);
+  transform: translateY(-2px);
+}
+
+.zm-cat-filter.active {
+  background: linear-gradient(135deg, var(--zm-orange), var(--zm-orange-dark));
+  border-color: transparent;
+  color: #0a0a0a;
+  box-shadow: 0 6px 20px rgba(255, 106, 0, 0.3);
+}
+
+/* --- Mobile (≤ 768 px) : barre de catégories défilante ---
+   La règle desktop (gap 144 × 160 px, centrée) éparpille les pastilles
+   sur plusieurs lignes avec d'énormes trous : illisible sur un écran de
+   téléphone. On passe à une rangée UNIQUE de pastilles qui défile
+   horizontalement :
+   - le conteneur déborde des bords du container (marge négative + padding)
+     pour que la pastille puisse se retrouver sous le pouce de l'utilisateur ;
+   - `nowrap` + `overflow-x: auto` : on scrolle au lieu de plier ;
+   - les barres de défilement sont masquées (l'action de glisser suffit). */
+@media (max-width: 767.98px) {
+  .zm-cat-filters {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 12px;
+    margin: 0 -20px 36px;       /* débord jusqu'aux bords de l'écran */
+    padding: 4px 20px 10px;     /* respiration à l'intérieur du scroll */
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;      /* Firefox */
+  }
+  .zm-cat-filters::-webkit-scrollbar { display: none; }
+  .zm-cat-filter {
+    flex: 0 0 auto;             /* jamais comprimé par le flex */
+    scroll-snap-align: center;
+    padding: 9px 18px;
+    font-size: 0.78rem;
+  }
+}
 
 /* ---------------- Product cards ---------------- */
 
@@ -438,16 +777,16 @@ a { transition: color 0.15s ease; }
 .zm-thumb:hover img.thumb-alt { opacity: 1; transform: scale(1.06); }
 
 .zm-card .card-body {
-  padding: 20px;
+  padding: 28px 20px;
   display: flex;
   flex-direction: column;
 }
 
 .zm-price {
   color: var(--zm-orange);
-  font-weight: 800;
+  font-weight: 700;
   font-size: 1.15rem;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: 'Syne', system-ui, sans-serif;
   letter-spacing: 1px;
 }
 
@@ -467,7 +806,12 @@ a { transition: color 0.15s ease; }
   min-height: 3.9375rem; /* 3 lignes × 0.875rem × 1.5 */
 }
 
-.size-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+/* Syne est plus large que l'ancienne police : les boutons de taille
+   débordaient de la colonne de détails et repassaient à la ligne.
+   Sur grand écran (≥ 992 px, la largeur de la colonne détail), XS S M XL
+   restent donc sur UNE seule ligne ; en dessous, le repli reste libre
+   pour ne rien faire déborder sur mobile. */
+.size-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; }
 
 .size-btn {
   border: 1px solid var(--zm-border);
@@ -475,10 +819,21 @@ a { transition: color 0.15s ease; }
   color: var(--zm-white);
   padding: 6px 12px;
   font-size: 0.75rem;
+  font-family: 'Syne', system-ui, sans-serif;
   font-weight: 700;
   border-radius: 5px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  /* Idem : pas de `all`, seules les propriétés qui bougent sont animées. */
+  transition: border-color 0.15s ease, background 0.15s ease,
+              color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Bouton « Ajouter au panier » : le texte reste centré quelle que soit sa largeur */
+.btn[data-add-btn] {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
 }
 
 .size-btn:hover:not(:disabled) { border-color: var(--zm-orange); }
@@ -510,7 +865,7 @@ a { transition: color 0.15s ease; }
   border-radius: 8px;
   box-shadow: 0 8px 24px var(--zm-shadow);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .zm-toast .zm-toast-icon {
@@ -538,11 +893,158 @@ a { transition: color 0.15s ease; }
 
 /* ---------------- Product detail ---------------- */
 
+/* Desktop : galerie en grille 2 colonnes, bornée à la hauteur de la
+   colonne de détails (max-height posé par main.js), scroll interne fin
+   si le produit a plus d'images que la hauteur n'en affiche. */
+@media (min-width: 992px) {
+  .zm-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-content: start;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--zm-border) transparent;
+    padding-right: 6px;
+  }
+
+  .zm-gallery img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    margin-bottom: 0;
+    border-radius: 10px;
+    border: 1px solid var(--zm-border);
+  }
+
+  .zm-gallery .zm-pdp-svg {
+    width: 100%;                  /* largeur doublée par rapport aux photos */
+    height: auto;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    margin-bottom: 0;
+    border-radius: 10px;
+    border: 1px solid var(--zm-border);
+  }
+
+  .zm-gallery::-webkit-scrollbar { width: 6px; }
+  .zm-gallery::-webkit-scrollbar-track { background: transparent; }
+  .zm-gallery::-webkit-scrollbar-thumb { background: var(--zm-border); border-radius: 3px; }
+}
+
 .zm-gallery img {
   width: 100%;
   border-radius: 10px;
   margin-bottom: 14px;
   border: 1px solid var(--zm-border);
+}
+
+/* ---------------- Lightbox (visionneuse d'images) ---------------- */
+
+/* Toute image marquée data-lightbox affiche le curseur « zoom » pour
+   signifier qu'elle est cliquable. */
+img[data-lightbox] { cursor: zoom-in; }
+
+/* Overlay plein écran : fond noir quasi opaque + léger flou, centré.
+   Opacité animée via .is-open (JS) ; [hidden] impose display:none
+   hors usage, y compris pour les éléments flex. */
+.zm-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2050; /* au-dessus de la navbar (fixed-top) et des toasts */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(4, 4, 6, 0.92);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.zm-lightbox.is-open { opacity: 1; }
+
+.zm-lightbox[hidden] { display: none; }
+
+.zm-lightbox-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(1100px, 92vw);
+  max-height: 88vh;
+}
+
+/* L'image garde ses proportions (contain) et ne dépasse jamais l'écran.
+   max-height sur le conteneur + height:auto sur l'image évitent tout
+   scroll interne inutile. */
+.zm-lightbox-img {
+  max-width: 100%;
+  max-height: 80vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--zm-border);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+  cursor: default; /* fermeture déjà assurée par le clic dessus */
+}
+
+.zm-lightbox-caption {
+  margin: 12px 0 0;
+  color: var(--zm-grey);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* Compteur « 2 / 5 » en haut au centre. */
+.zm-lightbox-counter {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--zm-grey);
+  font-size: 0.85rem;
+  letter-spacing: 2px;
+}
+
+/* Boutons ronds (fermer, précédente, suivante) aux couleurs de la marque. */
+.zm-lightbox-btn {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--zm-border);
+  background: var(--zm-overlay-soft);
+  color: var(--zm-white);
+  font-size: 1.15rem;
+  line-height: 1;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.zm-lightbox-btn:hover,
+.zm-lightbox-btn:focus-visible {
+  border-color: var(--zm-orange);
+  color: var(--zm-orange);
+  background: rgba(255, 106, 0, 0.1);
+}
+
+.zm-lightbox-close { top: 18px; right: 18px; }
+.zm-lightbox-prev { left: 18px; top: 50%; transform: translateY(-50%); }
+.zm-lightbox-next { right: 18px; top: 50%; transform: translateY(-50%); }
+
+/* Mobile : flèches plus discrètes et remontées pour ne pas gêner le
+   glissement du pouce ; fermer reste en haut à droite. */
+@media (max-width: 576px) {
+  .zm-lightbox { padding: 12px; }
+  .zm-lightbox-btn { width: 40px; height: 40px; font-size: 1rem; }
+  .zm-lightbox-prev { left: 10px; }
+  .zm-lightbox-next { right: 10px; }
+  .zm-lightbox-close { top: 12px; right: 12px; }
 }
 
 /* ---------------- Forms (override Bootstrap dark) ---------------- */
@@ -562,12 +1064,37 @@ a { transition: color 0.15s ease; }
   box-shadow: 0 0 0 0.2rem rgba(255,106,0,0.2);
 }
 
+/* Case à cocher du retrait : même orange que les boutons de la page. */
+.pickup-checkbox {
+  accent-color: var(--zm-orange);
+  border-color: var(--zm-orange);
+}
+
+.pickup-checkbox:checked {
+  background-color: var(--zm-orange) !important;
+  border-color: var(--zm-orange) !important;
+}
+
+.pickup-checkbox:focus {
+  border-color: var(--zm-orange);
+  box-shadow: 0 0 0 0.2rem rgba(255,106,0,0.2);
+}
+
+.pickup-address {
+  padding: 12px 14px;
+  color: var(--zm-white);
+  background-color: rgba(255,106,0,0.1);
+  border: 1px solid var(--zm-orange);
+  border-radius: 6px;
+}
+
 .form-control::placeholder { color: var(--zm-text-subtle); }
 
 .form-label {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  font-family: 'Syne', system-ui, sans-serif;
   font-weight: 700;
   color: var(--zm-grey);
 }
@@ -575,29 +1102,46 @@ a { transition: color 0.15s ease; }
 /* ---------------- Cart / summary ---------------- */
 
 .zm-cart-item {
-  display: flex;
-  flex-wrap: wrap;        /* sécurité : la ligne se replie proprement si trop étroite */
-  row-gap: 10px;
-  gap: 16px;
+  display: grid;
+  /* image | nom+taille | quantité | prix | supprimer */
+  grid-template-columns: 76px 1fr auto auto auto;
+  gap: 16px 12px;
+  align-items: center;
   padding: 18px 0;
   border-bottom: 1px solid var(--zm-border);
-  align-items: center;
 }
 
 .zm-cart-item img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
 
+/* Infos produit : la colonne centrale peut rétrécir et le nom revient à la ligne */
+.zm-cart-item .flex-grow-1 {
+  min-width: 0;           /* permet à la colonne 1fr de passer sous la taille du contenu */
+}
+.zm-cart-item .flex-grow-1 strong {
+  display: block;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+}
+
+/* « Taille XL · #FFC9B8 - #F7B0CF - #C3A6EE (45°) · 35,27 € »
+   Le libellé revient à la ligne dans sa colonne : il ne déborde jamais sous
+   les boutons de quantité, même quand le texte du dégradé est long. */
+.zm-cart-item .flex-grow-1 .small {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
 .zm-qty-form {
   width: auto;            /* le stepper se resserre sur son contenu */
   justify-content: center;
-  margin: 0 0 0 auto;     /* poussé à droite : libère la place du texte taille + prix */
+  margin: 0;              /* plus de poussée à droite : il garde sa place dans la grille */
+  flex-shrink: 0;
 }
 
 /* Stepper compact dans le panier (le produit garde ses 44px) */
 .zm-qty-form .zm-qty-btn.btn { width: 38px; height: 38px; }
 .zm-qty-form .zm-qty-value { min-width: 26px; text-align: center; }
-
-/* « Taille L · 25,00 € » : jamais replié sur deux lignes */
-.zm-cart-item .flex-grow-1 .small { white-space: nowrap; }
 
 /* Sélecteur de quantité sur la fiche produit (label au-dessus, contrôles en dessous) */
 .zm-pdp-qty {
@@ -605,7 +1149,7 @@ a { transition: color 0.15s ease; }
   width: max-content;     /* ne s'étale pas sur toute la largeur */
   align-items: center;
   gap: 8px;               /* − / nombre / + bien serrés */
-  margin-top: 10px;       /* espace respirant sous le label « Quantité » */
+  
 }
 
 .zm-pdp-qty .zm-qty-value {
@@ -635,6 +1179,168 @@ a { transition: color 0.15s ease; }
   transform: translate(-0.1px, -0.1px);
 }
 
+/* Bouton quantité pendant l'enregistrement de la nouvelle valeur : on
+   l'atténue pour signaler « en cours ». L'état est posé par main.js dès le
+   clic (retour immédiat) et retiré quand le serveur a répondu.
+
+   On ne désactive PAS le bouton (`pointer-events`) : les clics suivants
+   doivent continuer à être comptés, c'est main.js qui les met en file
+   d'attente et n'envoie qu'une requête à la fois. */
+.zm-qty-btn.btn.zm-busy { opacity: 0.45; }
+
+/* ---------------------------------------------------------------------
+   Bouton en cours d'envoi
+   ---------------------------------------------------------------------
+   Quand un formulaire part vers le serveur, la page met parfois une
+   seconde à répondre. Sans signal, le bouton ne bouge pas et l'utilisateur
+   clique une deuxième fois (donc en double). Ici le bouton passe en
+   « chargement » : libellé conservé, petit anneau qui tourne devant.
+
+   Volontairement minimaliste pour ne PAS coûter de fluidité :
+   - l'anneau est une bordure + une rotation (transform) : rien d'autre
+     n'est repeint, la rotation est composée par le GPU ;
+   - une seule animation CSS, sans JavaScript ni minuterie ;
+   - `width` figée à sa valeur mesurée : sans cela, le texte deviendrait
+     « Envoi… » et le bouton se resserrerait sous le curseur (saut de
+     mise en page, exactement ce qu'on cherche à éviter).
+   --------------------------------------------------------------------- */
+.zm-btn-loading {
+  position: relative;
+  /* Empêche le double-clic : le bouton ne reçoit plus les nouveaux clics. */
+  pointer-events: none;
+  cursor: progress;
+  /* Le contenu est estompé plutôt que masqué : le libellé reste lisible,
+     l'utilisateur sait ce qui est en train de partir. */
+  opacity: 0.75;
+}
+
+.zm-btn-loading .zm-btn-label { opacity: 0.55; }
+
+/* Anneau de chargement injecté en CSS (contenu mis en cache par le
+   navigateur : une seule image pour tous les boutons). */
+.zm-btn-loading::before {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.5em;
+  vertical-align: -0.125em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: zm-spin 0.7s linear infinite;
+}
+
+@keyframes zm-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Si l'utilisateur demande moins d'animations, on garde l'anneau visible
+   (c'est un indicateur d'état, pas une décoration) mais on le fige. */
+@media (prefers-reduced-motion: reduce) {
+  .zm-btn-loading::before {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.5;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Paire de boutons radio (panier : « Adresse sauvegardée » / « Autre adresse »)
+
+   Remplace un `.btn-group` de boutons à contour. Deux différences
+   assumées :
+   - ils sont ESPACÉS (gap) au lieu d'être fusionnés bord à bord comme le
+     fait Bootstrap, qui colle les bordures et ne laisse qu'une ligne entre
+     les deux ;
+   - AUCUNE bordure colorée (ni blanche au repos, ni orange à la
+     sélection). La sélection se lit au fond et à la couleur du texte, ce
+     qui évite deux traits de couleur qui se font face à 20 px.
+
+   Les libellés sont des `<label for>` : le focus clavier et le clic
+   restent gérés nativement par le navigateur via le `.btn-check` caché
+   (Bootstrap), on ne fait que le mettre en forme. */
+.zm-choice-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 1rem;
+}
+
+.zm-choice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 200px;
+  justify-content: center;
+  text-align: center;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--zm-grey);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 12px 18px;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.2s ease, background 0.2s ease,
+              transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.zm-choice-btn:hover {
+  color: var(--zm-white);
+  background: var(--zm-overlay-soft);
+  transform: translateY(-1px);
+}
+
+.zm-choice-btn:active { transform: translateY(0); }
+
+/* Radio réellement sélectionné : le fond suffit à le
+   distinguer, sans border-color. `.btn-check` est le input caché de
+   Bootstrap placé AVANT son `<label>` : le sélecteur frère `+` cible donc
+   directement le libellé. */
+.btn-check:checked + .zm-choice-btn {
+  color: var(--zm-white);
+  background: var(--zm-overlay-soft);
+  font-weight: 700;
+}
+
+/* Focus clavier : anneau discret, jamais un contour orange. */
+.btn-check:focus-visible + .zm-choice-btn {
+  outline: 2px solid var(--zm-white);
+  outline-offset: 2px;
+}
+
+.zm-choice-btn .bi { line-height: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .zm-choice-btn { transition: none; }
+  .zm-choice-btn:hover { transform: none; }
+}
+
+/* ---------------------------------------------------------------------
+   Retrait en main propre : masquage des champs de livraison
+   ---------------------------------------------------------------------
+   Le retrait se fait chez la boutique, il n'y a donc ni adresse, ni pays,
+   ni ville, ni code postal à saisir. Les champs restent dans le formulaire
+   (et restent envoyés au serveur) pour ne pas casser la validation : on les
+   masque visuellement, ce qui évite au client de saisir une adresse qui ne
+   sera pas utilisée. Au décochage, tout revient, valeurs comprises.
+
+   `.is-hidden` est une classe générique de masquage (comme celles de
+   Bootstrap), volontairement sans `!important` : le JS ne fait qu'ajouter /
+   retirer la classe, il n'écrit jamais de `style.display` sur ces blocs, donc
+   pas de conflit possible avec une éventuelle réinitialisation côté PHP. */
+#delivery-fields.is-hidden,
+#pickup-notice.is-hidden {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #delivery-fields { transition: none; }
+}
+
 .zm-cart-item .zm-cart-remove {
   margin-left: 10px;
 }
@@ -652,19 +1358,33 @@ a { transition: color 0.15s ease; }
 }
 
 @media (max-width: 575.98px) {
-  .zm-cart-item { row-gap: 10px; }
-  .zm-cart-item img { width: 64px; height: 64px; }
+  .zm-cart-item {
+    display: flex;
+    flex-direction: column;
+    row-gap: 10px;
+    gap: 0;
+    align-items: flex-start;
+  }
+  .zm-cart-item img { width: 64px; height: 64px; align-self: center; }
 
-  /* Prix + corbeille : ligne dédiée SOUS le stepper quantité (− / 1 / +),
-     alignés à droite pour rester dans l'axe du stepper */
+  .zm-cart-item .flex-grow-1 { width: 100%; }
+  .zm-cart-item .flex-grow-1 strong { display: block; }
+
+  .zm-cart-item .zm-qty-form {
+    width: 100%;
+    justify-content: flex-end;
+    margin: 0;
+  }
+
+  /* Prix + corbeille : ligne dédiée sous le stepper, alignés à droite */
   .zm-cart-item .zm-cart-foot {
     display: flex;
-    flex-basis: 100%;        /* force le passage sur sa propre ligne */
+    width: 100%;
     align-items: center;
     justify-content: flex-end;
     gap: 12px;
   }
-  .zm-cart-item .zm-cart-foot .ms-3 { margin-left: 0; }
+  .zm-cart-item .zm-cart-foot .ms-3 { margin-left: 0; width: auto; }
   .zm-cart-item .zm-cart-foot .zm-cart-remove { margin-left: 0; }
 }
 
@@ -686,7 +1406,8 @@ a { transition: color 0.15s ease; }
 }
 
 .zm-summary .row-line.total {
-  font-weight: 900;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
   font-size: 1.3rem;
   color: var(--zm-orange);
   border-top: 1px solid var(--zm-border);
@@ -696,7 +1417,7 @@ a { transition: color 0.15s ease; }
 
 /* ---------------- Badges statut ---------------- */
 
-.badge-status { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; padding: 6px 14px; border-radius: 20px; }
+.badge-status { font-size: 0.72rem; font-family: 'Syne', system-ui, sans-serif; font-weight: 700; text-transform: uppercase; padding: 6px 14px; border-radius: 20px; }
 .badge-amber { background: var(--zm-c-amber-bg); color: var(--zm-c-amber); }
 .badge-blue { background: var(--zm-c-blue-bg); color: var(--zm-c-blue); }
 .badge-purple { background: var(--zm-c-purple-bg); color: var(--zm-c-purple); }
@@ -714,13 +1435,15 @@ a { transition: color 0.15s ease; }
   background: var(--zm-border); z-index: 0;
 }
 
-.zm-timeline-step { position: relative; z-index: 1; text-align: center; flex: 1; font-size: 0.68rem; text-transform: uppercase; font-weight: 700; color: var(--zm-grey); }
+.zm-timeline-step { position: relative; z-index: 1; text-align: center; flex: 1; font-size: 0.68rem; text-transform: uppercase; font-family: 'Syne', system-ui, sans-serif; font-weight: 700; color: var(--zm-grey); }
 
 .zm-timeline-dot {
   width: 34px; height: 34px; border-radius: 50%;
   background: var(--zm-panel); border: 2px solid var(--zm-border);
   margin: 0 auto 10px; display: flex; align-items: center; justify-content: center;
-  font-size: 0.95rem; transition: all 0.3s ease;
+  font-size: 0.95rem;
+  transition: background 0.3s ease, border-color 0.3s ease,
+              color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .zm-timeline-step.done .zm-timeline-dot { background: var(--zm-orange); border-color: var(--zm-orange); color: #000; box-shadow: 0 0 16px rgba(255,106,0,0.5); }
@@ -735,7 +1458,8 @@ a { transition: color 0.15s ease; }
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--zm-border);
-  font-weight: 900;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
   font-size: 1.2rem;
   color: var(--zm-orange);
 }
@@ -776,7 +1500,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   border-radius: 6px;
   color: var(--zm-white);
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 400;
   text-decoration: none;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -793,27 +1517,257 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   background: var(--zm-black-soft);
   position: relative;
   z-index: 1;
+
+  /* Fond océan : ajustez ci-dessous pour faire ressortir la partie voulue */
+  background-image: linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)), url('/assets/images/footer-bg.jpg');
+
+  /* background-size : cover = remplit tout | contain = image entière visible | 100% auto = largeur pleine */
+  background-size: cover;
+
+  /* background-position : X horizontal / Y vertical
+     centre = center center
+     haut   = center top
+     bas    = center bottom
+     gauche = left center
+     droite = right center
+     précis = 30% 70%  (30% depuis la gauche, 70% depuis le haut) */
+  background-position: 30% 10%;
+
+  /* fixed = l'image reste figée au scroll | scroll = elle bouge avec la page */
+  background-attachment: fixed;
+
+  /* Astuce : augmentez 0.55 vers 0.7 ou 0.8 pour assombrir davantage l'image */
 }
 
 .zm-footer-logo { width: 40px; filter: drop-shadow(0 0 6px rgba(255,106,0,0.4)); }
-.zm-footer-brand { font-family: 'Gravitas One', sans-serif; letter-spacing: 3px; font-size: 0.9rem; margin: 0; }
-.zm-footer-tagline { font-style: italic; color: var(--zm-grey); margin: 0; }
-.zm-footer-nav a {
+
+/* ------------------------------------------------------------------
+   Parcours de commande : sélecteur de paiement, boîte de récapitulatif
+   et message prêt à envoyer sur Instagram (commande-recap.php /
+   commande-validee.php).
+   ------------------------------------------------------------------ */
+
+/* Sélecteur de mode de paiement du panier : le thème sombre impose une police
+   claire aux <select>, que Bootstrap laisse sur fond blanc. */
+.zm-payment-select option,
+.zm-payment-select {
+  background-color: var(--zm-panel);
+  color: var(--zm-white);
+}
+
+/* Boîte de récapitulatif : bordure accentuée pour bien détacher
+   l'étape de validation du reste de la page. */
+.zm-recap-card {
+  border: 1px solid var(--zm-border);
+  box-shadow: 0 0 0 1px rgba(255,106,0,0.12), 0 18px 40px var(--zm-shadow);
+}
+
+.zm-recap-block {
+  border: 1px solid var(--zm-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  background: var(--zm-overlay-softer);
+}
+
+.zm-recap-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--zm-border);
+}
+.zm-recap-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.zm-recap-row:first-child { padding-top: 0; }
+
+.zm-recap-label {
   color: var(--zm-grey);
-  font-size: 1.2rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.zm-recap-value {
+  text-align: right;
+  word-break: break-word;
+  font-weight: 700;
+}
+.zm-recap-total {
+  color: var(--zm-orange);
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+/* Message Instagram pré-composé : zone de texte en lecture seule.
+
+   Pas de hauteur maximale ni de barre de défilement : le message s'affiche
+   en entier, quelle que soit sa longueur. Un client doit pouvoir relire (et
+   copier) l'intégralité de sa commande sans avoir à faire défiler un bloc coupé
+   en plein milieu d'une ligne — le texte de la commande est justement ce qu'il
+   doit recopier, donc le tronquer à l'écran est le pire endroit possible
+   pour le faire. */
+.zm-msg-box {
+  border: 1px solid var(--zm-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: var(--zm-overlay-softer);
+  margin-top: 16px;
+}
+.zm-msg-content {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--zm-white);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  /* Hauteur et défilement illimités : tout le message est visible. */
+  max-height: none;
+  overflow-y: visible;
+  overflow-wrap: anywhere;
+}
+
+/* Bouton secondaire d'action (retour à la boutique, retour au panier…).
+
+   On ne se contente donc pas du style Bootstrap par défaut :
+   - alignement : flex + justify-content center, avec compensation du
+     letter-spacing du thème (celui-ci ajoute un espace APRÈS la dernière
+     lettre, ce qui décalait optiquement le texte de 0,5 px vers la gauche) ;
+   - lisibilité : le texte est en capitales comme les boutons de marque, avec
+     une bordure claire identique, au lieu du gris Bootstrap qui disparaît
+     sur le fond sombre. */
+.zm-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  color: var(--zm-white);
+  background: transparent;
+  border: 2px solid var(--zm-border);
+  border-radius: 6px;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+.zm-btn-ghost:hover,
+.zm-btn-ghost:focus {
+  border-color: var(--zm-orange);
+  color: var(--zm-orange);
+  background: rgba(255,106,0,0.08);
+}
+.zm-btn-ghost .bi { line-height: 1; }
+
+/* Bouton d'appel à l'action principal de la page de confirmation
+   (« Ouvrir la messagerie Instagram »).
+
+   C'est LE geste attendu du client à cet instant, donc on le traite comme un
+   bouton de marque plein : dégradé orange, texte noir, capitale espacée. On
+   ajoute par-dessus ce que `.btn-brand` n'a pas :
+   - un halo (« box-shadow ») plus large, qui monte à chaque survol ;
+   - un dégradé qui s'éclaircit vers la droite au survol (retour de la
+     palette) au lieu d'être figé ;
+   - un anneau de focus visible au clavier (accessibilité) ;
+   - un enfoncement au clic, pour le retour tactile. */
+.zm-btn-instagram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #0a0a0a;
+  background: linear-gradient(135deg, var(--zm-orange), var(--zm-orange-dark));
+  border: 1px solid var(--zm-orange-2);
+  border-radius: 8px;
+  padding: 16px 32px;
+  box-shadow: 0 8px 28px rgba(255,106,0,0.30);
+  transition: transform 0.15s ease, box-shadow 0.25s ease,
+              background 0.25s ease, border-color 0.25s ease;
+}
+.zm-btn-instagram:hover,
+.zm-btn-instagram:focus {
+  color: #0a0a0a;
+  background: linear-gradient(135deg, var(--zm-orange-2), var(--zm-orange));
+  border-color: var(--zm-orange-2);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 38px rgba(255,106,0,0.50);
+}
+.zm-btn-instagram:focus-visible {
+  outline: 2px solid var(--zm-white);
+  outline-offset: 3px;
+}
+.zm-btn-instagram:active { transform: translateY(0); }
+/* La flèche suit le survol : petite animation de « départ ». */
+.zm-btn-instagram .bi { transition: transform 0.25s ease; line-height: 1; }
+.zm-btn-instagram:hover .bi { transform: translateX(3px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .zm-btn-instagram,
+  .zm-btn-instagram .bi { transition: none; }
+  .zm-btn-instagram:hover { transform: none; }
+  .zm-btn-instagram:hover .bi { transform: none; }
+}
+
+/* Paire de boutons d'action côte à côte (Suivre ma commande / Retour à la
+   boutique). Le thème applique un letter-spacing aux boutons de marque : cet
+   espace est ajouté APRÈS la dernière lettre, ce qui décale le texte de
+   0,5 px vers la gauche. Les deux boutons de la ligne sont donc recentrés
+   explicitement, pour un alignement homogène à l'œil. */
+.zm-action-row {
+  /* Chaque bouton est une flex-item étirée (flex-fill) : le texte se centre
+     avec text-align, qu'on impose explicitement car Bootstrap ne le pose que
+     sur .btn, pas sur un élément étiré. */
+  text-align: center;
+}
+.zm-action-row .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Compensation du letter-spacing sur le DERNIER bouton de la ligne seulement
+   (une marge négative sur les deux décalerait le second bord du conteneur). */
+.zm-action-row .btn:last-child {
+  margin-right: -1px;
+}
+
+@media (max-width: 575.98px) {
+  .zm-recap-row { flex-direction: column; gap: 2px; }
+  .zm-recap-value { text-align: left; }
+}
+
+.zm-footer-brand { font-family: 'Syne', sans-serif; font-weight: 700; letter-spacing: 3px; font-size: 0.9rem; margin: 0; }
+.zm-footer-tagline { color: var(--zm-grey); margin: 0; }
+/* Bouton Instagram du footer (remplace l'ancienne nav d'icônes) */
+.zm-footer-ig {
+  color: var(--zm-grey);
+  font-size: 1.5rem;
   text-decoration: none;
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--zm-border);
-  border-radius: 8px;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  border-radius: 10px;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
-.zm-footer-nav a:hover { color: var(--zm-orange); border-color: var(--zm-orange); }
+.zm-footer-ig:hover { color: var(--zm-orange); border-color: var(--zm-orange); transform: translateY(-2px); }
 .zm-footer-divider { border-color: var(--zm-border); margin: 36px 0 20px; }
 .zm-footer-copy { font-size: 0.75rem; color: var(--zm-text-subtle); }
+/* Liens légaux du pied de page (mentions légales, CGU/CGV, confidentialité) */
+.zm-footer-legal { font-size: 0.75rem; color: var(--zm-text-subtle); }
+.zm-footer-legal a { color: var(--zm-text-subtle); text-decoration: none; }
+.zm-footer-legal a:hover { color: var(--zm-orange); }
+.zm-footer-legal span { margin: 0 8px; opacity: .5; }
 
 /* ---------------- Empty state ---------------- */
 
@@ -840,9 +1794,6 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
 /* --- Tablettes & grands téléphones (≤ 768px) --- */
 @media (max-width: 767.98px) {
-
-  /* Navbar */
-  .zm-navbar .zm-brand { font-size: 1.05rem; }
 
   /* Hero : moins d'espace, texte plus compact */
   .zm-hero { padding: 88px 0 56px; }
@@ -888,9 +1839,6 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 /* --- Téléphones (≤ 576px) --- */
 @media (max-width: 575.98px) {
 
-  /* Navbar */
-  .zm-navbar .zm-brand { font-size: 1rem; }
-
   /* Hero : CTA pleine largeur */
   .zm-hero .btn { width: 100%; margin-top: 4px; }
 
@@ -914,9 +1862,6 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
   /* Empty state */
   .zm-empty { padding: 56px 14px; }
-
-  /* Footer : pastilles socials réduites */
-  .zm-footer-nav a { width: 36px; height: 36px; font-size: 1rem; }
 }
 
 /* ============================================================
@@ -953,9 +1898,8 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
     margin: 0;
   }
 
-  /* Blobs lumineux : plus petits et moins flous → défilement mobile fluide
-     (un flou plein écran fixe est très coûteux sur téléphone) */
-  .glow-blob { filter: blur(50px); }
+  /* Blobs lumineux : plus petits (le halo est déjà peint dans le dégradé,
+     plus aucun filtre à recalculer) → défilement mobile fluide. */
   .glow-blob-1 { width: 240px; height: 240px; }
   .glow-blob-2 { width: 200px; height: 200px; }
 
@@ -988,7 +1932,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
   /* Hero : titre et vidéo à taille humaine */
   .zm-hero-video { min-height: 400px; padding: 52px 0 28px; }
-  .zm-hero h1 { font-size: clamp(2.3rem, 9vw, 3.2rem); }
+  .zm-hero h1 { font-size: clamp(2.3rem, 9vw, 3.2rem); white-space: nowrap; }
 
   /* Galerie produit : gap plus fin sur très petit écran
      (la grille 2 colonnes est définie dans le bloc ≤ 768px) */
@@ -1017,4 +1961,657 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
     font-size: 0.8rem;
   }
   .zm-card .card-body .zm-price { font-size: 1.25rem; }
+}
+
+/* ============================================================
+   Fiche produit — sélecteur de couleur du motif (SVG en ligne)
+   Image en ligne : largeur pleine, hauteur proportionnelle,
+   curseur « zoom » identique aux photos. ============================================================ */
+/* ---------- SVG de la fiche produit ---------- */
+.zm-pdp-svg {
+  width: 100%;                    /* largeur doublée par rapport aux photos */
+  aspect-ratio: 3 / 4;            /* même format que les photos */
+  overflow: hidden;
+  margin: 0 0 14px;
+  cursor: zoom-in;
+  border-radius: 10px;
+  border: 1px solid var(--zm-border);
+  /* Fond 100 % transparent : le motif SVG doit se fondre sur le teeshirt
+     exactement comme dans la lightbox. Un fond opaque (ex. --zm-black-soft)
+     créait un cadre rectangulaire plus clair autour du motif et altérait la
+     perception de la couleur. */
+  /* Fond océan haute définition derrière le motif SVG, contenu dans le cadre */
+  background: url('/assets/images/fond_ocean_haute_def.png') no-repeat center/container;
+  background-size: contain;
+}
+/* Le CSS l'emporte sur width/height="1080/1350" écrits dans le fichier SVG */
+.zm-pdp-svg > svg { display: block; width: 100%; height: 100%; }
+
+/* Force la couleur du motif SVG (mode UNIE) : évite tout résidu de la couleur d'origine.
+   data-zm-nofill protège les fonds / patterns qui ne doivent pas changer de couleur. */
+.zm-pdp-svg:not(.zm-gradient) #logo:not([data-zm-nofill]),
+.zm-pdp-svg:not(.zm-gradient) #logo *:not([data-zm-nofill]) {
+  fill: var(--zm-pdp-color, inherit) !important;
+}
+
+/* Mode dégradé : le dégradé SVG s'applique sur #logo et se propage aux enfants */
+.zm-pdp-svg.zm-gradient #logo:not([data-zm-nofill]) { fill: url(#grad-logo) !important; }
+.zm-pdp-svg.zm-gradient #logo *:not([data-zm-nofill]) { fill: inherit !important; }
+
+@media (max-width: 767.98px) { .zm-pdp-svg { margin: 0; } }
+
+/* ---------- Panneau de couleur du motif ---------- */
+.zm-pdp-colors {
+  border: 1px solid var(--zm-border);
+  background: var(--zm-panel);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0 0 32px;               /* espace avant « Ajouter au panier » */
+}
+
+.zm-color-mode { display: inline-flex; gap: 6px; margin-bottom: 14px; }
+
+.zm-mode-btn {
+  padding: 6px 16px;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  border: 1px solid var(--zm-border);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--zm-grey);
+  cursor: pointer;
+  transition: color .15s ease, border-color .15s ease, background .15s ease;
+}
+.zm-mode-btn:hover { color: var(--zm-white); border-color: var(--zm-grey); }
+.zm-mode-btn.active {
+  color: var(--zm-orange);
+  border-color: var(--zm-orange);
+  background: rgba(255, 106, 0, 0.1);
+}
+
+.zm-mode-btn:focus-visible,
+.zm-swatch:focus-visible,
+.zm-btn-reset:focus-visible {
+  outline: 2px solid var(--zm-white);
+  outline-offset: 2px;
+}
+
+.zm-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.zm-swatch-label { font-size: 0.8rem; color: var(--zm-grey); white-space: nowrap; }
+
+.zm-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);  /* visible même pour le noir */
+  background: var(--zm-border);                 /* repli si aucune couleur n'est posée */
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .1s ease;
+}
+.zm-swatch:not(.zm-swatch-picker):active { transform: scale(0.92); }
+.zm-swatch.active {
+  outline: 2px solid var(--zm-orange);
+  outline-offset: 3px;
+  transform: scale(1.08);
+}
+.zm-swatch.active::after {
+  content: '✔';
+  font-size: 0.7rem;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;      /* lisible sur toutes les couleurs */
+}
+
+/* Sélecteur libre : le rond montre la couleur choisie */
+.zm-swatch-picker { position: relative; overflow: hidden; background: none; }
+.zm-swatch-picker input[type="color"] {
+  position: absolute; inset: -4px;
+  width: calc(100% + 8px); height: calc(100% + 8px);
+  border: 0; padding: 0; background: none; cursor: pointer;
+}
+.zm-swatch-picker input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.zm-swatch-picker input[type="color"]::-webkit-color-swatch { border: 0; }
+.zm-swatch-picker input[type="color"]::-moz-color-swatch { border: 0; }
+
+.zm-btn-reset {
+  margin-top: 4px;
+  padding: 6px 16px;
+  font-size: 0.8rem;
+  border: 1px solid var(--zm-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--zm-grey);
+  cursor: pointer;
+}
+.zm-btn-reset:hover { border-color: var(--zm-white); color: var(--zm-white); }
+
+/* ---------- Panneau couleur : titres, pastilles carrées ---------- */
+.zm-sub-title {
+  margin: 0 0 12px;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--zm-grey);
+}
+.zm-color-panel > .zm-sub-title:not(:first-child) { margin-top: 22px; }
+
+/* Pastille carrée arrondie (dégradés prédéfinis + sélecteurs libres) */
+.zm-chip {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .12s ease, border-color .15s ease;
+}
+.zm-chip:hover { transform: scale(1.05); border-color: rgba(255, 255, 255, 0.45); }
+.zm-chip:active { transform: scale(0.95); }
+.zm-chip:focus-visible { outline: 2px solid var(--zm-white); outline-offset: 3px; }
+.zm-chip.active {
+  border-color: transparent;
+  outline: 2px solid var(--zm-white);
+  outline-offset: 3px;
+}
+
+.zm-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 60px));
+  gap: 14px 12px;
+}
+
+.zm-own-grad,
+.zm-own-color {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.zm-own-grad .zm-chip,
+.zm-own-color .zm-chip { width: 48px; aspect-ratio: 1; flex: none; }
+
+/* Le <input type="color"> remplit la pastille : on voit la couleur choisie */
+.zm-chip-picker input[type="color"] {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.zm-chip-picker input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.zm-chip-picker input[type="color"]::-webkit-color-swatch { border: 0; }
+.zm-chip-picker input[type="color"]::-moz-color-swatch { border: 0; }
+
+/* Champ code hexadécimal */
+.zm-hex {
+  width: 112px;
+  padding: 10px 12px;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--zm-white);
+  background: var(--zm-black-soft);
+  border: 1px solid var(--zm-border);
+  border-radius: 8px;
+}
+.zm-hex:focus {
+  outline: none;
+  border-color: var(--zm-orange);
+  box-shadow: 0 0 0 0.2rem rgba(255, 106, 0, 0.2);
+}
+
+.zm-panel-solid .zm-btn-reset { margin-top: 18px; }
+
+/* Couleurs unies : rectangles comme les dégradés (taille fixe dans le panneau solide) */
+.zm-panel-solid .zm-chip {
+  width: 60px;
+  flex: none;
+}
+.zm-solid-chip.active {
+  border-color: transparent;
+  outline: 2px solid var(--zm-white);
+  outline-offset: 3px;
+}
+.zm-solid-chip:active { transform: scale(0.95); }
+
+/* ---------- Disposition des options PDP (taille + quantité côte à côte) ---------- */
+.pdp-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.pdp-option-col {
+  flex: 1;
+  min-width: 200px;
+}
+.pdp-option-col .form-label { margin-bottom: 12px; font-weight: 600; }
+.pdp-option-col .size-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 30px;
+}
+.pdp-option-col .size-btn {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+}
+
+/* ---------- Sélecteur de couleur : mieux utiliser l'espace ---------- */
+.zm-pdp-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.zm-color-mode {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.zm-color-mode .zm-mode-btn {
+  flex: 1;
+  text-align: center;
+}
+
+/* Les panneaux prennent toute la largeur disponible */
+.zm-color-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Grille des pastilles unies : plus de colonnes, mieux rempli */
+.zm-panel-solid .zm-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.zm-panel-solid .zm-chip {
+  width: 48px;
+  aspect-ratio: 1;
+}
+
+/* Sélecteur libre (couleur + hex) sur une même ligne */
+.zm-own-color {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.zm-own-color .zm-chip { width: 48px; aspect-ratio: 1; flex: none; }
+
+/* Dégradés : presets en grille large */
+.zm-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 48px);
+  gap: 12px;
+}
+.zm-presets .zm-chip { width: 48px; aspect-ratio: 1; }
+
+@media (max-width: 576px) {
+  .pdp-options-row { flex-direction: column; gap: 16px; }
+  .zm-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .zm-own-grad { justify-content: flex-start; }
+  .zm-angle-slider { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .zm-panel-solid .zm-chip { width: 48px; }
+}
+
+/* ---------- Sélecteur d'angle rectiligne du dégradé ---------- */
+.zm-angle-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.zm-angle-label {
+  font-size: 0.85rem;
+  color: var(--zm-grey);
+  white-space: nowrap;
+}
+.zm-angle-label b {
+  color: var(--zm-white);
+  font-family: 'Syne', system-ui, sans-serif;
+}
+.zm-angle-slider input[type="range"] {
+  flex: 1;
+  width: 100%;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+.zm-angle-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  background: var(--zm-orange);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.zm-angle-slider input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  background: var(--zm-orange);
+  border-radius: 50%;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- Ancien cadran d'angle (supprimé) ---------- */
+.zm-dial {
+  --zm-ang: 45deg;
+  --zm-g1: #EE156C;
+  --zm-g2: #F97316;
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;           /* le doigt tourne le cadran, il ne fait pas défiler la page */
+  user-select: none;
+  /* 0° du cadran = vers la droite ; en CSS 0deg = vers le haut, d'où le +90deg */
+  background: linear-gradient(calc(var(--zm-ang) + 90deg), var(--zm-g1), var(--zm-g2));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 22px -6px var(--zm-g1);
+  transition: box-shadow .2s ease, transform .15s ease;
+}
+.zm-dial:hover { transform: scale(1.03); }
+.zm-dial.is-drag { cursor: grabbing; transform: scale(1.06); }
+.zm-dial:focus-visible { outline: 2px solid var(--zm-white); outline-offset: 4px; }
+
+/* Disque sombre central : ne laisse visible qu'un anneau de dégradé */
+.zm-dial-center {
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  background: var(--zm-panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  color: var(--zm-grey);
+  pointer-events: none;
+}
+.zm-dial-center b {
+  font-family: 'Syne', system-ui, sans-serif;
+  font-size: 1.15rem;
+  color: var(--zm-white);
+  min-width: 2ch;
+  text-align: right;
+}
+
+/* Poignée : tourne autour du centre, le point se trouve sur l'anneau */
+.zm-dial-handle {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--zm-ang));
+  pointer-events: none;
+}
+.zm-dial-handle span {
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--zm-black);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  transition: transform .15s ease;
+}
+.zm-dial.is-drag .zm-dial-handle span { transform: scale(1.2); }
+
+@media (max-width: 576px) {
+  .zm-pdp-colors { padding: 12px; border-radius: 10px; }
+  .zm-swatch { width: 28px; height: 28px; }
+  .zm-angle { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zm-dial, .zm-dial-handle span { transition: none; }
+}
+
+/* ============================================================
+   Lightbox — zoom (à AJOUTER tout à la fin de style.css)
+   ============================================================ */
+
+/* Un peu moins haute : laisse la place à la barre de zoom en bas. */
+.zm-lightbox-img {
+  max-height: 74vh;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  touch-action: none;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+/* L'image zoomée peut déborder de son cadre : rien ne doit la couper. */
+.zm-lightbox,
+.zm-lightbox-inner { overflow: visible; }
+.zm-lightbox { overflow: hidden; }
+
+/* Barre de zoom : − / pourcentage / + */
+.zm-lightbox-tools {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.zm-lightbox-tools .zm-lightbox-btn {
+  position: static;
+  transform: none;
+}
+
+.zm-lightbox-tools .zm-lightbox-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.zm-lightbox-zoomlabel {
+  min-width: 68px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--zm-border);
+  background: var(--zm-overlay-soft);
+  color: var(--zm-white);
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.zm-lightbox-zoomlabel:hover,
+.zm-lightbox-zoomlabel:focus-visible {
+  border-color: var(--zm-orange);
+  color: var(--zm-orange);
+  background: rgba(255, 106, 0, 0.1);
+}
+
+/* Image zoomée : légende et compteur s'effacent pour ne pas gêner. */
+.zm-lightbox.is-zoomed .zm-lightbox-caption,
+.zm-lightbox.is-zoomed .zm-lightbox-counter {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 576px) {
+  .zm-lightbox-img { max-height: 70vh; }
+  .zm-lightbox-tools { bottom: 10px; }
+  .zm-lightbox-tools .zm-lightbox-btn { width: 40px; height: 40px; }
+}
+
+/* Cartes boutique : les tailles se partagent la largeur de la carte,
+   sur une seule ligne, sans jamais déborder (XS S M L XL, XXL…). */
+.zm-card .size-row {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 16px 0;
+}
+.zm-card .size-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9px 0;
+  text-align: center;
+}
+
+/* Fiche produit : la rangée s'aligne sur le libellé « Taille » */
+.pdp-option-col .size-row { margin: 0; }
+
+/* Bonus : « AJOUTER AU PANIER » tient sur une seule ligne dans la carte */
+.zm-card .btn-brand {
+  padding: 14px 12px;
+  letter-spacing: 0.5px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+
+/* ===== Boutique : cartes produits ===== */
+.zm-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;                 /* toutes les cartes d'une rangée ont la même hauteur */
+}
+
+.zm-card .zm-thumb {
+  display: block;
+  position: relative;
+  aspect-ratio: 4 / 5;          /* ratio constant, plus de sauts de taille */
+  overflow: hidden;
+}
+.zm-card .zm-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.zm-card .card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;                      /* occupe la hauteur restante */
+  padding: 1.25rem 1.5rem 1.5rem;
+  gap: .75rem;                  /* espacement régulier entre chaque bloc */
+}
+
+.zm-card-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.zm-card-desc {
+  font-size: .875rem;
+  line-height: 1.5;
+  color: var(--bs-secondary-color, #9aa0a6);
+  margin: 0;
+  /* limite à 2 lignes pour garder des cartes homogènes */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.zm-card .zm-price {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.zm-card .size-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 0;
+}
+.zm-card .size-btn {
+  min-width: 2.75rem;
+  padding: .45rem .75rem;
+}
+
+/* Le bouton est poussé en bas : alignement parfait d'une carte à l'autre */
+.zm-card .zm-card-cta {
+  margin-top: auto;
+  padding: .7rem 1rem;
+  font-weight: 600;
+}
+
+/* Tablette / mobile */
+@media (max-width: 575.98px) {
+  .zm-card .card-body { padding: 1rem 1.1rem 1.25rem; }
+  .zm-card .zm-thumb { aspect-ratio: 1 / 1; }
+}
+
+/* ---------- Bande défilante précommande — I FEEL THE ZEROH ---------- */
+.zm-preorder-marquee {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  right: 50%;
+  margin-left: -50vw;
+  margin-right: -50vw;
+  width: 100vw;
+  overflow: hidden;
+  background: #111;
+  color: #fff;
+  padding: 8px 0;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--zm-border);
+  z-index: 1040;
+}
+.zm-marquee-track {
+  display: inline-block;
+  animation: zm-marquee 20s linear infinite;
+}
+.zm-marquee-content {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 32px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--zm-orange);
+}
+.zm-marquee-content i {
+  font-size: 1rem;
+}
+@keyframes zm-marquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
 }

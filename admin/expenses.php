@@ -137,24 +137,65 @@ function openExpenseModal(exp) {
   new bootstrap.Modal(document.getElementById('expenseModal')).show();
 }
 
+/* Chart.js est chargé par includes/layout-footer.php, APRÈS ce bloc dans le
+   flux HTML. Un <script> inline s'exécute dès son parsing : `Chart` était donc
+   undefined ici et le graphique des dépenses ne s'affichait pas. On attend
+   `window.load`, où Chart.js est forcément disponible. */
 function zmVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-Chart.defaults.color = zmVar('--zm-grey');
-new Chart(document.getElementById('expenseChart'), {
-  type: 'doughnut',
-  data: {
-    labels: <?= json_encode(array_keys($byCategory)) ?>,
-    datasets: [{
-      data: <?= json_encode(array_values($byCategory)) ?>,
-      backgroundColor: ['#ff6a00','#dc3545','#6a5acd','#009688','#b8860b','#1565c0','#c084fc'],
-      borderColor: zmVar('--zm-panel'),
-      borderWidth: 2,
-    }]
-  },
-  options: {
-    responsive: true, maintainAspectRatio: false,
-    plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 10 } } } }
+
+function zmInitExpenseChart() {
+  if (typeof Chart === 'undefined') {
+    console.error('[ZEROH MOVA] Chart.js non chargé : graphique des dépenses désactivé.');
+    return;
   }
-});
+  const canvas = document.getElementById('expenseChart');
+  if (!canvas) return;
+
+  Chart.defaults.color = zmVar('--zm-grey');
+  Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+
+  const categories = <?= json_encode(array_keys($byCategory)) ?>;
+  const montants = <?= json_encode(array_values($byCategory)) ?>;
+  const total = montants.reduce(function (a, b) { return a + Number(b); }, 0);
+
+  new Chart(canvas, {
+    type: 'doughnut',
+    data: {
+      labels: categories,
+      datasets: [{
+        data: montants,
+        // Palette de 7 couleurs ; au-delà, Chart.js boucle sur le tableau.
+        backgroundColor: ['#ff6a00','#dc3545','#6a5acd','#009688','#b8860b','#1565c0','#c084fc'],
+        borderColor: zmVar('--zm-panel'),
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { boxWidth: 12, font: { size: 10 } } },
+        // Montant au survol : le total des dépenses est l'information utile,
+        // pas seulement la part en pourcentage.
+        tooltip: {
+          callbacks: {
+            label: function (c) {
+              const part = total > 0 ? Math.round((c.parsed / total) * 100) : 0;
+              return c.label + ' : ' + Number(c.parsed).toLocaleString('fr-FR', {
+                minimumFractionDigits: 2, maximumFractionDigits: 2
+              }) + ' € (' + part + ' %)';
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+if (document.readyState === 'complete') {
+  zmInitExpenseChart();
+} else {
+  window.addEventListener('load', zmInitExpenseChart);
+}
 </script>
 
 <?php require __DIR__ . '/includes/layout-footer.php'; ?>

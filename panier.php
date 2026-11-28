@@ -1,16 +1,22 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
+// Catalogue des modes de paiement + génération du message Instagram.
+require_once __DIR__ . '/includes/paiement.php';
 
-// Retour de paiement (Stripe) : on récupère la commande mémorisée à la
-// création de la session pour déterminer quoi faire du panier.
+// Initialiser le token CSRF en session
+csrf_token();
+
+// Retour de paiement (Stripe ou FedaPay) : on récupère la commande mémorisée
+// à la création de la session pour déterminer quoi faire du panier.
 //  - payée → on vide panier + coupon (une seule fois).
-//  - annulée / abandonnée → on SUPPRIME la commande fantôme en base
+//  - annulée / refusée / abandonnée → on SUPPRIME la commande fantôme en base
 //    (jamais payée ; ses order_items partent en CASCADE). Elle ne doit pas
 //    rester en « En attente de paiement » dans l'admin.
-//  - webhook Stripe en retard → interrogé ici pour trancher.
+//  - webhook en retard → l'API du PSP (Stripe/FedaPay) est interrogée ici
+//    pour trancher : une commande réellement payée n'est JAMAIS supprimée.
 $pendingOrder = $_SESSION['pending_order'] ?? null;
 if ($pendingOrder !== null) {
-    $poStmt = db()->prepare('SELECT id, payment_status, status, stripe_session_id FROM orders WHERE order_number = :n');
+    $poStmt = db()->prepare('SELECT id, payment_status, status, stripe_session_id, fedapay_transaction_id FROM orders WHERE order_number = :n');
     $poStmt->execute(['n' => $pendingOrder]);
     $po = $poStmt->fetch() ?: null;
 
@@ -35,14 +41,45 @@ if ($pendingOrder !== null) {
             }
         }
 
+        // FedaPay : même logique que Stripe — on interroge l'API pour trancher
+        // avant toute suppression (le webhook peut arriver après le retour au
+        // panier, et le statut passé dans l'URL n'est pas fiable).
+        if (!$poPaid && !empty($po['fedapay_transaction_id'])) {
+            require_once __DIR__ . '/includes/fedapay.php';
+            $tx = fedapay_retrieve_transaction($po['fedapay_transaction_id']);
+            if ($tx === null) {
+                // API FedaPay injoignable : PRUDENCE — on ne supprime rien
+                // (expire_stale_orders() annulera de toute façon après
+                // ORDER_EXPIRY_HOURS). On vide simplement la mémoire.
+                $po = null;
+            } elseif (($tx['status'] ?? '') === 'approved') {
+                // Payée mais webhook en retard : l'argent encaissé prime, on
+                // confirme la commande au lieu de la supprimer.
+                mark_order_paid((int) $po['id']);
+                $poPaid = true;
+            } elseif (in_array($tx['status'] ?? '', ['declined', 'canceled'], true)) {
+                // Refusée ou annulée côté FedaPay : le retour au panier signe
+                // l'abandon du flux → la garde ci-dessous supprime la commande
+                // fantôme (même comportement que pour Stripe).
+            } else {
+                // Transaction encore « pending » : on ne supprime PAS. En Mobile
+                // Money, la demande de confirmation peut encore être validée sur
+                // le téléphone APRÈS fermeture de la page FedaPay — supprimer la
+                // commande perdrait un paiement réel. Le webhook (transaction
+                // declined après expiration côté FedaPay) ou expire_stale_orders()
+                // à 24 h trancheront.
+                $po = null;
+            }
+        }
+
         if ($poPaid) {
             cart_clear();
             unset($_SESSION['coupon']);
-        } elseif ($po !== null && ($po['payment_status'] ?? '') === 'pending') {
-            // Paiement annulé ou abandonné : la commande n'a aucun sens en
-            // base. La garde WHERE évite de toucher une commande qui aurait
+        } elseif ($po !== null && in_array($po['payment_status'] ?? '', ['pending', 'failed'], true)) {
+            // Paiement annulé, refusé ou abandonné : la commande n'a aucun sens
+            // en base. La garde WHERE évite de toucher une commande qui aurait
             // été payée/avancée entre-temps.
-            db()->prepare('DELETE FROM orders WHERE id = :id AND status = "pending_payment" AND payment_status = "pending"')
+            db()->prepare('DELETE FROM orders WHERE id = :id AND status = "pending_payment" AND payment_status IN ("pending", "failed")')
                 ->execute(['id' => $po['id']]);
         }
     }
@@ -52,18 +89,49 @@ if ($pendingOrder !== null) {
 $titre_page = 'Panier — ' . SITE_NOM;
 $lines = cart_lines();
 $subtotal = cart_subtotal();
+
+// Détecte si le panier contient au moins un sleeve avec une taille
+// concernée par la disponibilité fin décembre (20 décembre).
+$hasLateDecemberSleeve = false;
+foreach ($lines as $line) {
+    if (is_late_december_sleeve((int) $line['product_id'], (string) $line['size'])) {
+        $hasLateDecemberSleeve = true;
+        break;
+    }
+}
 $discount = cart_discount($subtotal);
-// Livraison : calculée en TEMPS RÉEL via EasyShip dès que le client renseigne
-// pays / ville / code postal (api/shipping_quote.php). Plus de forfait fixe
-// affiché par défaut — le total final est recalculé côté serveur au paiement.
-$shipping = null;
-$total = max(0, $subtotal - $discount);
-$freeShipping = is_free_shipping($total);
 $customer = current_customer();
 $coupon = $_SESSION['coupon'] ?? null;
+$supportedCountries = get_supported_shipping_countries();
+
+// Charger les adresses sauvegardées du client
+$addresses = [];
+if ($customer) {
+    $stmt = db()->prepare(
+        'SELECT id, label, full_name, phone, address, district, city, postal_code, country, is_default
+        FROM customer_addresses
+        WHERE customer_id = :cid
+        ORDER BY is_default DESC, created_at DESC'
+    );
+    $stmt->execute(['cid' => $customer['id']]);
+    $addresses = $stmt->fetchAll();
+}
+
+// Estimation initiale pour l'adresse enregistrée par défaut. Elle sert
+// uniquement à l'affichage : le montant définitif est recalculé au POST à
+// partir de l'adresse réellement choisie dans le panier.
+$defaultCountry = trim((string) ($addresses[0]['country'] ?? ''));
+$defaultPostalCode = trim((string) ($addresses[0]['postal_code'] ?? ''));
+$initialQuote = $defaultCountry !== '' ? cart_shipping_quote($defaultCountry) : null;
+$initialShippingPrice = $initialQuote ? (float) $initialQuote['price'] : 0;
+if (shipping_quote_is_free_for_postal_code($defaultPostalCode)) {
+    $initialShippingPrice = 0.0;
+}
+$total = max(0, $subtotal - $discount) + $initialShippingPrice;
 
 $error = $_SESSION['checkout_error'] ?? null;
 unset($_SESSION['checkout_error']);
+
 $couponError = $_SESSION['coupon_error'] ?? null;
 unset($_SESSION['coupon_error']);
 
@@ -78,8 +146,16 @@ require __DIR__ . '/includes/site-header.php';
   </p>
   <h1 class="zm-section-title" data-aos="fade-up">Mon panier</h1>
 
+  <?php if ($hasLateDecemberSleeve): ?>
+    <div class="d-flex justify-content-between align-items-center mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
+      <i class="bi bi-info-circle me-2"></i>
+      <span class="small fw-semibold">Disponible à partir du 20 décembre</span>
+      <span class="small">Certaines tailles de ce(s) article(s) (sleeves) seront disponibles à partir du 20 décembre.</span>
+    </div>
+  <?php endif; ?>
+
   <?php if ($error): ?>
-    <div class="alert alert-danger"><?= e($error) ?></div>
+    <div data-zm-flash="<?= e($error) ?>" data-zm-flash-type="error" hidden></div>
   <?php endif; ?>
 
   <?php if (empty($lines)): ?>
@@ -93,11 +169,15 @@ require __DIR__ . '/includes/site-header.php';
       <?php foreach ($lines as $line): ?>
         <div class="zm-cart-item">
           <?php if ($line['image']): ?>
-            <img src="<?= BASE_URL . '/' . e($line['image']) ?>" alt="<?= e($line['name']) ?>">
+            <img src="<?= e(image_url($line['image'])) ?>" alt="<?= e($line['name']) ?>">
           <?php endif; ?>
           <div class="flex-grow-1">
             <strong><?= e($line['name']) ?></strong>
-            <div class="small text-secondary">Taille <?= e($line['size']) ?> · <?= format_prix($line['price']) ?></div>
+            <div class="small text-secondary">
+              Taille <?= e($line['size']) ?>
+              <?= $line['color_mode'] ? ' · ' . e(zm_format_couleur_motif($line, true)) : '' ?>
+              · <?= format_prix($line['price']) ?>
+            </div>
           </div>
           <form method="post" action="<?= BASE_URL ?>/api/cart_update.php" class="zm-qty-form d-flex align-items-center gap-2">
             <?= csrf_field() ?>
@@ -111,7 +191,10 @@ require __DIR__ . '/includes/site-header.php';
             <form method="post" action="<?= BASE_URL ?>/api/cart_remove.php" class="zm-cart-remove">
               <?= csrf_field() ?>
               <input type="hidden" name="key" value="<?= e($line['key']) ?>">
-              <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+              <!-- Bouton icône seul : pas d'anneau de chargement, il déformerait
+                   le rond. La suppression est de toute façon immédiate. -->
+              <button type="submit" class="btn btn-outline-danger btn-sm" data-zm-no-loading
+                      aria-label="Retirer cet article"><i class="bi bi-trash"></i></button>
             </form>
           </div>
         </div>
@@ -120,7 +203,7 @@ require __DIR__ . '/includes/site-header.php';
 
     <div class="col-lg-6">
               <?php if ($couponError): ?>
-          <div class="alert alert-danger py-2 small"><?= e($couponError) ?></div>
+          <div data-zm-flash="<?= e($couponError) ?>" data-zm-flash-type="error" hidden></div>
         <?php endif; ?>
 
         <?php if ($coupon): ?>
@@ -128,7 +211,9 @@ require __DIR__ . '/includes/site-header.php';
             <span class="small"><i class="bi bi-tag-fill text-success me-1"></i> Code <strong><?= e($coupon['code']) ?></strong> appliqué</span>
             <form method="post" action="<?= BASE_URL ?>/api/remove_coupon.php">
               <?= csrf_field() ?>
-              <button type="submit" class="btn btn-sm btn-link text-danger p-0">Retirer</button>
+              <!-- Bouton lien « Retirer » (code promo) : pas d'anneau, un anneau
+                   sur un lien-souligné romprait le style. -->
+              <button type="submit" class="btn btn-sm btn-link text-danger p-0" data-zm-no-loading>Retirer</button>
             </form>
           </div>
         <?php else: ?>
@@ -139,60 +224,394 @@ require __DIR__ . '/includes/site-header.php';
           </form>
         <?php endif; ?>
 
-        <div class="zm-summary" data-free-shipping-threshold="<?= (float) get_setting('free_shipping_threshold', '150') ?>">
+        <div class="zm-summary">
         <div class="row-line"><span>Sous-total</span><span id="sum-subtotal"><?= format_prix($subtotal) ?></span></div>
         <div class="row-line text-success" id="sum-discount" style="<?= $discount > 0 ? '' : 'display:none;' ?>"><span>Réduction</span><span id="sum-discount-val">&minus;<?= format_prix($discount) ?></span></div>
-        <div class="row-line"><span>Livraison</span><span id="sum-shipping">—</span></div>
-        <div class="small text-secondary" id="shipping-carrier" style="display:none;"></div>
+        <div class="row-line" id="sum-shipping-row" style="<?= $initialQuote ? '' : 'display:none;' ?>"><span>Livraison <small class="text-secondary" id="sum-shipping-detail"></small></span><span id="sum-shipping"><?= format_prix($initialShippingPrice) ?></span></div>
         <div class="row-line total"><span>Total</span><span id="sum-total"><?= format_prix($total) ?></span></div>
+        <p class="small text-secondary mb-0" id="shipping-estimate-message" <?= $initialQuote ? 'hidden' : '' ?>><?= $initialQuote ? e(shipping_quote_is_free_for_postal_code($defaultPostalCode) ? 'Gratuit d’office — Livraison 0,00 €' : $initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
 
         <form method="post" action="<?= BASE_URL ?>/api/create_checkout.php" class="mt-4">
           <?= csrf_field() ?>
 
-          <label class="form-label">Nom complet</label>
-          <input type="text" name="full_name" class="form-control mb-3" required value="<?= e($customer['name'] ?? '') ?>">
-
-          <label class="form-label">Email</label>
-          <input type="email" name="email" class="form-control mb-3" required value="<?= e($customer['email'] ?? '') ?>">
-
-          <label class="form-label">Téléphone</label>
-          <input type="tel" name="phone" class="form-control mb-3" required value="<?= e($customer['phone'] ?? '') ?>">
-
-          <label class="form-label">Adresse de livraison</label>
-          <input type="text" name="address" class="form-control mb-3" required>
-
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <label class="form-label">Pays</label>
-              <input type="text" name="country" id="ship-country" class="form-control" required value="<?= e($customer['country'] ?? '') ?>">
-            </div>
-            <div class="col-6">
-              <label class="form-label">Ville</label>
-              <input type="text" name="city" id="ship-city" class="form-control" required>
-            </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input pickup-checkbox" type="checkbox" name="pickup" id="pickup" value="1">
+            <label class="form-check-label" for="pickup">Retrait en main propre</label>
+            <p class="form-text mt-1 mb-0">
+              Récupérez votre commande directement : aucune adresse de livraison n'est demandée,
+              les frais de livraison sont à 0,00 €. Le lieu et l'horaire vous sont communiqués sur la messagerie Instagram.
+            </p>
           </div>
 
-          <div class="row g-2 mb-2">
-            <div class="col-6">
-              <label class="form-label">État / Province <span class="text-secondary">(Optionnel)</span></label>
-              <input type="text" name="state" id="ship-state" class="form-control">
+          <!-- Sélection du type de livraison -->
+          <?php if (!empty($addresses)): ?>
+            <div class="mb-4" id="address-delivery-section">
+              <label class="form-label fw-bold mb-3">Adresse de livraison</label>
+              <!-- `.zm-choice-pair` : deux boutons radio côte à côte, ESPACÉS
+                   (et non collés comme le ferait `.btn-group`) et SANS
+                   bordure colorée — la sélection se lit au texte et au fond,
+                   pas à un contour orange qui tire l'œil. -->
+              <div class="zm-choice-pair" role="group" aria-label="Choix de l'adresse de livraison">
+                <input type="radio" class="btn-check" name="address_choice" id="use-saved" value="saved" checked>
+                <label class="zm-choice-btn" for="use-saved">
+                  <i class="bi bi-check-circle"></i>Adresse sauvegardée
+                </label>
+
+                <input type="radio" class="btn-check" name="address_choice" id="use-other" value="other">
+                <label class="zm-choice-btn" for="use-other">
+                  <i class="bi bi-pencil"></i>Autre adresse
+                </label>
+              </div>
+
+              <!-- Sélecteur d'adresse enregistrée ; le serveur recharge la
+                   ligne correspondante et vérifie qu'elle appartient au client. -->
+              <div id="saved-address-fields">
+                <label class="form-label" for="address_id">Adresse enregistrée</label>
+                <select class="form-select mb-3" name="address_id" id="address_id">
+                <?php foreach ($addresses as $index => $addr): ?>
+                  <option value="<?= (int) $addr['id'] ?>" <?= $index === 0 ? 'selected' : '' ?>><?= e($addr['label']) ?> — <?= e($addr['city']) ?>, <?= e($addr['country']) ?></option>
+                <?php endforeach; ?>
+                </select>
+                <?php foreach ($addresses as $addr): ?>
+                  <input type="hidden" class="address-data" data-id="<?= (int) $addr['id'] ?>"
+                       data-label="<?= e($addr['label']) ?>"
+                       data-full-name="<?= e($addr['full_name']) ?>"
+                       data-phone="<?= e($addr['phone']) ?>"
+                       data-address="<?= e($addr['address']) ?>"
+                       data-city="<?= e($addr['city']) ?>"
+                       data-postal="<?= e($addr['postal_code']) ?>"
+                       data-country="<?= e($addr['country']) ?>">
+              <?php endforeach; ?>
             </div>
-            <div class="col-6">
-              <label class="form-label">Quartier <span class="text-secondary">(optionnel)</span></label>
-              <input type="text" name="district" class="form-control">
-            </div>
+          <?php endif; ?>
+
+          <!-- Formulaire adresse : visible par défaut dès qu'il n'y a pas
+               d'adresse sauvegardée à proposer (visiteur non connecté, ou
+               compte sans adresse) — c'est le même formulaire que révèle le
+               bouton d'adresse alternative chez les clients équipés. -->
+          <div id="address-form" <?= empty($addresses) ? '' : 'style="display: none;"' ?>>
+            <label class="form-label">Nom complet du destinataire <span class="text-danger">*</span></label>
+            <input type="text" name="full_name" id="full-name-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['name'] ?? '') ?>">
+
+            <label class="form-label">Email <span class="text-danger">*</span></label>
+            <input type="email" name="email" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['email'] ?? '') ?>">
+
+            <label class="form-label">Téléphone <span class="text-danger">*</span></label>
+            <input type="tel" name="phone" id="phone-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['phone'] ?? '') ?>">
+
+            <!-- Champs de LIVRAISON uniquement. Enveloppés dans #delivery-fields
+                 pour pouvoir être masqués d'un clic quand « Retrait en main
+                 propre » est coché (voir .is-hidden dans style.css et
+                 updatePickupFieldRequirements() plus bas) : il n'y a pas
+                 d'adresse à donner quand on retire sa commande en boutique.
+                 Nom, email et téléphone restent visibles : la boutique a
+                 toujours besoin de ces coordonnées pour joindre le client. -->
+
+              <!-- Explication affichée à la place des champs masqués. Elle est
+                   en DEHORS de #delivery-fields, sinon elle disparaîtrait avec
+                   eux et le client ne comprendrait pas où sont passés ses
+                   champs.
+                   Pas d'attribut `hidden` ici : Bootstrap le déclare
+                   `display: none !important`, qui l'emporterait sur
+                   `.is-hidden` et rendrait le message impossible à afficher.
+                   C'est donc la classe qui pilote l'affichage dans les deux
+                   sens (voir updatePickupFieldRequirements plus bas). -->
+              <p class="small text-secondary mb-3 is-hidden" id="pickup-notice">
+                <i class="bi bi-bag-check me-1"></i>
+                Retrait en main propre sélectionné : aucune adresse n'est nécessaire.
+                Le lieu et l'horaire de retrait te seront communiqués sur la messagerie Instagram.
+              </p>
+
+              <div id="delivery-fields">
+                <label class="form-label">Adresse de livraison <span class="text-danger">*</span></label>
+                <input type="text" name="address" id="address-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?>>
+
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <label class="form-label">Pays <span class="text-danger">*</span></label>
+                    <select name="country" id="ship-country" class="form-select" required data-shipping-country>
+                      <option value="">Choisir un pays</option>
+                      <?php foreach ($supportedCountries as $supportedCountry): ?>
+                        <option value="<?= e($supportedCountry) ?>"><?= e($supportedCountry) ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label">Ville <span class="text-danger">*</span></label>
+                    <input type="text" name="city" id="ship-city" class="form-control" <?= empty($addresses) ? 'required' : '' ?>>
+                  </div>
+                </div>
+
+                <!-- Code postal : utilisé pour l'adresse de livraison. -->
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <label class="form-label" for="ship-postal">Code postal <span class="text-danger">*</span></label>
+                    <input type="text" name="postal_code" id="ship-postal" class="form-control" required>
+                  </div>
+                </div>
+              </div>
           </div>
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <label class="form-label" for="ship-postal">Code postal <span class="text-secondary" id="ship-postal-hint"><?= $freeShipping ? '(optionnel — livraison offerte)' : '(requis)' ?></span></label>
-              <input type="text" name="postal_code" id="ship-postal" class="form-control"<?= $freeShipping ? '' : ' required' ?>>
-            </div>
+
+          <!-- Mode de paiement choisi DANS le panier : il remplace l'ancien
+               bouton « Payer maintenant » qui redirigeait vers une page de
+               choix de modality (payment-method.php). -->
+          <div class="mb-4">
+            <label class="form-label fw-bold" for="payment_method">Mode de paiement</label>
+            <select name="payment_method" id="payment_method" class="form-select zm-payment-select" required>
+              <option value="">Choisis ton mode de paiement…</option>
+              <?php foreach (zm_payment_methods() as $slug => $method): ?>
+                <option value="<?= e($slug) ?>"<?= ($_SESSION['payment_method'] ?? '') === $slug ? ' selected' : '' ?>>
+                  <?= e($method['label']) ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+            <p class="small text-secondary mt-2 mb-0">
+              <i class="bi bi-info-circle"></i>
+              Ta commande est enregistrée dès que tu valides le récapitulatif, puis tu la finalises
+              avec nous sur la messagerie Instagram du site.
+            </p>
           </div>
-          <input type="hidden" name="shipping_fee_applied" id="shipping-fee-applied" value="">
-           <button type="button" id="checkout-btn" data-state="apply" class="btn btn-brand w-100 btn-lg" disabled>Appliquer les frais</button>
-           <p class="small text-secondary mt-2 mb-0 text-center" id="shipping-hint"></p>
-          <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Paiement sécurisé par Stripe. Aucun compte requis.</p>
+
+          <div id="checkout-actions" style="display: block !important; visibility: visible !important; opacity: 1 !important;">
+            <button type="submit" id="checkout-btn" class="btn btn-brand w-100 btn-lg" style="display: block !important; visibility: visible !important; opacity: 1 !important;">Passer commande</button>
+            <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Tu valides un récapitulatif avant l'envoi définitif de la commande.</p>
+          </div>
         </form>
+
+        <script>
+        function refreshShippingEstimate() {
+          const country = document.getElementById('ship-country')?.value || '';
+          const postalCode = document.getElementById('ship-postal')?.value || '';
+          const pickup = document.getElementById('pickup')?.checked || false;
+          const row = document.getElementById('sum-shipping-row');
+          const message = document.getElementById('shipping-estimate-message');
+          if (!row || !message) return;
+
+          row.style.display = 'none';
+          document.getElementById('sum-total').textContent = <?= json_encode(format_prix(max(0, $subtotal - $discount))) ?>;
+          if (!country && !pickup) {
+            message.textContent = 'Sélectionnez une destination pour calculer la livraison.';
+            return;
+          }
+
+          // Retrait en main propre : la livraison est annulée (0,00 €) et AUCUN
+          // devis n'est nécessaire — on n'appelle pas l'API (le pays peut être
+          // vide, les champs d'adresse étant facultatifs en retrait).
+          if (pickup) {
+            row.style.display = '';
+            document.getElementById('sum-shipping').textContent = '0,00 €';
+            document.getElementById('sum-total').textContent = <?= json_encode(format_prix(max(0, $subtotal - $discount))) ?>;
+            message.textContent = 'Retrait en main propre — 0,00 € (tu récupères ta commande au retrait)';
+            return;
+          }
+
+          message.textContent = 'Calcul de la livraison…';
+          const body = new URLSearchParams({
+            csrf_token: <?= json_encode(csrf_token()) ?>,
+            country,
+            postal_code: postalCode,
+            pickup: pickup ? '1' : '0'
+          });
+          fetch(<?= json_encode(BASE_URL . '/api/shipping_quote.php') ?>, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body,
+          })
+            .then(response => response.json())
+            .then(data => {
+              if (!data.ok) throw new Error(data.error || 'Calcul indisponible.');
+              document.getElementById('sum-shipping').textContent = data.formatted_price;
+              document.getElementById('sum-total').textContent = data.formatted_total;
+              row.style.display = '';
+              message.textContent = data.service + (data.gross_weight_kg ? ' — ' + data.gross_weight_kg.toFixed(3).replace('.', ',') + ' kg avec emballage' : '');
+            })
+            .catch(error => {
+              message.textContent = error.message;
+            });
+        }
+
+        // Google Places Autocomplete
+        function initAddressAutocomplete(inputId) {
+          const input = document.getElementById(inputId);
+          if (!input || typeof google === 'undefined') return;
+
+          const autocomplete = new google.maps.places.Autocomplete(input, {
+            types: ['geocode'],
+            language: 'fr'
+          });
+
+          autocomplete.addListener('place_changed', () => {
+            const place = autocomplete.getPlace();
+            if (!place.geometry) return;
+
+            let address = '', city = '', postalCode = '', country = '';
+
+            place.address_components?.forEach(component => {
+              const types = component.types;
+              if (types.includes('street_number')) {
+                address = component.long_name + ' ' + address;
+              } else if (types.includes('route')) {
+                address += component.long_name;
+              } else if (types.includes('postal_town') || types.includes('locality')) {
+                city = component.long_name;
+              } else if (types.includes('postal_code')) {
+                postalCode = component.long_name;
+              } else if (types.includes('country')) {
+                country = component.long_name;
+              }
+            });
+
+            document.getElementById('address-input').value = address.trim();
+            document.getElementById('ship-city').value = city;
+            document.getElementById('ship-postal').value = postalCode;
+            const countrySelect = document.getElementById('ship-country');
+            if ([...countrySelect.options].some(option => option.value === country)) {
+              countrySelect.value = country;
+              refreshShippingEstimate();
+            }
+          });
+        }
+
+        function fillAddressFromData(data) {
+          if (data) {
+            document.getElementById('full-name-input').value = data.dataset.fullName;
+            document.getElementById('phone-input').value = data.dataset.phone;
+            document.getElementById('address-input').value = data.dataset.address;
+            document.getElementById('ship-city').value = data.dataset.city;
+            document.getElementById('ship-postal').value = data.dataset.postal;
+            const select = document.getElementById('ship-country');
+            if ([...select.options].some(option => option.value === data.dataset.country)) {
+              select.value = data.dataset.country;
+            } else if (data.dataset.country) {
+              // Une adresse enregistrée peut contenir un alias pays reconnu par
+              // le serveur (USA, Etats-Unis, Germany...) sans option HTML dédiée.
+              const alias = new Option(data.dataset.country, data.dataset.country, true, true);
+              select.add(alias);
+            }
+          }
+        }
+
+        function clearAddressFields() {
+          document.getElementById('full-name-input').value = '';
+          document.getElementById('phone-input').value = '';
+          document.getElementById('address-input').value = '';
+          document.getElementById('ship-city').value = '';
+          document.getElementById('ship-postal').value = '';
+          document.getElementById('ship-country').value = '';
+          refreshShippingEstimate();
+        }
+
+        function disableAddressFields(disabled) {
+          document.querySelectorAll('#address-form input, #address-form select').forEach(field => {
+            field.disabled = disabled;
+            if (disabled) {
+              field.style.opacity = '0.6';
+              field.style.cursor = 'not-allowed';
+            } else {
+              field.style.opacity = '1';
+              field.style.cursor = 'auto';
+            }
+          });
+        }
+
+        // Gestion des deux options (attendre que le DOM soit chargé)
+        document.addEventListener('DOMContentLoaded', () => {
+        const useSavedBtn = document.getElementById('use-saved');
+        const useOtherBtn = document.getElementById('use-other');
+        const addressSelect = document.getElementById('address_id');
+        const savedAddressFields = document.getElementById('saved-address-fields');
+        const addressForm = document.getElementById('address-form');
+
+        function selectSavedAddress() {
+          const savedData = addressSelect
+            ? document.querySelector('.address-data[data-id="' + addressSelect.value + '"]')
+            : document.querySelector('.address-data');
+          if (savedData) {
+            fillAddressFromData(savedData);
+            refreshShippingEstimate();
+          }
+        }
+        addressSelect?.addEventListener('change', selectSavedAddress);
+
+        if (useSavedBtn && useOtherBtn) {
+          useSavedBtn.addEventListener('change', () => {
+            if (useSavedBtn.checked) {
+              if (savedAddressFields) savedAddressFields.style.display = 'block';
+              addressForm.style.display = 'none';
+              disableAddressFields(false);
+              selectSavedAddress();
+            }
+          });
+
+          useOtherBtn.addEventListener('change', () => {
+            if (useOtherBtn.checked) {
+              if (savedAddressFields) savedAddressFields.style.display = 'none';
+              addressForm.style.display = 'block';
+              disableAddressFields(false);
+              clearAddressFields();
+            }
+          });
+        }
+
+        // Initialiser l'autocomplete
+        if (document.getElementById('address-input')) {
+          initAddressAutocomplete('address-input');
+        }
+
+        /* Retrait en main propre : les champs de livraison disparaissent.
+
+           1. `required` retiré sur ces champs — sinon le navigateur
+              bloquerait l'envoi sur un champ invisible, avec un message
+              « Veuillez remplir ce champ » qui pointe dans le vide ;
+           2. le bloc #delivery-fields (adresse, pays, ville, code postal)
+              est masqué : inutile de demander une adresse pour un retrait
+              en boutique ;
+           3. un message d'explication prend sa place, pour que la disparition
+              des champs soit comprise et non subie.
+
+           On ne touche PAS à #address-form ni à #address-delivery-section :
+           ils contiennent le nom, l'email et le téléphone, que la boutique
+           doit toujours avoir pour joindre le client, et le sélecteur
+           d'adresse enregistrée qui reste un raccourci utile si le client
+           décoche « Retrait ».
+
+           Les valeurs saisies ne sont jamais effacées : au décochage, tout
+           est encore là, et le serveur reçoit un formulaire cohérent dans
+           les deux cas. */
+        function updatePickupFieldRequirements() {
+          const pickup = document.getElementById('pickup')?.checked || false;
+          ['address-input', 'ship-city', 'ship-postal', 'ship-country'].forEach(id => {
+            const field = document.getElementById(id);
+            if (field) field.required = !pickup;
+          });
+
+          const deliveryFields = document.getElementById('delivery-fields');
+          if (deliveryFields) deliveryFields.classList.toggle('is-hidden', pickup);
+
+          const pickupNotice = document.getElementById('pickup-notice');
+          if (pickupNotice) pickupNotice.classList.toggle('is-hidden', !pickup);
+        }
+
+        document.getElementById('ship-country')?.addEventListener('change', refreshShippingEstimate);
+        document.getElementById('ship-postal')?.addEventListener('input', refreshShippingEstimate);
+
+        document.getElementById('pickup')?.addEventListener('change', () => {
+          // L'adresse de l'entrepôt n'est plus affichée au client : on se
+          // contente de rendre les champs d'adresse facultatifs et de
+          // recalculer la livraison (0,00 € en retrait).
+          updatePickupFieldRequirements();
+          refreshShippingEstimate();
+        });
+        updatePickupFieldRequirements();
+
+        // Pré-remplir l'adresse du client connecté au chargement
+        const savedData = document.querySelector('.address-data');
+        if (savedData) {
+          fillAddressFromData(savedData);
+          refreshShippingEstimate();
+        }
+        });
+        </script>
       </div>
     </div>
   </div>

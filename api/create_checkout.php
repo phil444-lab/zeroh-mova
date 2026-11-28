@@ -1,10 +1,20 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/paiement.php';
 require_once __DIR__ . '/../includes/stripe.php';
-require_once __DIR__ . '/../includes/shipping.php';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify($_POST['csrf_token'] ?? null)) {
-    redirect(BASE_URL . '/panier.php');
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    die('❌ Méthode non autorisée (attendu POST)');
+}
+
+$csrf_from_post = $_POST['csrf_token'] ?? null;
+$csrf_from_session = $_SESSION['csrf_token'] ?? null;
+
+if (!csrf_verify($csrf_from_post)) {
+    die('<h1 style="color:red;">❌ TOKEN CSRF INVALIDE</h1>' .
+        '<p>POST: ' . ($csrf_from_post ? substr($csrf_from_post, 0, 10) . '...' : 'ABSENT') . '</p>' .
+        '<p>SESSION: ' . ($csrf_from_session ? substr($csrf_from_session, 0, 10) . '...' : 'ABSENT') . '</p>' .
+        '<p><a href="' . BASE_URL . '/panier.php">Retour au panier</a></p>');
 }
 
 $lines = cart_lines();
@@ -12,151 +22,112 @@ if (empty($lines)) {
     redirect(BASE_URL . '/panier.php');
 }
 
-$fullName = trim($_POST['full_name'] ?? '');
-$email = trim($_POST['email'] ?? '');
-$phone = trim($_POST['phone'] ?? '');
-$address = trim($_POST['address'] ?? '');
-$district = trim($_POST['district'] ?? '');   // quartier (optionnel)
-$city = trim($_POST['city'] ?? '');
-$postalCode = trim($_POST['postal_code'] ?? ''); // requis sauf livraison offerte (voir ligne ~41)
-$country = trim($_POST['country'] ?? '');
+// Mode de paiement choisi dans le formulaire du panier. Validé côté serveur :
+// le navigateur n'a jamais le droit d'imposer un libellé arbitraire.
+$paymentMethod = trim($_POST['payment_method'] ?? '');
+if (!zm_payment_method_is_valid($paymentMethod)) {
+    $_SESSION['checkout_error'] = 'Merci de choisir un mode de paiement pour ta commande.';
+    unset($_SESSION['payment_method']);
+    redirect(BASE_URL . '/panier.php');
+}
+// Mémorisé pour pré-sélectionner le select si le client revient au panier.
+$_SESSION['payment_method'] = $paymentMethod;
 
-if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$phone || !$address || !$city || !$country) {
-    $_SESSION['checkout_error'] = 'Merci de remplir toutes les informations de livraison (pays et ville requis).';
+$customerId = is_customer_logged_in() ? (int) $_SESSION['customer_id'] : null;
+$addressChoice = ($_POST['address_choice'] ?? 'other') === 'saved' ? 'saved' : 'other';
+
+if ($customerId !== null && $addressChoice === 'saved') {
+    $addressStmt = db()->prepare('SELECT * FROM customer_addresses WHERE id = :id AND customer_id = :customer_id');
+    $addressStmt->execute(['id' => (int) ($_POST['address_id'] ?? 0), 'customer_id' => $customerId]);
+    $savedAddress = $addressStmt->fetch();
+    if (!$savedAddress) {
+        $_SESSION['checkout_error'] = 'Adresse enregistrée introuvable. Merci de renseigner une nouvelle adresse.';
+        redirect(BASE_URL . '/panier.php');
+    }
+
+    $fullName = trim($savedAddress['full_name']);
+    $email = trim(current_customer()['email'] ?? '');
+    $phone = trim($savedAddress['phone']);
+    $address = trim($savedAddress['address']);
+    $district = trim($savedAddress['district'] ?? '');
+    $city = trim($savedAddress['city']);
+    $postalCode = trim($savedAddress['postal_code']);
+    $country = trim($savedAddress['country']);
+} else {
+    $fullName = trim($_POST['full_name'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
+    $address = trim($_POST['address'] ?? '');
+    $district = trim($_POST['district'] ?? '');
+    $city = trim($_POST['city'] ?? '');
+    $postalCode = trim($_POST['postal_code'] ?? '');
+    $country = trim($_POST['country'] ?? '');
+}
+
+$pickup = !empty($_POST['pickup']);
+
+// Le retrait n'exige AUCUNE information de livraison de la part du client : il
+// vient récupérer sa commande lui-même, et le récapitulatif n'affiche donc
+// AUCUNE adresse (il montre « Retrait en main propre » via orders.pickup). Le
+// lieu de retrait lui est communiqué sur la messagerie Instagram : il n'y a
+// donc aucune adresse d'entrepôt à rattacher à la commande.
+if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$phone || (!$pickup && (!$address || !$city || !$postalCode || !$country))) {
+    $_SESSION['checkout_error'] = 'Merci de compléter les informations nécessaires à votre commande.';
+    redirect(BASE_URL . '/panier.php');
+}
+
+// En retrait, on neutralise l'adresse : les colonnes restent NOT NULL en base,
+// elles portent un libellé interne. Aucune adresse de livraison (ni celle du
+// client, ni celle de la boutique) n'est enregistrée ni affichée.
+if ($pickup) {
+    $address = 'Retrait en main propre';
+    $district = '';
+    $city = 'Retrait en main propre';
+    $postalCode = '';
+    $country = 'Retrait en main propre';
+}
+
+$shippingQuote = $pickup ? null : cart_shipping_quote($country);
+$freeShipping = $pickup || shipping_quote_is_free_for_postal_code($postalCode);
+if (!$shippingQuote && !$freeShipping) {
+    $zone = shipping_zone_for_country($country);
+    $_SESSION['checkout_error'] = $zone
+        ? 'Aucun tarif automatique ne couvre ce colis pour cette destination. Contacte-nous pour un devis.'
+        : 'Ce pays n’est pas encore desservi. Contacte-nous pour vérifier la livraison.';
     redirect(BASE_URL . '/panier.php');
 }
 
 $subtotal = cart_subtotal();
 $discount = cart_discount($subtotal);
-// Livraison : 100 % temps réel EasyShip — aucun forfait fixe, ni ici ni en
-// repli. La livraison offerte (net >= seuil des Réglages, frais = 0 €) est
-// l'unique cas sans appel API. Le montant est calculé ci-dessous par l'API
-// et ajouté au total payé via Stripe.
 $net = max(0, $subtotal - $discount);
-$freeShipping = is_free_shipping($net);
-$shipping = 0.0;
-$total = $net;
+$shipping = $freeShipping ? 0.0 : (float) $shippingQuote['price'];
+$total = $net + $shipping;
 $couponCode = $_SESSION['coupon']['code'] ?? null;
-
-// Code postal requis UNIQUEMENT si la livraison n'est pas offerte (il sert
-// au calcul des frais temps réel). En cas de livraison offerte, il est
-// optionnel — le client peut payer directement (champ hidden = "free").
-if (!$freeShipping && $postalCode === '') {
-    $_SESSION['checkout_error'] = 'Code postal requis pour calculer les frais de livraison.';
-    redirect(BASE_URL . '/panier.php');
-}
-
-// Garde-fou : sans frais appliqués (champ hidden vide), on refuse le
-// paiement — sauf livraison offerte. Le montant affiché n'est jamais
-// réutilisé : le backend recalcule le tarif ci-dessous.
-$applied = trim($_POST['shipping_fee_applied'] ?? '');
-if (!$freeShipping && $applied === '') {
-    $_SESSION['checkout_error'] = 'Clique sur « Appliquer les frais » pour calculer la livraison.';
-    redirect(BASE_URL . '/panier.php');
-}
-
-if ($freeShipping) {
-    // Livraison offerte : AUCUN appel API, frais = 0 €, on peut payer
-    // directement (les informations réduites suffisent).
-    $esCarrier = null;
-    $esService = null;
-    $esRateId  = null;
-    $esCurrency = null;
-    $countryIso = pays_vers_iso2($country);
-} else {
-
-// ---------------------------------------------------------------------
-// Tarif de livraison temps réel EasyShip (multi-transporteurs) : le tarif
-// le moins cher remplace le forfait. Ici on n'est PAS en livraison offerte
-// (sinon on serait dans la branche if ci-dessus) : l'appel API est donc
-// l'unique source de vérité — jamais de forfait de repli.
-// ---------------------------------------------------------------------
-$esCarrier = null;
-$esService = null;
-$esRateId  = null;
-$esCurrency = null;
-require_once __DIR__ . '/../includes/easyship.php';
-
-// Pays de destination : conversion robuste en code ISO-2. Un pays inconnu
-// (ou pseudo-code) ne doit JAMAIS retomber sur la France - blocage clair
-// au lieu d'un tarif domestique errone facture au client (ex. Benin).
-$countryIso = pays_vers_iso2($country);
-if ($countryIso === '') {
-    $_SESSION['checkout_error'] = 'Pays non reconnu (« ' . $country . ' »). Utilise son nom (ex. Bénin) ou un code à 2 lettres (ex. BJ).';
-    redirect(BASE_URL . '/panier.php');
-}
-
-if (!shipping_is_available() || !easyship_origin_is_configured()) {
-    error_log('[ZEROH MOVA][SHIP] EasyShip non configure au paiement.');
-    $_SESSION['checkout_error'] = 'Livraison indisponible pour le moment. Reessaie dans quelques instants.';
-    redirect(BASE_URL . '/panier.php');
-}
-$defaultWeight = defined('EASYSHIP_DEFAULT_WEIGHT_KG') ? (float) EASYSHIP_DEFAULT_WEIGHT_KG : 0.3;
-$parcelDims = defined('EASYSHIP_PARCEL_DIMS')
-    ? EASYSHIP_PARCEL_DIMS
-    : ['length' => 30, 'width' => 22, 'height' => 4];
-$esItems = [];
-foreach ($lines as $line) {
-    $esItems[] = [
-        'name' => $line['name'] . ' — ' . $line['size'],
-        'weight_kg' => $defaultWeight * max(1, (int) $line['qty']),
-        'value' => $line['subtotal'],
-    ];
-}
-$esShipTo = [
-    'name'          => $fullName,
-    'phone'         => $phone,
-    'address_line1' => $address . ($district !== '' ? ' (' . $district . ')' : ''),
-    'city'          => $city,
-    'state'         => trim($_POST['state'] ?? ''),
-    'postal_code'   => $postalCode,
-    'country_code'  => $countryIso,
-];
-try {
-    $all = shipping_get_all_rates($esShipTo, $esItems, $parcelDims);
-    $esCheapest = shipping_cheapest($all);
-    if ($esCheapest === null) {
-        $_SESSION['checkout_error'] = 'Aucun transporteur pour cette destination. Verifie le pays, la ville et le code postal.';
-        redirect(BASE_URL . '/panier.php');
-    }
-    $shipping = (float) $esCheapest['amount'];
-    $esCarrier = $esCheapest['courier_name'] ?: null;
-    $esService = ($esCheapest['service_name'] ?? '') ?: null;
-    $esRateId = $esCheapest['courier_id'] ?: null;
-    $esCurrency = $esCheapest['currency'] ?: 'EUR';
-    $total = $net + $shipping;
-} catch (Throwable $ex) {
-    error_log('[ZEROH MOVA][SHIP] Tarif indisponible au paiement : ' . $ex->getMessage());
-    $_SESSION['checkout_error'] = 'Frais de livraison indisponibles pour cette adresse : verifie le pays, la ville et le code postal.';
-    redirect(BASE_URL . '/panier.php');
-}
-
-} // fin else (livraison non offerte)
-
 $pdo = db();
 $orderNumber = generer_numero_commande();
-$customerId = is_customer_logged_in() ? $_SESSION['customer_id'] : null;
-
-// Colonnes transporteur (database/migration_shipping.sql). Si la base ne les
-// contient pas encore, on insère la commande SANS ces infos : la vente ne doit
-// jamais être bloquée par une migration manquante.
-static $ordersHaveShippingCols = null;
-if ($ordersHaveShippingCols === null) {
-    try {
-        $stmt = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = " . $pdo->quote(DB_NAME) . "
-              AND TABLE_NAME = 'orders'
-              AND COLUMN_NAME IN ('shipping_carrier','shipping_service','shipping_rate_id','shipping_currency')");
-        $ordersHaveShippingCols = (int) $stmt->fetchColumn() === 4;
-    } catch (Throwable $e) {
-        $ordersHaveShippingCols = false;
-    }
-}
 
 $pdo->beginTransaction();
 try {
-    $cols = 'order_number, customer_id, email, full_name, phone, address, district, city, postal_code, country, coupon_code, subtotal, shipping_fee, discount_amount, total, status, payment_status';
-    $ph   = ':order_number, :customer_id, :email, :full_name, :phone, :address, :district, :city, :postal_code, :country, :coupon_code, :subtotal, :shipping_fee, :discount_amount, :total, "pending_payment", "pending"';
+    // Colonnes ajoutées après la création initiale du tunnel : leur absence
+    // (migration non appliquée) ne doit pas faire échouer la commande.
+    $optionalColumns = [];
+    foreach (['payment_method' => 'payment_method', 'pickup' => 'pickup'] as $colonne => $param) {
+        $presente = (bool) $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'orders'
+                AND column_name = '$colonne'"
+        )->fetchColumn();
+        if ($presente) {
+            $optionalColumns[$colonne] = $param;
+        }
+    }
+
+    $cols = 'order_number, customer_id, email, full_name, phone, address, district, city, postal_code, country, coupon_code, subtotal, shipping_fee, shipping_carrier, shipping_service, shipping_rate_id, shipping_currency, discount_amount, total, status, payment_status';
+    $ph   = ':order_number, :customer_id, :email, :full_name, :phone, :address, :district, :city, :postal_code, :country, :coupon_code, :subtotal, :shipping_fee, :shipping_carrier, :shipping_service, :shipping_rate_id, :shipping_currency, :discount_amount, :total, "pending_payment", "pending"';
+    foreach ($optionalColumns as $param) {
+        $cols .= ', ' . $param;
+        $ph   .= ', :' . $param;
+    }
     $params = [
         'order_number' => $orderNumber,
         'customer_id' => $customerId,
@@ -172,26 +143,36 @@ try {
         'coupon_code' => $couponCode,
         'subtotal' => $subtotal,
         'shipping_fee' => $shipping,
+        'shipping_carrier' => $pickup ? 'Retrait en main propre' : ($freeShipping ? 'Gratuit d’office' : $shippingQuote['carrier']),
+        'shipping_service' => $pickup ? 'Retrait en main propre' : ($freeShipping ? 'Livraison 0,00 €' : $shippingQuote['service']),
+        'shipping_rate_id' => $freeShipping ? null : (string) $shippingQuote['rate_id'],
+        'shipping_currency' => $freeShipping ? 'EUR' : $shippingQuote['currency'],
         'discount_amount' => $discount,
         'total' => $total,
     ];
-    if ($ordersHaveShippingCols) {
-        // Tarif temps reel EasyShip retenu pour cette commande.
-        $cols .= ', shipping_carrier, shipping_service, shipping_rate_id, shipping_currency';
-        $ph   .= ', :shipping_carrier, :shipping_service, :shipping_rate_id, :shipping_currency';
-        $params['shipping_carrier']  = $esCarrier;
-        $params['shipping_service']  = $esService;
-        $params['shipping_rate_id']  = $esRateId;
-        $params['shipping_currency'] = $esCurrency;
+    if (isset($optionalColumns['payment_method'])) {
+        $params['payment_method'] = $paymentMethod;
+    }
+    if (isset($optionalColumns['pickup'])) {
+        $params['pickup'] = $pickup ? 1 : 0;
     }
 
     $stmt = $pdo->prepare("INSERT INTO orders ($cols) VALUES ($ph)");
     $stmt->execute($params);
     $orderId = (int) $pdo->lastInsertId();
 
-    $itemStmt = $pdo->prepare('INSERT INTO order_items (order_id, product_id, product_name, size, unit_price, quantity, subtotal)
-        VALUES (:order_id, :product_id, :product_name, :size, :unit_price, :quantity, :subtotal)');
+    $itemStmt = $pdo->prepare('INSERT INTO order_items (order_id, product_id, product_name, size, unit_price, quantity, subtotal, color_mode, color_value, color_angle, personnalisation_noms)
+        VALUES (:order_id, :product_id, :product_name, :size, :unit_price, :quantity, :subtotal, :color_mode, :color_value, :color_angle, :personnalisation_noms)');
     foreach ($lines as $line) {
+        // Noms de personnalisation : acceptés même si le nombre ne correspond pas
+        // exactement à la quantité (stockés tels quels).
+        $product = get_product_by_id($line['product_id']);
+        if ($product && zm_produit_requiert_noms($product)) {
+            $noms = zm_get_personnalisation_noms($line);
+            $nomsJson = json_encode(array_values($noms), JSON_UNESCAPED_UNICODE);
+        } else {
+            $nomsJson = null;
+        }
         $itemStmt->execute([
             'order_id' => $orderId,
             'product_id' => $line['product_id'],
@@ -200,6 +181,10 @@ try {
             'unit_price' => $line['price'],
             'quantity' => $line['qty'],
             'subtotal' => $line['subtotal'],
+            'color_mode' => $line['color_mode'] ?? null,
+            'color_value' => $line['color_value'] ?? null,
+            'color_angle' => $line['color_angle'] ?? null,
+            'personnalisation_noms' => $nomsJson,
         ]);
     }
 
@@ -213,44 +198,16 @@ try {
     redirect(BASE_URL . '/panier.php');
 }
 
-$stripeLines = [];
-foreach ($lines as $line) {
-    $stripeLines[] = [
-        'name' => $line['name'] . ' — Taille ' . $line['size'],
-        'unit_price' => $line['price'],
-        'quantity' => $line['qty'],
-    ];
-}
-if ($shipping > 0) {
-    $stripeLines[] = ['name' => 'Livraison', 'unit_price' => $shipping, 'quantity' => 1];
-}
+// Mémorise la commande en attente de validation : si le client revient sur
+// le panier sans avoir validé le récapitulatif, la commande fantôme est
+// supprimée (voir panier.php) et il retrouve son panier intact.
+$_SESSION['pending_order'] = $orderNumber;
+// Mémorise aussi le numéro dans une clé dédiée au récapitulatif : c'est
+// elle qui autorise la validation (empêche de valider la commande d'autrui
+// en devinant un numéro, qui est court et devinable).
+$_SESSION['recap_order'] = $orderNumber;
 
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
-$origin = $protocol . $_SERVER['HTTP_HOST'] . BASE_URL;
-
-try {
-    $session = stripe_create_checkout_session(
-        $stripeLines,
-        $origin . '/confirmation.php?session_id={CHECKOUT_SESSION_ID}&order=' . urlencode($orderNumber),
-        $origin . '/panier.php',
-        $email,
-        $discount
-    );
-
-    $update = $pdo->prepare('UPDATE orders SET stripe_session_id = :sid WHERE id = :id');
-    $update->execute(['sid' => $session['id'], 'id' => $orderId]);
-
-    // Mémorise la commande en attente de paiement : si le client revient sur
-    // le panier après avoir payé sans passer par la page Confirmation, le
-    // panier sera vidé à ce moment-là (voir panier.php).
-    $_SESSION['pending_order'] = $orderNumber;
-
-    // IMPORTANT : le panier n'est PAS vidé ici. Le client peut revenir de
-    // Stripe sans avoir payé (« Retour ») — dans ce cas il doit retrouver son
-    // panier intact. Le panier n'est vidé qu'à la confirmation effective du
-    // paiement (confirmation.php ou panier.php si la commande est payée).
-    redirect($session['url']);
-} catch (StripeException $e) {
-    $_SESSION['checkout_error'] = 'Paiement momentanément indisponible : ' . $e->getMessage();
-    redirect(BASE_URL . '/panier.php');
-}
+// IMPORTANT : le panier n'est PAS vidé ici. Le client peut revenir sans
+// avoir validé — il doit alors retrouver son panier intact. Le panier n'est
+// vidé qu'à la validation de la commande (api/confirm_order.php).
+redirect(BASE_URL . '/commande-recap.php?order=' . urlencode($orderNumber));

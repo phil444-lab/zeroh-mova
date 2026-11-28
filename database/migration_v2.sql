@@ -1,5 +1,6 @@
 -- Migration v2 — ZEROH MOVA
 -- Ajoute : fournisseurs, achats, partenaires, dépenses, codes promo, coût produit, seuil stock bas
+-- @check: SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('suppliers','purchase_orders','partners','expenses','coupons')) = 5 AS applied
 USE zeroh_mova_db;
 
 CREATE TABLE IF NOT EXISTS suppliers (

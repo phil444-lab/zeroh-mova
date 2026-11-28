@@ -17,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $admin = $stmt->fetch();
 
     if ($admin && password_verify($password, $admin['password_hash'])) {
+        zm_login_session_regenerate();
         $_SESSION['admin_id'] = (int) $admin['id'];
         redirect(BASE_URL . '/admin/index.php');
     } else {
@@ -30,7 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= e($titre_page) ?></title>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<!-- Meme chargement que le reste de l'admin : polices locales + preload,
+     donc aucun repeint de la police au premier rendu. -->
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/Inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/BebasNeue-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/fonts/fonts-admin.css?v=1">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/admin.css">
@@ -43,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
       <h1 style="font-family:'Bebas Neue',sans-serif; letter-spacing:3px;" class="h3 mb-0">ZEROH MOVA</h1>
       <p class="text-secondary small text-uppercase" style="letter-spacing:1px;">Espace admin</p>
     </div>
-    <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
+    <?php if ($error): $toasts[] = ['message' => e($error), 'variant' => 'danger', 'delay' => 6000]; endif; ?>
     <form method="post">
       <?= csrf_field() ?>
       <label class="form-label">Identifiant</label>
@@ -54,5 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     </form>
   </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<?php require __DIR__ . '/includes/toasts.php'; ?>
 </body>
 </html>

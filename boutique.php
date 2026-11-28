@@ -1,46 +1,131 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
 $titre_page = 'Boutique — ' . SITE_NOM;
-$products = get_products();
+
+$categorySlug = trim((string) ($_GET['categorie'] ?? ''));
+
+// Catégories pour les boutons-filtres de la boutique (tolérant si la table n'existe pas encore)
+try { $boutique_categories = get_categories(); } catch (Throwable $e) { $boutique_categories = []; }
+
+// Catégorie affichée : celle de l'URL, sinon « Hommes » par défaut (repli : 1re catégorie, sinon tout afficher).
+$currentCategory = $categorySlug !== '' ? get_category_by_slug($categorySlug) : null;
+if (!$currentCategory) {
+    $currentCategory = get_category_by_slug('hommes') ?? ($boutique_categories[0] ?? null);
+}
+
+// Bande défilante précommande : affichée uniquement pour la catégorie « I FEEL THE ZEROH ».
+$showPreorderBanner = ($currentCategory['slug'] ?? '') === 'i-feel-the-zeroh';
+
+$products = get_products(true, $currentCategory['id'] ?? null); // tri : prix croissant
+
+// Pré-chargement en une seule requête de toutes les images et tailles des produits
+// (évite les requêtes N+1 dans la boucle ci-dessous).
+$productIds = array_map(fn($p) => (int) $p['id'], $products);
+$allImages = [];
+$allSizes = [];
+if (!empty($productIds)) {
+    $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+    $pdo = db();
+    $stmt = $pdo->prepare("SELECT * FROM product_images WHERE product_id IN ($placeholders) ORDER BY sort_order ASC");
+    $stmt->execute($productIds);
+    foreach ($stmt->fetchAll() as $img) {
+        $allImages[$img['product_id']][] = $img;
+    }
+    $stmt = $pdo->prepare("SELECT * FROM product_sizes WHERE product_id IN ($placeholders) ORDER BY FIELD(size,'XS','S','M','L','XL')");
+    $stmt->execute($productIds);
+    foreach ($stmt->fetchAll() as $s) {
+        $allSizes[$s['product_id']][] = $s;
+    }
+}
+
 require __DIR__ . '/includes/site-header.php';
 ?>
 
+<?php if ($showPreorderBanner): ?>
+  <div class="zm-preorder-marquee">
+    <div class="zm-marquee-track">
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+    </div>
+  </div>
+<?php endif; ?>
+
 <section class="zm-section" style="padding-top:60px;">
   <div class="container">
-    <p class="zm-breadcrumb">
-      <a href="<?= BASE_URL ?>/index.php">Accueil</a>
-      <span class="sep">/</span>
-      <span class="current">Boutique</span>
-    </p>
-    <h1 class="zm-section-title" data-aos="fade-up">La boutique</h1>
-    <div class="row g-4">
+    <?php if ($boutique_categories): ?>
+      <div class="zm-cat-filters" data-aos="fade-up">
+        <?php foreach ($boutique_categories as $cat): ?>
+          <a class="zm-cat-filter<?= ((int) ($currentCategory['id'] ?? 0)) === (int) $cat['id'] ? ' active' : '' ?>" href="<?= BASE_URL ?>/boutique.php?categorie=<?= urlencode($cat['slug']) ?>"><?= e($cat['name']) ?></a>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+
+    <?php if (empty($products)): ?>
+      <p class="text-center text-secondary">Aucun produit<?= $currentCategory ? ' dans cette catégorie' : '' ?> pour le moment.</p>
+    <?php endif; ?>
+
+    <div class="row g-5 justify-content-center">
       <?php foreach ($products as $i => $product): ?>
         <?php
-          $images = get_product_images($product['id']);
-          $sizes = get_product_sizes($product['id']);
+          $images = $allImages[(int) $product['id']] ?? [];
+          $sizes = $allSizes[(int) $product['id']] ?? [];
           $img = $images[0]['path'] ?? null;
           $imgAlt = $images[1]['path'] ?? null;
         ?>
-        <div class="col-sm-6 col-lg-3" data-aos="fade-up" data-aos-delay="<?= $i * 50 ?>">
+        <div class="col-12 col-sm-6 col-lg-4 col-xl-4" data-aos="fade-up">
           <div class="zm-card" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
             <a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="zm-thumb">
               <?php if ($img): ?>
-                <img class="thumb-main" src="<?= BASE_URL . '/' . e($img) ?>" alt="<?= e($product['name']) ?>">
+                <img class="thumb-main" src="<?= e(image_url($img)) ?>"
+                     srcset="<?= e(image_url($img)) ?> 400w, <?= e(image_url($img)) ?> 800w"
+                     sizes="(max-width: 576px) 100vw, 33vw"
+                     alt="<?= e($product['name']) ?>" width="400" height="400"
+                     <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?> decoding="async">
               <?php endif; ?>
-              <?php if ($imgAlt): ?>
-                <img class="thumb-alt" src="<?= BASE_URL . '/' . e($imgAlt) ?>" alt="<?= e($product['name']) ?>">
+              <?php if ($img): ?>
+                <!-- Au survol : si l'article n'a qu'une seule image, on la réaffiche
+                     (évite le fond noir quand il n'y a pas de deuxième photo). -->
+                <img class="thumb-alt" src="<?= e(image_url($imgAlt ?? $img)) ?>"
+                     srcset="<?= e(image_url($imgAlt ?? $img)) ?> 400w, <?= e(image_url($imgAlt ?? $img)) ?> 800w"
+                     sizes="(max-width: 576px) 100vw, 33vw"
+                     alt="<?= e($product['name']) ?>" width="400" height="400"
+                     loading="lazy" decoding="async">
               <?php endif; ?>
             </a>
             <div class="card-body">
-              <h3 class="h6 mb-1"><a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="text-white text-decoration-none"><?= e($product['name']) ?></a></h3>
-              <p class="small text-secondary mb-1"><?= e($product['description']) ?></p>
+              <h3 class="zm-card-title"><a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="text-white text-decoration-none"><?= e($product['name']) ?></a></h3>
+              <p class="zm-card-desc"><?= e($product['description']) ?></p>
               <span class="zm-price"><?= format_prix((float) $product['price']) ?></span>
+              <?php
+              $isSleeve = str_contains((string)($product['slug'] ?? ''), 'sleeve');
+              $slugLower = strtolower((string)($product['slug'] ?? ''));
+              $nameLower = strtolower((string)($product['name'] ?? ''));
+              if (str_contains($slugLower, 'black') || str_contains($nameLower, 'noir')) {
+                  $productColor = 'black';
+              } elseif (str_contains($slugLower, 'red') || str_contains($nameLower, 'rouge')) {
+                  $productColor = 'red';
+              } elseif (str_contains($slugLower, 'pink') || str_contains($nameLower, 'rose')) {
+                  $productColor = 'pink';
+              } else {
+                  $productColor = 'other';
+              }
+              $lateDecemberSizes = [];
+              if ($isSleeve) {
+                  switch ($productColor) {
+                      case 'black': $lateDecemberSizes = ['S', 'L', 'M']; break;
+                      case 'red':   $lateDecemberSizes = ['S', 'M']; break;
+                      case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
+                  }
+              }
+              ?>
               <div class="size-row">
                 <?php foreach ($sizes as $s): ?>
-                  <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
+                  <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $isSleeve ? 'data-long-sleeve="1"' : '' ?> <?= in_array($s['size'], $lateDecemberSizes) ? 'data-late-december="1"' : '' ?> <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
                 <?php endforeach; ?>
               </div>
-              <button type="button" class="btn btn-brand btn-sm w-100" data-add-btn disabled>Ajouter au panier</button>
+              <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn disabled>Ajouter au panier</button>
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/shipping.php';
 
 // ---------------------------------------------------------------------
 // Affichage / formatage
@@ -15,6 +16,22 @@ function e(?string $valeur): string
     return htmlspecialchars($valeur ?? '', ENT_QUOTES, 'UTF-8');
 }
 
+/**
+ * Construit l'URL d'une image produit.
+ *
+ * Si le chemin stocké en base est déjà une URL absolue (Cloudinary, ex.
+ * https://res.cloudinary.com/...), on le retourne tel quel. Sinon on préfixe
+ * BASE_URL pour obtenir une URL locale (assets/images/products/...).
+ */
+function image_url(string $path): string
+{
+    if ($path === '' || preg_match('#^https?://#i', $path)) {
+        return $path;
+    }
+    $base = rtrim((string) BASE_URL, '/');
+    return $base !== '' ? $base . '/' . ltrim($path, '/') : '/' . ltrim($path, '/');
+}
+
 function slugify(string $texte): string
 {
     $texte = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $texte);
@@ -27,6 +44,44 @@ function redirect(string $url): never
 {
     header('Location: ' . $url);
     exit;
+}
+
+/**
+ * Régénère l'identifiant de session au moment d'un changement de privilège
+ * (connexion client, connexion admin, inscription).
+ *
+ * Sans cela, un attaquant qui fixe à l'avance un identifiant de session
+ * (« session fixation ») pourrait réutiliser cet identifiant APRÈS la
+ * connexion de la victime et se retrouverait connecté à son compte.
+ *
+ * `true` = l'ancienne session est supprimée. Le panier et le jeton CSRF ne
+ * survivent donc pas : on les reporte explicitement pour que le client ne
+ * perde pas son panier en se connectant.
+ *
+ * À appeler EXCLUSIVEMENT sur un changement de privilège : régénérer l'ID en
+ * cours de navigation invaliderait le panier de l'utilisateur.
+ */
+function zm_login_session_regenerate(): void
+{
+    // Clés qui doivent survivre au changement d'identifiant de session.
+    // 'cart' : le client ne doit pas perdre son panier en se connectant.
+    // 'csrf_token' : le formulaire qui vient d'être envoyé (et ses jetons
+    //   déjà rendus) restent valides juste après la redirection.
+    // 'register_warning' : message affiché après la redirection d'inscription.
+    $aConserver = ['cart', 'csrf_token', 'register_warning'];
+
+    $reporte = [];
+    foreach ($aConserver as $cle) {
+        if (array_key_exists($cle, $_SESSION)) {
+            $reporte[$cle] = $_SESSION[$cle];
+        }
+    }
+
+    session_regenerate_id(true);
+
+    foreach ($reporte as $cle => $valeur) {
+        $_SESSION[$cle] = $valeur;
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -51,11 +106,22 @@ function csrf_verify(?string $token): bool
     return !empty($token) && !empty($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token);
 }
 
-// ---------------------------------------------------------------------
-// Paramètres (table settings)
-// ---------------------------------------------------------------------
+/**
+ * Paramètres (table settings)
+ *
+ * Toute la table est lue en UNE seule requête puis conservée pour la durée du
+ * script : get_setting() est appelé très souvent (nom de la boutique dans le
+ * <head>, le pied de page, chaque e-mail, chaque commande…) et, sans ce cache,
+ * chaque appel ferait un aller-retour MySQL.
+ *
+ * Le cache est réellement PARTAGÉ entre get_setting() et set_setting() : un
+ * `static` déclaré dans chaque fonction serait propre à chacune, donc
+ * l'écriture ne verrait jamais la lecture. On passe donc par une fonction qui
+ * renvoie le tableau PAR RÉFÉRENCE — c'est ce qui rend le cache commun.
+ */
 
-function get_setting(string $cle, string $defaut = ''): string
+/** Cache des paramètres, partagé par référence entre lecture et écriture. */
+function &zm_settings_cache(): array
 {
     static $cache = null;
     if ($cache === null) {
@@ -64,6 +130,12 @@ function get_setting(string $cle, string $defaut = ''): string
             $cache[$row['setting_key']] = $row['setting_value'];
         }
     }
+    return $cache;
+}
+
+function get_setting(string $cle, string $defaut = ''): string
+{
+    $cache = &zm_settings_cache();
     return $cache[$cle] ?? $defaut;
 }
 
@@ -72,58 +144,31 @@ function set_setting(string $cle, string $valeur): void
     $stmt = db()->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (:cle, :valeur)
         ON DUPLICATE KEY UPDATE setting_value = :valeur2');
     $stmt->execute(['cle' => $cle, 'valeur' => $valeur, 'valeur2' => $valeur]);
-}
 
-// ---------------------------------------------------------------------
-// Expédition (adresse de départ des colis — Admin → Tarifs de livraison)
-// ---------------------------------------------------------------------
-
-/**
- * Adresse d'expédition active : valeurs enregistrées en base (table settings,
- * clés génériques ship_from_*, avec repli sur les anciennes clés
- * shipstation_ship_from_*). Aucune valeur en dur : si rien n'a été
- * enregistré, les champs sont vides — easyship_origin_is_configured()
- * renvoie alors false et l'admin doit compléter le formulaire.
- */
-function ship_from_address(): array
-{
-    $from = [];
-
-    try {
-        $map = [
-            'name'           => ['ship_from_name', 'shipstation_ship_from_name'],
-            'phone'          => ['ship_from_phone', 'shipstation_ship_from_phone'],
-            'address_line1'  => ['ship_from_address1', 'shipstation_ship_from_address1'],
-            'city_locality'  => ['ship_from_city', 'shipstation_ship_from_city'],
-            'state_province' => ['ship_from_state', 'shipstation_ship_from_state'],
-            'postal_code'    => ['ship_from_postal', 'shipstation_ship_from_postal'],
-            'country_code'   => ['ship_from_country', 'shipstation_ship_from_country'],
-        ];
-        foreach ($map as $field => $cles) {
-            foreach ($cles as $cle) {
-                $val = trim((string) get_setting($cle, ''));
-                if ($val !== '') {
-                    $from[$field] = $val;
-                    break;
-                }
-            }
-        }
-    } catch (Throwable $e) {
-        // Base indisponible : valeurs par défaut de config.php.
-    }
-
-    return $from;
+    // Sans cette mise à jour du cache, la page qui vient d'enregistrer un
+    // paramètre afficherait l'ANCIENNE valeur jusqu'au rechargement : l'admin
+    // voit « Paramètres enregistrés. »… mais l'ancien nom de boutique reste à
+    // l'écran. On aligne donc le cache sur ce qui vient d'être écrit.
+    $cache = &zm_settings_cache();
+    $cache[$cle] = $valeur;
 }
 
 /**
  * Annule automatiquement les commandes « En attente de paiement » créées il y a
  * plus de ORDER_EXPIRY_HOURS heures (checkouts abandonnés : client parti chez
- * Stripe sans payer). Retourne le nombre de commandes annulées.
+ * Stripe/FedaPay sans payer, ou paiement Mobile Money refusé jamais relancé).
+ * Retourne le nombre de commandes annulées.
  *
- * Sécurité : ne touche qu'aux commandes dont payment_status = 'pending' — une
- * commande déjà payée ne peut jamais être annulée ici. Et si un paiement
- * arrivait malgré tout après annulation (webhook tardif), mark_order_paid()
- * repasserait la commande en 'paid' : l'argent encaissé prime toujours.
+ * Sécurité : ne touche qu'aux commandes dont payment_status est 'pending' ou
+ * 'failed' (refusé) — une commande déjà payée ne peut jamais être annulée ici.
+ * Et si un paiement arrivait malgré tout après annulation (webhook tardif),
+ * mark_order_paid() repasserait la commande en 'paid' : l'argent encaissé prime
+ * toujours.
+ *
+ * Le nouveau parcours de commande (règlement hors site via Instagram) utilise
+ * le statut 'pending_confirmation' : ces commandes sont volontairement
+ * EXCLUES de l'expiration automatique, car leur règlement se fait en direct
+ * avec la boutique — les annuler après 24 h ferait perdre de vraies commandes.
  *
  * Throttlée à une exécution par heure (table settings) pour ne rien coûter
  * aux chargements de page. Appelée depuis les pages admin.
@@ -141,7 +186,7 @@ function expire_stale_orders(): int
     $stmt = db()->prepare(
         "UPDATE orders SET status = 'cancelled'
           WHERE status = 'pending_payment'
-            AND payment_status = 'pending'
+            AND payment_status IN ('pending', 'failed')
             AND created_at < DATE_SUB(NOW(), INTERVAL :hours HOUR)"
     );
     $stmt->execute(['hours' => $hours]);
@@ -199,6 +244,8 @@ function current_customer(): ?array
     }
     static $customer = null;
     if ($customer === null) {
+        // Le pays n'appartient pas à customers : il est stocké dans
+        // customer_addresses.country et sera repris séparément par le panier.
         $stmt = db()->prepare('SELECT id, email, name, phone FROM customers WHERE id = :id');
         $stmt->execute(['id' => $_SESSION['customer_id']]);
         $customer = $stmt->fetch() ?: null;
@@ -210,10 +257,26 @@ function current_customer(): ?array
 // Statuts commande (libellés lisibles)
 // ---------------------------------------------------------------------
 
+/**
+ * Libellés lisibles des statuts de commande.
+ *
+ * Les DEUX premiers statuts se ressemblent à première vue, mais décrivent
+ * deux temps différents du même moment :
+ *   - `pending_payment`      : commande FANTÔME, créée par le panier, jamais
+ *                              validée par le client. Elle est supprimée s'il
+ *                              revient au panier et sert de commande de
+ *                              travail pour le récapitulatif. Ce n'est pas
+ *                              encore une commande — d'où « en attente de
+ *                              validation », qui évite de laisser croire au
+ *                              client qu'une commande payée est en attente ;
+ *   - `pending_confirmation` : VRAIE commande, validée par le client, qui
+ *                              attend son règlement auprès de la boutique.
+ */
 function libelle_statut(string $statut): string
 {
     return match ($statut) {
-        'pending_payment' => 'En attente de paiement',
+        'pending_payment' => 'En attente de validation',
+        'pending_confirmation' => 'En attente de paiement',
         'paid' => 'Payée',
         'processing' => 'En préparation',
         'shipped' => 'Expédiée',
@@ -227,6 +290,7 @@ function badge_couleur_statut(string $statut): string
 {
     return match ($statut) {
         'pending_payment' => 'badge-amber',
+        'pending_confirmation' => 'badge-purple',
         'paid' => 'badge-blue',
         'processing' => 'badge-purple',
         'shipped' => 'badge-teal',
@@ -234,6 +298,42 @@ function badge_couleur_statut(string $statut): string
         'cancelled' => 'badge-red',
         default => 'badge-gray',
     };
+}
+
+/**
+ * Couleur d'un statut pour les graphiques (admin/index.php).
+ *
+ * Volontairement alignée sur les couleurs des badges ci-dessus, pour qu'un
+ * statut ne change pas de couleur entre le graphique et le tableau des
+ * commandes. Les deux listes doivent rester cohérentes : ajouter un statut
+ * dans libelle_statut() impose de l'ajouter ici aussi.
+ */
+function zm_status_color(string $statut): string
+{
+    return match ($statut) {
+        'pending_payment' => '#e0ac3f',      // ambre  = en attente de validation
+        'pending_confirmation' => '#bb86e0',  // violet = en attente de paiement
+        'paid' => '#6fa8ea',                 // bleu   = payée
+        'processing' => '#bb86e0',           // violet = en préparation
+        'shipped' => '#4fd1c1',               // turquoise = expédiée
+        'delivered' => '#6fd17a',             // vert   = livrée
+        'cancelled' => '#f28b96',             // rouge  = annulée
+        default => '#6a6a70',
+    };
+}
+
+/** Liste ordonnée des statuts de commande, pour les graphiques et filtres. */
+function zm_order_status_list(): array
+{
+    return [
+        'pending_payment',
+        'pending_confirmation',
+        'paid',
+        'processing',
+        'shipped',
+        'delivered',
+        'cancelled',
+    ];
 }
 
 function libelle_statut_achat(string $statut): string
@@ -261,6 +361,9 @@ function statut_ordre(string $statut): int
 {
     return match ($statut) {
         'pending_payment' => 0,
+        // Commande validée mais pas encore réglée : la première étape de la
+        // timeline (« Payée ») n'est donc pas atteinte.
+        'pending_confirmation' => 0,
         'paid' => 1,
         'processing' => 2,
         'shipped' => 3,
@@ -270,9 +373,75 @@ function statut_ordre(string $statut): int
     };
 }
 /**
+ * Charge une commande pour la carte de suivi, après avoir vérifié que le
+ * demandeur a le droit de la voir.
+ *
+ * Trois modes d'accès, du plus fort au plus faible :
+ *
+ *  1. client connecté  → la commande doit être la sienne (customer_id) ;
+ *  2. email saisi      → doit correspondre exactement à celui de la
+ *                        commande (preuve d'accès des commandes invités) ;
+ *  3. commande de CETTE session → le client vient de valider cette commande
+ *                        dans ce navigateur (session posée par
+ *                        api/confirm_order.php). C'est ce qui permet au
+ *                        bouton « Suivre ma commande » de la page de
+ *                        confirmation d'amener directement à la carte, sans
+ *                        avoir à faire circuler son email dans l'URL — il
+ *                        finirait dans l'historique du navigateur et dans
+ *                        l'en-tête Referer.
+ *
+ * @param string      $orderNumber Numéro de commande.
+ * @param string      $email       Email fourni (vide pour un client connecté).
+ * @param string|null $error       Sortie : message à afficher si refus.
+ *
+ * @return array{order: array, items: array}|null La commande et ses lignes,
+ *         ou null si refus (le motif est alors dans $error).
+ */
+function zm_load_order_for_tracking(string $orderNumber, string $email, ?string &$error = null): ?array
+{
+    $error = null;
+    $orderNumber = trim($orderNumber);
+    $email = trim($email);
+
+    if ($orderNumber === '') {
+        $error = 'Aucun numéro de commande fourni.';
+        return null;
+    }
+
+    $stmt = db()->prepare('SELECT * FROM orders WHERE order_number = :n');
+    $stmt->execute(['n' => $orderNumber]);
+    $order = $stmt->fetch();
+
+    if (!$order) {
+        $error = "Aucune commande trouvée avec ce numéro et cet email.";
+        return null;
+    }
+
+    $estSaCommandeConnecte = is_customer_logged_in()
+        && (int) $order['customer_id'] === (int) $_SESSION['customer_id'];
+    $estCommandeDeSession = ($_SESSION['last_confirmed_order'] ?? null) === $orderNumber;
+    $emailCorrect = $email !== ''
+        && hash_equals(strtolower($order['email']), strtolower($email));
+
+    if (!$estSaCommandeConnecte && !$estCommandeDeSession && !$emailCorrect) {
+        // Aucune preuve d'accès. Message adapté au cas : un client invité
+        // sans email doit savoir QUOI faire, pas seulement que ça échoue.
+        $error = ($email === '')
+            ? "Renseigne l'email utilisé lors de la commande pour consulter une commande passée sans compte."
+            : "Aucune commande trouvée avec ce numéro et cet email.";
+        return null;
+    }
+
+    $itemsStmt = db()->prepare('SELECT * FROM order_items WHERE order_id = :id ORDER BY id');
+    $itemsStmt->execute(['id' => $order['id']]);
+
+    return ['order' => $order, 'items' => $itemsStmt->fetchAll()];
+}
+
+/**
  * Rend la carte de suivi d'une commande (timeline + articles + totaux + adresse).
- * Source unique du markup : utilisée par suivi.php (rendu serveur, fallback
- * sans JS) ET par api/order_details.php (réponse AJAX).
+ * Source unique du markup : utilisée par account/dashboard.php (rendu serveur,
+ * fallback sans JS) ET par api/order_details.php (réponse AJAX).
  */
 function zm_render_tracking_card(array $order, array $items): string
 {
@@ -294,9 +463,14 @@ function zm_render_tracking_card(array $order, array $items): string
 
     $rows = '';
     foreach ($items as $item) {
+        $noms = zm_format_personnalisation_noms($item);
+        $nomsHtml = $noms !== ''
+            ? '<br><span style="color:#666;font-size:11px;"><strong>Noms :</strong> ' . $noms . '</span>'
+            : '';
         $rows .= '<tr>'
-            . '<td>' . e($item['product_name']) . '</td>'
+            . '<td>' . e($item['product_name']) . $nomsHtml . '</td>'
             . '<td>' . e($item['size']) . '</td>'
+            . '<td>' . zm_format_couleur_motif($item) . '</td>'
             . '<td>' . (int) $item['quantity'] . '</td>'
             . '<td>' . format_prix((float) $item['subtotal']) . '</td>'
             . '</tr>';
@@ -309,7 +483,7 @@ function zm_render_tracking_card(array $order, array $items): string
         . '</div>'
         . $timeline
         . '<div class="table-responsive"><table class="table zm-table">'
-        . '<thead><tr><th>Article</th><th>Taille</th><th>Qté</th><th>Sous-total</th></tr></thead>'
+        . '<thead><tr><th>Article</th><th>Taille</th><th>Noms personnalisation</th><th>Couleur motif</th><th>Qté</th><th>Sous-total</th></tr></thead>'
         . '<tbody>' . $rows . '</tbody></table></div>'
         . '<div class="zm-track-total"><span>Total</span><span>' . format_prix((float) $order['total']) . '</span></div>'
         . '<p class="small text-secondary mt-3 mb-0">Livraison à : '
@@ -322,9 +496,34 @@ function zm_render_tracking_card(array $order, array $items): string
 // Produits
 // ---------------------------------------------------------------------
 
-function get_products(): array
+function get_products(bool $price_asc = false, ?int $categoryId = null): array
 {
-    return db()->query('SELECT * FROM products WHERE active = 1 ORDER BY id ASC')->fetchAll();
+    // Par défaut : ordre de création (utilisé par les pièces phares de l'accueil).
+    // La boutique trie du prix le plus bas au plus élevé (id en tie-break).
+    // $categoryId : filtre boutique par catégorie (DISTINCT car la liaison
+    // produit↔catégorie est plusieurs-à-plusieurs).
+    if ($categoryId !== null) {
+        // En boutique, on affiche d'abord les produits exclusifs à cette
+        // catégorie (une seule catégorie liée, ex. uniquement « Femmes »), puis
+        // les produits mixtes (liés à plusieurs catégories), puis on trie par
+        // prix croissant au sein de chaque groupe.
+        // Remplacement de la sous-requête corrélée (N+1) par un LEFT JOIN +
+        // GROUP BY : une seule passe sur product_categories suffit.
+        $order = $price_asc ? 'price ASC, id ASC' : 'id ASC';
+        $stmt = db()->prepare("
+            SELECT p.*, COUNT(pc2.category_id) AS cat_count
+            FROM products p
+            JOIN product_categories pc ON pc.product_id = p.id
+            LEFT JOIN product_categories pc2 ON pc2.product_id = p.id
+            WHERE p.active = 1 AND pc.category_id = :category_id
+            GROUP BY p.id
+            ORDER BY cat_count ASC, $order
+        ");
+        $stmt->execute(['category_id' => $categoryId]);
+        return $stmt->fetchAll();
+    }
+    $order = $price_asc ? 'ORDER BY price ASC, id ASC' : 'ORDER BY id ASC';
+    return db()->query("SELECT * FROM products WHERE active = 1 $order")->fetchAll();
 }
 
 function get_product_by_slug(string $slug): ?array
@@ -356,6 +555,71 @@ function get_product_sizes(int $productId): array
 }
 
 // ---------------------------------------------------------------------
+// Catégories (boutique — liaison plusieurs-à-plusieurs avec les produits)
+// ---------------------------------------------------------------------
+
+/**
+ * Toutes les catégories, triées (ordre manuel puis alphabétique).
+ * product_count compte les produits ACTIFS (ce que voit la boutique publique).
+ */
+function get_categories(): array
+{
+    return db()->query('SELECT c.*, (SELECT COUNT(*) FROM product_categories pc
+            JOIN products p ON p.id = pc.product_id
+            WHERE pc.category_id = c.id AND p.active = 1) AS product_count
+        FROM categories c
+        ORDER BY c.sort_order ASC, c.name ASC')->fetchAll();
+}
+
+function get_category_by_slug(string $slug): ?array
+{
+    $stmt = db()->prepare('SELECT * FROM categories WHERE slug = :slug');
+    $stmt->execute(['slug' => $slug]);
+    return $stmt->fetch() ?: null;
+}
+
+function get_product_categories(int $productId): array
+{
+    $stmt = db()->prepare('SELECT c.id, c.name, c.slug FROM categories c
+        JOIN product_categories pc ON pc.category_id = c.id
+        WHERE pc.product_id = :id
+        ORDER BY c.sort_order ASC, c.name ASC');
+    $stmt->execute(['id' => $productId]);
+    return $stmt->fetchAll();
+}
+
+/** IDs des catégories d'un produit (pour cocher les cases du formulaire admin). */
+function get_product_category_ids(int $productId): array
+{
+    return array_map('intval', array_column(get_product_categories($productId), 'id'));
+}
+
+/**
+ * Remplace les catégories d'un produit (formulaire admin : cases à cocher).
+ * Atomique : suppression puis réinsertion dans une transaction. Les IDs qui
+ * n'existent plus en base sont simplement ignorés.
+ */
+function set_product_categories(int $productId, array $categoryIds): void
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $categoryIds))));
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('DELETE FROM product_categories WHERE product_id = :id')->execute(['id' => $productId]);
+        if ($ids) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $pdo->prepare("INSERT IGNORE INTO product_categories (product_id, category_id)
+                SELECT ?, c.id FROM categories c WHERE c.id IN ($placeholders)");
+            $stmt->execute(array_merge([$productId], $ids));
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
+
+// ---------------------------------------------------------------------
 // Panier (session)
 // ---------------------------------------------------------------------
 
@@ -367,16 +631,35 @@ function &cart_items(): array
     return $_SESSION['cart'];
 }
 
-function cart_add(int $productId, string $size, int $qty = 1): void
+function cart_add(int $productId, string $size, int $qty = 1, ?string $colorMode = null, ?string $colorValue = null, ?int $colorAngle = null, ?array $personnalisationNoms = null): void
 {
     // Même borne que le panier : entre 1 et 20 par ligne.
     $qty = max(1, min(20, $qty));
     $cart = &cart_items();
     $key = $productId . '_' . $size;
+    $couleur = [];
+    if ($colorMode !== null) {
+        $couleur['color_mode'] = $colorMode;
+    }
+    if ($colorValue !== null) {
+        $couleur['color_value'] = $colorValue;
+    }
+    if ($colorAngle !== null) {
+        $couleur['color_angle'] = $colorAngle;
+    }
+    // Noms de personnalisation (article "I FEEL THE ZEROH") : tableau de noms, un par quantité.
+    if ($personnalisationNoms !== null) {
+        $noms = array_filter(array_map('trim', (array) $personnalisationNoms), fn($n) => $n !== '');
+        $couleur['personnalisation_noms'] = array_values($noms);
+    }
     if (isset($cart[$key])) {
         $cart[$key]['qty'] = min(20, $cart[$key]['qty'] + $qty);
+        // Si une couleur ou des noms sont fournis, on les met à jour sur la ligne existante.
+        if ($couleur !== []) {
+            $cart[$key] = array_merge($cart[$key], $couleur);
+        }
     } else {
-        $cart[$key] = ['product_id' => $productId, 'size' => $size, 'qty' => $qty];
+        $cart[$key] = array_merge(['product_id' => $productId, 'size' => $size, 'qty' => $qty], $couleur);
     }
 }
 
@@ -428,10 +711,15 @@ function cart_lines(): array
             'name' => $product['name'],
             'size' => $item['size'],
             'qty' => $item['qty'],
-            'price' => (float) $product['price'],
-            'subtotal' => (float) $product['price'] * $item['qty'],
-            // Poids unitaire en kg (déf. 0,3 kg si non renseigné) — utilisé
-            // pour les tarifs de livraison temps réel EasyShip.
+            // Surcharge dégradé : +10 € par article quand le motif est en dégradé.
+            'price' => (float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 10.0 : 0.0),
+            'subtotal' => ((float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 10.0 : 0.0)) * (int) $item['qty'],
+            'color_mode' => $item['color_mode'] ?? null,
+            'color_value' => $item['color_value'] ?? null,
+            'color_angle' => $item['color_angle'] ?? null,
+            'personnalisation_noms' => $item['personnalisation_noms'] ?? null,
+            // Poids unitaire en kg (déf. 0,3 kg si non renseigné) — attribut
+            // produit, disponible pour le système de livraison.
             'weight_kg' => (float) ($product['weight_kg'] ?? 0) > 0 ? (float) $product['weight_kg'] : 0.3,
             'image' => $images[0]['path'] ?? null,
         ];
@@ -448,18 +736,38 @@ function cart_subtotal(): float
     return $total;
 }
 
-function free_shipping_threshold(): float
+// ---------------------------------------------------------------------
+// Vérifie si un article du panier est un sleeve dont la taille est
+// concernée par la disponibilité fin décembre (20 décembre).
+// Règles : noir → S, L, M ; rouge → S, M ; rose → S, L, M.
+// ---------------------------------------------------------------------
+function is_late_december_sleeve(int $productId, string $size): bool
 {
-    return (float) get_setting('free_shipping_threshold', '150');
-}
-
-/**
- * Livraison offerte dès que le net (sous-total − réduction) atteint le seuil
- * des Réglages. Seule exception au devis EasyShip obligatoire.
- */
-function is_free_shipping(float $net): bool
-{
-    return $net >= free_shipping_threshold();
+    $product = get_product_by_id($productId);
+    if (!$product) {
+        return false;
+    }
+    $slugLower = strtolower((string)($product['slug'] ?? ''));
+    $nameLower = strtolower((string)($product['name'] ?? ''));
+    if (!str_contains($slugLower, 'sleeve')) {
+        return false;
+    }
+    if (str_contains($slugLower, 'black') || str_contains($nameLower, 'noir')) {
+        $color = 'black';
+    } elseif (str_contains($slugLower, 'red') || str_contains($nameLower, 'rouge')) {
+        $color = 'red';
+    } elseif (str_contains($slugLower, 'pink') || str_contains($nameLower, 'rose')) {
+        $color = 'pink';
+    } else {
+        return false;
+    }
+    $allowed = match ($color) {
+        'black' => ['S', 'L', 'M'],
+        'red'   => ['S', 'M'],
+        'pink'  => ['S', 'L', 'M'],
+        default => [],
+    };
+    return in_array($size, $allowed, true);
 }
 
 // ---------------------------------------------------------------------
@@ -524,6 +832,181 @@ function mark_order_paid(int $orderId): void
     // Envoi du reçu personnalisé ZEROH MOVA (une seule fois, jamais bloquant).
     require_once __DIR__ . '/mailer.php';
     zm_send_order_receipt($orderId);
+}
+/**
+ * Annule une commande encore en attente de paiement (abandon confirmé du
+ * client : fermeture de la page de paiement, transaction annulée...).
+ *
+ * IMPORTANT : la ligne est CONSERVÉE, jamais supprimée. Si le paiement finit
+ * malgré tout par aboutir (ex. validation du push Mobile Money APRÈS
+ * fermeture de la page FedaPay), le webhook FedaPay repassera la commande
+ * en « payée » via mark_order_paid(), qui n'exclut que le statut 'paid'.
+ * La garde WHERE garantit qu'on ne touche jamais une commande déjà payée
+ * ou avancée par l'admin.
+ */
+function cancel_pending_order(int $orderId): bool
+{
+    // Même convention que expire_stale_orders() : seul le statut de COMMANDE
+    // passe à 'cancelled'. On ne touche pas à payment_status (colonne ENUM
+    // ('pending','paid','failed','refunded') sans valeur 'cancelled') ; il
+    // reste 'pending' ou 'failed'. La commande reste ressuscitable par
+    // mark_order_paid() si un paiement aboutit finalement.
+    $stmt = db()->prepare("UPDATE orders SET status = 'cancelled'
+        WHERE id = :id AND status = 'pending_payment'
+          AND payment_status IN ('pending', 'failed')");
+    $stmt->execute(['id' => $orderId]);
+    return $stmt->rowCount() > 0;
+}
+
+/**
+ * Condition SQL (à chaîner après un WHERE) définissant les commandes visibles
+ * par le CLIENT dans son historique (espace client, « Mes commandes »).
+ *
+ * On y masque les checkouts abandonnés : jamais payés ET annulés. Ces lignes
+ * sont volontairement CONSERVÉES en base (voir cancel_pending_order()) pour
+ * qu'un paiement Mobile Money validé après coup puisse ressusciter la commande
+ * — elle réapparaît alors automatiquement ici (mark_order_paid -> 'paid').
+ * L'admin, lui, voit TOUJOURS toutes les commandes (audit + filtres statut).
+ */
+function sql_client_visible_orders(): string
+{
+    return "NOT (status = 'cancelled' AND payment_status IN ('pending', 'failed'))";
+}
+
+/**
+ * Formate l'affichage de la couleur du motif choisie pour une ligne de commande.
+ *
+ * - Unie : '#EE156C'
+ * - Dégradé : '#FF9A1F → #FF3D6E (45°)'
+ *
+ * @param array $item Ligne de order_items (doit contenir color_mode, color_value, color_angle).
+ * @return string Libellé à afficher, ou '' si aucune couleur n'est enregistrée.
+ */
+function zm_format_couleur_motif(array $item, bool $useDashes = false): string
+{
+    $mode = $item['color_mode'] ?? null;
+    $value = $item['color_value'] ?? null;
+    $angle = $item['color_angle'] ?? null;
+
+    if ($mode === null || $value === null) {
+        return '';
+    }
+
+    if ($mode === 'solid') {
+        return e((string) $value);
+    }
+
+    if ($mode === 'gradient') {
+        $colors = json_decode((string) $value, true);
+        if (!is_array($colors) || empty($colors)) {
+            return '';
+        }
+        $separator = $useDashes ? ' - ' : ' → ';
+        $couleurs = implode($separator, array_map('e', array_filter($colors, fn($c) => is_string($c) && $c !== '')));
+        if ($angle !== null) {
+            $couleurs .= ' (' . (int) $angle . '°)';
+        }
+        return $couleurs;
+    }
+
+    return '';
+}
+
+/**
+ * Formate la couleur du motif pour le récapitulatif de commande.
+ *
+ * - Unie : le code hexadécimal.
+ * - Dégradé : les couleurs séparées par des tirets, l'angle, et la spécification
+ *   du dégradé SVG (linearGradient, gradientUnits="userSpaceOnUse") dont le
+ *   design a besoin pour reproduire le motif. Ces infos n'apparaissent pas
+ *   dans le panier (trop chargées), seulement dans le récapitulatif de la commande.
+ *
+ * @param array $item Ligne de order_items (doit contenir color_mode, color_value, color_angle).
+ * @return string Libellé à afficher, ou '' si aucune couleur n'est enregistrée.
+ */
+function zm_format_couleur_motif_recap(array $item): string
+{
+    $mode = $item['color_mode'] ?? null;
+    $value = $item['color_value'] ?? null;
+    $angle = $item['color_angle'] ?? null;
+
+    if ($mode === null || $value === null) {
+        return '';
+    }
+
+    if ($mode === 'solid') {
+        return e((string) $value);
+    }
+
+    if ($mode === 'gradient') {
+        $colors = json_decode((string) $value, true);
+        if (!is_array($colors) || empty($colors)) {
+            return '';
+        }
+        $couleurs = implode(' - ', array_map('e', array_filter($colors, fn($c) => is_string($c) && $c !== '')));
+        if ($angle !== null) {
+            $couleurs .= ' (' . (int) $angle . '°)';
+        }
+        // Spécification design du dégradé (reprise dans le fichier de production du motif).
+        $couleurs .= ' — dégradé linearGradient (userSpaceOnUse)';
+        return $couleurs;
+    }
+
+    return '';
+}
+
+/**
+ * Détecte si un produit nécessite la personnalisation par noms
+ * (article "I FEEL THE ZEROH" : le client doit saisir un nom par exemplaire commandé).
+ *
+ * @param array $product Ligne de la table `products`.
+ * @return true si le produit est personnalisable par noms.
+ */
+function zm_produit_requiert_noms(array $product): bool
+{
+    return strtolower(trim((string) ($product['slug'] ?? ''))) === 'i-feel-the-zeroh';
+}
+
+/**
+ * Formate les noms de personnalisation d'une ligne de commande pour l'affichage.
+ *
+ * @param array $item Ligne de `order_items` (doit contenir `personnalisation_noms`).
+ * @return string Noms séparés par des virgules, ou '' si aucun.
+ */
+function zm_format_personnalisation_noms(array $item): string
+{
+    $noms = $item['personnalisation_noms'] ?? null;
+    if ($noms === null || $noms === '') {
+        return '';
+    }
+    if (is_string($noms)) {
+        $decoded = json_decode($noms, true);
+        $noms = is_array($decoded) ? $decoded : preg_split('/[\r\n]+/', trim($noms), -1, PREG_SPLIT_NO_EMPTY);
+    }
+    $noms = array_filter(array_map('trim', (array) $noms), fn($n) => $n !== '');
+    if (empty($noms)) {
+        return '';
+    }
+    return e(implode(', ', $noms));
+}
+
+/**
+ * Retourne les noms de personnalisation d'une ligne sous forme de tableau indexé.
+ *
+ * @param array $item Ligne de `order_items` / panier.
+ * @return array<string> Tableau de noms (vide si aucun).
+ */
+function zm_get_personnalisation_noms(array $item): array
+{
+    $noms = $item['personnalisation_noms'] ?? null;
+    if ($noms === null || $noms === '') {
+        return [];
+    }
+    if (is_string($noms)) {
+        $decoded = json_decode($noms, true);
+        $noms = is_array($decoded) ? $decoded : preg_split('/[\r\n]+/', trim($noms), -1, PREG_SPLIT_NO_EMPTY);
+    }
+    return array_values(array_filter(array_map('trim', (array) $noms), fn($n) => $n !== ''));
 }
 
 function cart_discount(float $subtotal): float
@@ -661,4 +1144,31 @@ function export_csv(string $filename, array $headers, array $rows): never
     }
     fclose($out);
     exit;
+}
+
+// ---------------------------------------------------------------------
+// Messages de contact (page Contact publique + back-office admin)
+// ---------------------------------------------------------------------
+
+/** Libellé lisible du sujet d'un message de contact. */
+function libelle_sujet_contact(string $s): string
+{
+    return [
+        'commande' => 'Question sur une commande',
+        'info'     => "Demande d'information",
+        'autre'    => 'Autre',
+    ][$s] ?? $s;
+}
+
+/**
+ * Nombre de messages de contact non traités (badge de la sidebar admin).
+ * Tolérant : la table n'existe que si database/migration_contact.sql est appliquée.
+ */
+function count_new_contact_messages(): int
+{
+    try {
+        return (int) db()->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'new'")->fetchColumn();
+    } catch (Throwable $e) {
+        return 0;
+    }
 }

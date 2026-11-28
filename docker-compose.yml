@@ -1,0 +1,83 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: zeroh_mova_db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: zeroh_mova_db
+    ports:
+      - "3307:3306" # 3306 est déjà pris par WAMP sur la machine hôte ; accès externe via 3307
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    # Client mysql en UTF-8 : sans cela, il lit schema.sql en latin1 (aucune locale
+    # dans le conteneur) et double-encode les accents (« PiÃ¨ce » au lieu de « Pièce »).
+    # Passe par "configs" (mode 0444) car MySQL ignore les .cnf world-writable,
+    # ce que sont tous les bind-mounts Windows.
+    configs:
+      - source: mysql_client_charset
+        target: /etc/mysql/conf.d/charset.cnf
+        mode: 0444
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - zeroh_network
+
+  php:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zeroh_mova_app
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    environment:
+      APP_ENV: local
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      DB_SSL: ${DB_SSL}
+      DB_SSL_CERT: /app/certs/tidb-ca.pem
+    # Limites d'upload augmentées pour le serveur web intégré PHP (php -S)
+    # ne lit ni .htaccess ni .user.ini : on passe les directives en ligne de commande.
+    command: php -d post_max_size=32M -d upload_max_filesize=30M -S 0.0.0.0:8000
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - zeroh_network
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: zeroh_mova_phpmyadmin
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: root
+      PMA_PASSWORD: root
+      PMA_PORT: 3306
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql
+    networks:
+      - zeroh_network
+
+volumes:
+  mysql_data:
+
+networks:
+  zeroh_network:
+    driver: bridge
+
+configs:
+  # Fichier lu par le client mysql (entrypoint Docker inclus) : force l'UTF-8
+  mysql_client_charset:
+    file: ./database/charset.cnf

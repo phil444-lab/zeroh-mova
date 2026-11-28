@@ -2,6 +2,14 @@
 require_once __DIR__ . '/../includes/functions.php';
 header('Content-Type: application/json');
 
+// CSRF : cet endpoint est appelé en fetch() (main.js), le navigateur n'envoie
+// donc pas de jeton implicite. Sans cette vérification, un site tiers pourrait
+// POSTer ici depuis le navigateur d'un visiteur et lui remplir son panier.
+if (!csrf_verify($_POST['csrf_token'] ?? null)) {
+    echo json_encode(['ok' => false, 'error' => 'Session expirée. Recharge la page.']);
+    exit;
+}
+
 $productId = (int) ($_POST['product_id'] ?? 0);
 $size = strtoupper(trim($_POST['size'] ?? ''));
 $qty = (int) ($_POST['qty'] ?? 1);
@@ -20,6 +28,25 @@ if (!$product || !$product['active']) {
     exit;
 }
 
-cart_add($productId, $size, $qty);
+// Couleur du motif (optionnelle : unie ou dégradé).
+$colorMode   = trim($_POST['color_mode'] ?? '');
+$colorValue  = trim($_POST['color_value'] ?? '');
+$colorAngle  = isset($_POST['color_angle']) ? (int) $_POST['color_angle'] : null;
+if ($colorMode === '') { $colorMode = null; }
+if ($colorValue === '') { $colorValue = null; }
+
+// Noms de personnalisation (article "I FEEL THE ZEROH") : JSON ou liste séparée par des sauts de ligne.
+$personnalisationNoms = null;
+if (isset($_POST['personnalisation_noms'])) {
+    $raw = trim($_POST['personnalisation_noms']);
+    if ($raw !== '') {
+        $decoded = json_decode($raw, true);
+        $personnalisationNoms = is_array($decoded) ? $decoded : preg_split('/[\r\n]+/', $raw, -1, PREG_SPLIT_NO_EMPTY);
+    }
+}
+
+// Noms de personnalisation : acceptés même si le nombre ne correspond pas
+// exactement à la quantité (un simple avertissement est affiché côté client).
+cart_add($productId, $size, $qty, $colorMode, $colorValue, $colorAngle, $personnalisationNoms);
 
 echo json_encode(['ok' => true, 'count' => cart_count()]);
