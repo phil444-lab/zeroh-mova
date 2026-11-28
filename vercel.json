@@ -20,10 +20,6 @@
     { "src": "/(.+)\\.php", "dest": "/$1.php" },
     { "src": "/(.*)", "dest": "/index.php" }
   ],
-  "php": {
-    "version": "8.2",
-    "extensions": ["pdo", "pdo_mysql", "curl", "json", "mbstring", "openssl", "gd"]
-  },
   "env": {
     "APP_ENV": "production"
   }
