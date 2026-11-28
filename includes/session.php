@@ -11,7 +11,8 @@ if (!defined('SESSION_DB_TABLE')) {
 
 /**
  * Démarre une session avec stockage dans TiDB.
- * Remplacer session_start() par zm_session_start() dans config.php.
+ * Si la base de données est indisponible, la session fonctionne en mémoire
+ * pour la requête en cours (le site s'affiche, mais les données ne persistent pas).
  */
 function zm_session_start(): void
 {
@@ -19,15 +20,33 @@ function zm_session_start(): void
         return;
     }
 
-    $table   = SESSION_DB_TABLE;
+    $table    = SESSION_DB_TABLE;
     $lifetime = (int) ini_get('session.gc_maxlifetime');
+    $dbReady  = false;
+
+    // Teste si la fonction db() existe et est joignable
+    if (function_exists('db')) {
+        try {
+            $pdo = db();
+            $pdo->query('SELECT 1');
+            $dbReady = true;
+        } catch (Throwable $e) {
+            error_log('[ZEROH MOVA][SESSION] DB indisponible : ' . $e->getMessage());
+        }
+    }
+
+    if (!$dbReady) {
+        // Fallback : session en mémoire uniquement pour cette requête
+        session_start();
+        return;
+    }
 
     session_set_save_handler(
         // open
         function ($savePath, $sessionName) use ($table) {
             return true;
         },
-        // close (PHP 8.x ne passe aucun argument à close())
+        // close (PHP 8.x : aucun argument)
         function () use ($table) {
             return true;
         },
