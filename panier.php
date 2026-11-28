@@ -169,7 +169,8 @@ require __DIR__ . '/includes/site-header.php';
       <?php foreach ($lines as $line): ?>
         <div class="zm-cart-item">
           <?php if ($line['image']): ?>
-            <img src="<?= e(image_url($line['image'])) ?>" alt="<?= e($line['name']) ?>">
+            <img src="<?= e(image_cdn_url($line['image'], 400)) ?>" alt="<?= e($line['name']) ?>"
+                 width="400" height="400" loading="lazy" decoding="async">
           <?php endif; ?>
           <div class="flex-grow-1">
             <strong><?= e($line['name']) ?></strong>

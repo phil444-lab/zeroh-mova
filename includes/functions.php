@@ -32,6 +32,42 @@ function image_url(string $path): string
     return $base !== '' ? $base . '/' . ltrim($path, '/') : '/' . ltrim($path, '/');
 }
 
+/**
+ * Retourne l'URL d'une image, optimisée via Cloudinary quand c'est une URL
+ * Cloudinary (ajoute w_, q_auto, f_auto pour alléger le transfert).
+ *
+ * Les URL locales (assets/...) sont retournées inchangées via image_url().
+ * Cette fonction ne modifie PAS image_url() afin de ne pas casser les appels
+ * existants (lightbox en pleine résolution, images injectées en ligne, etc.).
+ *
+ * @param string $path Chemin relatif ou URL absolue de l'image
+ * @param int|null $width Largeur cible en px (ex. 400 pour une vignette)
+ * @return string URL optimisée
+ */
+function image_cdn_url(string $path, ?int $width = null): string
+{
+    if (!$path || !preg_match('#^https://res\.cloudinary\.com/#i', $path)) {
+        return image_url($path);
+    }
+
+    $transforms = [];
+    if ($width) {
+        $transforms[] = 'w_' . (int) $width;
+    }
+    $transforms[] = 'q_auto';
+    $transforms[] = 'f_auto';
+    $transform = implode(',', $transforms) . '/';
+
+    // Cloudinary : .../image/upload/v1795880299/...
+    // On insère les transformations entre /image/upload/ et la version v1/
+    return preg_replace(
+        '#(https://res\.cloudinary\.com/[^/]+/image/upload/)v\d+/#',
+        '$1' . $transform,
+        $path,
+        1
+    );
+}
+
 function slugify(string $texte): string
 {
     $texte = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $texte);
@@ -698,13 +734,57 @@ function cart_count(): int
  */
 function cart_lines(): array
 {
+    $cart = cart_items();
+    if (empty($cart)) {
+        return [];
+    }
+
+    // IDs produits distincts présents au panier (évite les requêtes en double
+    // si le même article est présent plusieurs fois avec des quantités).
+    $productIds = [];
+    foreach ($cart as $item) {
+        $pid = (int) ($item['product_id'] ?? 0);
+        if ($pid > 0) {
+            $productIds[$pid] = true;
+        }
+    }
+    $productIds = array_keys($productIds);
+
+    // --- 1 seule requête : tous les produits du panier d'un coup ---
+    $products = [];
+    if (!empty($productIds)) {
+        $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+        $stmt = db()->prepare("SELECT * FROM products WHERE id IN ($placeholders)");
+        $stmt->execute($productIds);
+        foreach ($stmt->fetchAll() as $p) {
+            $products[(int) $p['id']] = $p;
+        }
+    }
+
+    // --- 1 seule requête : la 1re image de chaque produit du panier ---
+    $images = [];
+    if (!empty($productIds)) {
+        $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+        $stmt = db()->prepare(
+            "SELECT * FROM product_images WHERE product_id IN ($placeholders)
+             ORDER BY product_id ASC, sort_order ASC"
+        );
+        $stmt->execute($productIds);
+        foreach ($stmt->fetchAll() as $img) {
+            $pid = (int) $img['product_id'];
+            if (!isset($images[$pid])) {
+                $images[$pid] = $img['path'];
+            }
+        }
+    }
+
     $lines = [];
-    foreach (cart_items() as $key => $item) {
-        $product = get_product_by_id($item['product_id']);
+    foreach ($cart as $key => $item) {
+        $productId = (int) ($item['product_id'] ?? 0);
+        $product = $products[$productId] ?? null;
         if (!$product) {
             continue;
         }
-        $images = get_product_images($product['id']);
         $lines[] = [
             'key' => $key,
             'product_id' => $product['id'],
@@ -718,10 +798,9 @@ function cart_lines(): array
             'color_value' => $item['color_value'] ?? null,
             'color_angle' => $item['color_angle'] ?? null,
             'personnalisation_noms' => $item['personnalisation_noms'] ?? null,
-            // Poids unitaire en kg (déf. 0,3 kg si non renseigné) — attribut
-            // produit, disponible pour le système de livraison.
+            // Poids unitaire en kg (déf. 0,3 kg si non renseigné)
             'weight_kg' => (float) ($product['weight_kg'] ?? 0) > 0 ? (float) $product['weight_kg'] : 0.3,
-            'image' => $images[0]['path'] ?? null,
+            'image' => $images[$product['id']] ?? null,
         ];
     }
     return $lines;

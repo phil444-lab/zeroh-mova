@@ -140,7 +140,7 @@ require __DIR__ . '/includes/site-header.php';
                data-lightbox="pdp" : clic sur l'image = ouverture dans la
                visionneuse plein écran (voir main.js, module LIGHTBOX) ;
                toutes les images de la fiche forment une série navigable. -->
-          <img src="<?= e(image_url($img['path'])) ?>" alt="<?= e($product['name']) ?>" width="800" height="800"
+          <img src="<?= e(image_cdn_url($img['path'], 800)) ?>" alt="<?= e($product['name']) ?>" width="800" height="800"
                data-lightbox="pdp" role="button" tabindex="0"
                aria-label="Agrandir l'image <?= e($product['name']) ?>"
                decoding="async" <?= $loop_index === 1 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>

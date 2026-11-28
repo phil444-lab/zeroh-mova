@@ -13,6 +13,11 @@
 
     encode zstd gzip
 
+    # Cache navigateur 1 an sur les assets statiques (fingerprintés via ?v=).
+    # Évite les revalidations HTTP à chaque changement de page.
+    @staticAssets path /assets/*
+    header @staticAssets Cache-Control "public, max-age=31536000, immutable"
+
     php_server {
         try_files {path} {path}/index.php
     }
