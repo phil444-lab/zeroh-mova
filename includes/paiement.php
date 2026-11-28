@@ -167,11 +167,18 @@ function zm_build_instagram_message(array $order, array $items): string
     $lines[] = '🛒 ARTICLES';
     foreach ($items as $item) {
         $couleur = zm_format_couleur_motif($item);
-        $lines[] = '• ' . $item['product_name']
+        $noms = zm_format_personnalisation_noms($item);
+        $ligne = '• ' . $item['product_name']
             . ' — Taille ' . $item['size']
             . ($couleur !== '' ? ' — Couleur ' . $couleur : '')
+            . ($noms !== '' ? ' — Noms ' . $noms : '')
             . ' × ' . (int) $item['quantity']
             . ' — ' . format_prix((float) $item['subtotal']);
+        $lines[] = $ligne;
+        // Détail des noms pour traçabilité (un par ligne quand plusieurs).
+        if ($noms !== '') {
+            $lines[] = '    → ' . $noms;
+        }
     }
 
     $lines[] = '';
@@ -276,7 +283,7 @@ function zm_notify_customer_new_order(int $orderId): bool
             return false;
         }
 
-        $itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle FROM order_items WHERE order_id = :id ORDER BY id');
+        $itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle, personnalisation_noms FROM order_items WHERE order_id = :id ORDER BY id');
         $itemsStmt->execute(['id' => $orderId]);
         $items = $itemsStmt->fetchAll();
 
@@ -286,6 +293,10 @@ function zm_notify_customer_new_order(int $orderId): bool
 
         $rows = '';
         foreach ($items as $item) {
+            $noms = zm_format_personnalisation_noms($item);
+            $nomsHtml = $noms !== ''
+                ? '<br><span style="color:#666;font-size:12px;"><strong>Noms :</strong> ' . $noms . '</span>'
+                : '';
             $rows .= '<tr>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['product_name']) . '</td>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['size']) . '</td>'
@@ -360,7 +371,7 @@ function zm_notify_admin_new_order(int $orderId): bool
             return false;
         }
 
-        $itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle FROM order_items WHERE order_id = :id ORDER BY id');
+        $itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle, personnalisation_noms FROM order_items WHERE order_id = :id ORDER BY id');
         $itemsStmt->execute(['id' => $orderId]);
         $items = $itemsStmt->fetchAll();
 
@@ -371,6 +382,10 @@ function zm_notify_admin_new_order(int $orderId): bool
 
         $rows = '';
         foreach ($items as $item) {
+            $noms = zm_format_personnalisation_noms($item);
+            $nomsHtml = $noms !== ''
+                ? '<br><span style="color:#666;font-size:12px;"><strong>Noms :</strong> ' . $noms . '</span>'
+                : '';
             $rows .= '<tr>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['product_name']) . '</td>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['size']) . '</td>'

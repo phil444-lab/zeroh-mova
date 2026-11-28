@@ -13,9 +13,23 @@ if (!$currentCategory) {
     $currentCategory = get_category_by_slug('hommes') ?? ($boutique_categories[0] ?? null);
 }
 
+// Bande défilante précommande : affichée uniquement pour la catégorie « I FEEL THE ZEROH ».
+$showPreorderBanner = ($currentCategory['slug'] ?? '') === 'i-feel-the-zeroh';
+
 $products = get_products(true, $currentCategory['id'] ?? null); // tri : prix croissant
 require __DIR__ . '/includes/site-header.php';
 ?>
+
+<?php if ($showPreorderBanner): ?>
+  <div class="zm-preorder-marquee">
+    <div class="zm-marquee-track">
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+    </div>
+  </div>
+<?php endif; ?>
 
 <section class="zm-section" style="padding-top:60px;">
   <div class="container">

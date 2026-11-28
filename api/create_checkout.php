@@ -161,9 +161,18 @@ try {
     $stmt->execute($params);
     $orderId = (int) $pdo->lastInsertId();
 
-    $itemStmt = $pdo->prepare('INSERT INTO order_items (order_id, product_id, product_name, size, unit_price, quantity, subtotal, color_mode, color_value, color_angle)
-        VALUES (:order_id, :product_id, :product_name, :size, :unit_price, :quantity, :subtotal, :color_mode, :color_value, :color_angle)');
+    $itemStmt = $pdo->prepare('INSERT INTO order_items (order_id, product_id, product_name, size, unit_price, quantity, subtotal, color_mode, color_value, color_angle, personnalisation_noms)
+        VALUES (:order_id, :product_id, :product_name, :size, :unit_price, :quantity, :subtotal, :color_mode, :color_value, :color_angle, :personnalisation_noms)');
     foreach ($lines as $line) {
+        // Noms de personnalisation : acceptés même si le nombre ne correspond pas
+        // exactement à la quantité (stockés tels quels).
+        $product = get_product_by_id($line['product_id']);
+        if ($product && zm_produit_requiert_noms($product)) {
+            $noms = zm_get_personnalisation_noms($line);
+            $nomsJson = json_encode(array_values($noms), JSON_UNESCAPED_UNICODE);
+        } else {
+            $nomsJson = null;
+        }
         $itemStmt->execute([
             'order_id' => $orderId,
             'product_id' => $line['product_id'],
@@ -175,6 +184,7 @@ try {
             'color_mode' => $line['color_mode'] ?? null,
             'color_value' => $line['color_value'] ?? null,
             'color_angle' => $line['color_angle'] ?? null,
+            'personnalisation_noms' => $nomsJson,
         ]);
     }
 

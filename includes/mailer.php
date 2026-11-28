@@ -356,12 +356,17 @@ function zm_build_receipt_html(array $order, array $items, string $logoSrc = '',
     $rows = '';
     foreach ($items as $it) {
         $couleur = zm_format_couleur_motif($it);
+        $noms = zm_format_personnalisation_noms($it);
+        $nomsHtml = $noms !== ''
+            ? '<br><span style="color:#ff9142;font-size:12px;"><strong>Noms :</strong> ' . $noms . '</span>'
+            : '';
         $rows .= '<tr>'
             . '<td style="padding:10px 8px;border-bottom:1px solid #26262b;color:#f5f5f5;font-size:14px;">'
             . htmlspecialchars($it['product_name'] ?? 'Article', ENT_QUOTES, 'UTF-8')
             . '<br><span style="color:#9a9aa3;font-size:12px;">Taille '
             . htmlspecialchars((string) $it['size'], ENT_QUOTES, 'UTF-8')
             . ($couleur !== '' ? ' &middot; Couleur ' . $couleur : '')
+            . $nomsHtml
             . ' &middot; Qt&eacute; ' . (int) $it['quantity'] . '</span></td>'
             . '<td style="padding:10px 8px;border-bottom:1px solid #26262b;color:#f5f5f5;font-size:14px;text-align:right;white-space:nowrap;">'
             . zm_money((float) $it['subtotal']) . '</td>'
@@ -486,7 +491,7 @@ function zm_send_order_receipt(int $orderId): bool
             return false; // reçu déjà envoyé
         }
 
-        $itemsStmt = $pdo->prepare('SELECT product_name, size, quantity, unit_price, subtotal, color_mode, color_value, color_angle FROM order_items WHERE order_id = :id ORDER BY id');
+        $itemsStmt = $pdo->prepare('SELECT product_name, size, quantity, unit_price, subtotal, color_mode, color_value, color_angle, personnalisation_noms FROM order_items WHERE order_id = :id ORDER BY id');
         $itemsStmt->execute(['id' => $orderId]);
         $items = $itemsStmt->fetchAll();
 

@@ -10,6 +10,7 @@ window.ZM_CSRF = window.ZM_CSRF || '';
 
 document.addEventListener('DOMContentLoaded', function () {
 
+
   // -------------------------------------------------------------------
   // Bouton « en cours d'envoi » sur les formulaires qui naviguent
   // -------------------------------------------------------------------
@@ -139,6 +140,19 @@ document.addEventListener('DOMContentLoaded', function () {
           showToast('Choisis une taille.', 'warning');
           return;
         }
+
+        // --- Personnalisation par noms (article "I FEEL THE ZEROH") ---
+        var nomsEl = card.querySelector('#personnalisation-noms');
+        var personnalisationNoms = null;
+        if (nomsEl) {
+          var nomsBrut = nomsEl.value || '';
+          var nomsTab = nomsBrut.split(/[\r\n]+/).map(function (n) { return n.trim(); }).filter(function (n) { return n !== ''; });
+          if (nomsTab.length !== qty) {
+            showToast('Attention : ' + nomsTab.length + ' nom(s) saisi(s) pour ' + qty + ' article(s). Tu peux ajouter au panier quand même.', 'warning');
+          }
+          personnalisationNoms = nomsTab;
+        }
+
         addBtn.disabled = true;
         var productId = card.dataset.productId;
 
@@ -183,6 +197,7 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.set('size', selectedSize);
         formData.set('qty', qty);
         formData.set('csrf_token', window.ZM_CSRF);
+        if (personnalisationNoms) formData.set('personnalisation_noms', JSON.stringify(personnalisationNoms));
         if (colorMode) formData.set('color_mode', colorMode);
         if (colorValue) formData.set('color_value', colorValue);
         if (colorAngle !== null && colorAngle !== undefined) formData.set('color_angle', colorAngle);
@@ -207,6 +222,27 @@ document.addEventListener('DOMContentLoaded', function () {
             showToast('Erreur réseau.', 'error');
           });
       });
+
+      // // Validation en temps réel du champ noms (si présent).
+      // var nomsEl = card.querySelector('#personnalisation-noms');
+      // if (nomsEl) {
+      //   var nomsCompteEl = card.querySelector('#noms-compte');
+      //   nomsEl.addEventListener('input', function () {
+      //     var nomsBrut = nomsEl.value || '';
+      //     var nomsTab = nomsBrut.split(/[\r\n]+/).map(function (n) { return n.trim(); }).filter(function (n) { return n !== ''; });
+      //     // Le bouton d'ajout reste toujours activé : pas de blocage sur le nombre de noms.
+      //     if (nomsCompteEl) {
+      //       var correspond = nomsTab.length === qty;
+      //       nomsCompteEl.textContent = nomsTab.length + ' nom(s) saisi(s) / ' + qty + ' article(s)';
+      //       if (!correspond) {
+      //         nomsCompteEl.textContent += ' — tu peux continuer quand même';
+      //       }
+      //       nomsCompteEl.className = 'mt-2 small ' + (correspond ? 'text-success' : 'text-warning');
+      //     }
+      //   });
+      //   nomsEl.dispatchEvent(new Event('input'));
+      // }
+
     }
   });
 

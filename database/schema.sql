@@ -88,7 +88,8 @@ INSERT INTO products (name, slug, description, price, weight_kg) VALUES
 ('Orange In Black', 'orange-in-black', 'Pièce signature ZEROH MOVA — orange sur noir. Zéro excuse, zéro doute.', 35.00, 0.280),
 ('Red In White', 'red-in-white', 'Pièce ZEROH MOVA — rouge sur blanc. Une mentalité avant un style.', 30.00, 0.280),
 ('Pink In White', 'pink-in-white', 'Pièce ZEROH MOVA — rose sur blanc. Toujours avancer.', 30.00, 0.280),
-('Camo In White', 'camo-in-white', 'Pièce édition camo ZEROH MOVA — blanc. U gotta be dumb to not believe that.', 200.00, 0.280);
+('Camo In White', 'camo-in-white', 'Pièce édition camo ZEROH MOVA — blanc. U gotta be dumb to not believe that.', 200.00, 0.280),
+('I FEEL THE ZEROH', 'i-feel-the-zeroh', 'Pièce personnalisable ZEROH MOVA — indique le(s) nom(s) porté(s) sur la pièce, un par ligne, en fonction de la quantité commandée.', 35.00, 0.280);
 
 INSERT INTO product_images (product_id, path, sort_order) VALUES
 (1, 'assets/images/products/orange-in-black-1.jpeg', 0),

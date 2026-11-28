@@ -52,6 +52,7 @@ body {
 .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
 
 .zm-main { padding-top: 76px; position: relative; z-index: 1; }
+.zm-main.zm-has-preorder { padding-top: 124px; }
 
 h1, h2, h3, h4, .display-1, .display-2, .display-3, .display-4 {
   font-family: 'Syne', system-ui, sans-serif;
@@ -669,7 +670,7 @@ a:active { opacity: 0.7; }
   flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 28px;
   margin: 0 0 60px;
 }
 
@@ -716,7 +717,7 @@ a:active { opacity: 0.7; }
   .zm-cat-filters {
     flex-wrap: nowrap;
     justify-content: flex-start;
-    gap: 10px;
+    gap: 12px;
     margin: 0 -20px 36px;       /* débord jusqu'aux bords de l'écran */
     padding: 4px 20px 10px;     /* respiration à l'intérieur du scroll */
     overflow-x: auto;
@@ -1516,6 +1517,26 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
   background: var(--zm-black-soft);
   position: relative;
   z-index: 1;
+
+  /* Fond océan : ajustez ci-dessous pour faire ressortir la partie voulue */
+  background-image: linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)), url('/assets/images/footer-bg.jpg');
+
+  /* background-size : cover = remplit tout | contain = image entière visible | 100% auto = largeur pleine */
+  background-size: cover;
+
+  /* background-position : X horizontal / Y vertical
+     centre = center center
+     haut   = center top
+     bas    = center bottom
+     gauche = left center
+     droite = right center
+     précis = 30% 70%  (30% depuis la gauche, 70% depuis le haut) */
+  background-position: 30% 10%;
+
+  /* fixed = l'image reste figée au scroll | scroll = elle bouge avec la page */
+  background-attachment: fixed;
+
+  /* Astuce : augmentez 0.55 vers 0.7 ou 0.8 pour assombrir davantage l'image */
 }
 
 .zm-footer-logo { width: 40px; filter: drop-shadow(0 0 6px rgba(255,106,0,0.4)); }
@@ -2555,4 +2576,42 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 @media (max-width: 575.98px) {
   .zm-card .card-body { padding: 1rem 1.1rem 1.25rem; }
   .zm-card .zm-thumb { aspect-ratio: 1 / 1; }
+}
+
+/* ---------- Bande défilante précommande — I FEEL THE ZEROH ---------- */
+.zm-preorder-marquee {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  right: 50%;
+  margin-left: -50vw;
+  margin-right: -50vw;
+  width: 100vw;
+  overflow: hidden;
+  background: #111;
+  color: #fff;
+  padding: 8px 0;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--zm-border);
+  z-index: 1040;
+}
+.zm-marquee-track {
+  display: inline-block;
+  animation: zm-marquee 20s linear infinite;
+}
+.zm-marquee-content {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 32px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--zm-orange);
+}
+.zm-marquee-content i {
+  font-size: 1rem;
+}
+@keyframes zm-marquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
 }

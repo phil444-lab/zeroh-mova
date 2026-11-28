@@ -223,9 +223,9 @@ require __DIR__ . '/includes/site-header.php';
       </p>
       <p>
         À défaut de résolution amiable, et conformément aux articles L611-1 et suivants du code de la
-        consommation, vous pouvez recourir gratuitement au médiateur de la consommation dont nous relevons :
+        consommation, vous pouvez recourir gratuitement à un médiateur de la consommation.
       </p>
-      <p class="mb-3"><span style="color:var(--zm-orange); font-weight:600;">[À COMPLÉTER : nom et coordonnées du médiateur de la consommation]</span></p>
+      
       <p class="mb-0">
         Les présentes conditions sont soumises au droit français. En cas de litige, et à défaut d'accord amiable,
         les tribunaux français seront seuls compétents, sans préjudice des dispositions impératives

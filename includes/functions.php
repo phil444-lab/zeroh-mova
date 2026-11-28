@@ -447,8 +447,12 @@ function zm_render_tracking_card(array $order, array $items): string
 
     $rows = '';
     foreach ($items as $item) {
+        $noms = zm_format_personnalisation_noms($item);
+        $nomsHtml = $noms !== ''
+            ? '<br><span style="color:#666;font-size:11px;"><strong>Noms :</strong> ' . $noms . '</span>'
+            : '';
         $rows .= '<tr>'
-            . '<td>' . e($item['product_name']) . '</td>'
+            . '<td>' . e($item['product_name']) . $nomsHtml . '</td>'
             . '<td>' . e($item['size']) . '</td>'
             . '<td>' . zm_format_couleur_motif($item) . '</td>'
             . '<td>' . (int) $item['quantity'] . '</td>'
@@ -463,7 +467,7 @@ function zm_render_tracking_card(array $order, array $items): string
         . '</div>'
         . $timeline
         . '<div class="table-responsive"><table class="table zm-table">'
-        . '<thead><tr><th>Article</th><th>Taille</th><th>Couleur motif</th><th>Qté</th><th>Sous-total</th></tr></thead>'
+        . '<thead><tr><th>Article</th><th>Taille</th><th>Noms personnalisation</th><th>Couleur motif</th><th>Qté</th><th>Sous-total</th></tr></thead>'
         . '<tbody>' . $rows . '</tbody></table></div>'
         . '<div class="zm-track-total"><span>Total</span><span>' . format_prix((float) $order['total']) . '</span></div>'
         . '<p class="small text-secondary mt-3 mb-0">Livraison à : '
@@ -606,7 +610,7 @@ function &cart_items(): array
     return $_SESSION['cart'];
 }
 
-function cart_add(int $productId, string $size, int $qty = 1, ?string $colorMode = null, ?string $colorValue = null, ?int $colorAngle = null): void
+function cart_add(int $productId, string $size, int $qty = 1, ?string $colorMode = null, ?string $colorValue = null, ?int $colorAngle = null, ?array $personnalisationNoms = null): void
 {
     // Même borne que le panier : entre 1 et 20 par ligne.
     $qty = max(1, min(20, $qty));
@@ -622,9 +626,14 @@ function cart_add(int $productId, string $size, int $qty = 1, ?string $colorMode
     if ($colorAngle !== null) {
         $couleur['color_angle'] = $colorAngle;
     }
+    // Noms de personnalisation (article "I FEEL THE ZEROH") : tableau de noms, un par quantité.
+    if ($personnalisationNoms !== null) {
+        $noms = array_filter(array_map('trim', (array) $personnalisationNoms), fn($n) => $n !== '');
+        $couleur['personnalisation_noms'] = array_values($noms);
+    }
     if (isset($cart[$key])) {
         $cart[$key]['qty'] = min(20, $cart[$key]['qty'] + $qty);
-        // Si une couleur est fournie, on la met à jour sur la ligne existante.
+        // Si une couleur ou des noms sont fournis, on les met à jour sur la ligne existante.
         if ($couleur !== []) {
             $cart[$key] = array_merge($cart[$key], $couleur);
         }
@@ -687,6 +696,7 @@ function cart_lines(): array
             'color_mode' => $item['color_mode'] ?? null,
             'color_value' => $item['color_value'] ?? null,
             'color_angle' => $item['color_angle'] ?? null,
+            'personnalisation_noms' => $item['personnalisation_noms'] ?? null,
             // Poids unitaire en kg (déf. 0,3 kg si non renseigné) — attribut
             // produit, disponible pour le système de livraison.
             'weight_kg' => (float) ($product['weight_kg'] ?? 0) > 0 ? (float) $product['weight_kg'] : 0.3,
@@ -922,6 +932,60 @@ function zm_format_couleur_motif_recap(array $item): string
     }
 
     return '';
+}
+
+/**
+ * Détecte si un produit nécessite la personnalisation par noms
+ * (article "I FEEL THE ZEROH" : le client doit saisir un nom par exemplaire commandé).
+ *
+ * @param array $product Ligne de la table `products`.
+ * @return true si le produit est personnalisable par noms.
+ */
+function zm_produit_requiert_noms(array $product): bool
+{
+    return strtolower(trim((string) ($product['slug'] ?? ''))) === 'i-feel-the-zeroh';
+}
+
+/**
+ * Formate les noms de personnalisation d'une ligne de commande pour l'affichage.
+ *
+ * @param array $item Ligne de `order_items` (doit contenir `personnalisation_noms`).
+ * @return string Noms séparés par des virgules, ou '' si aucun.
+ */
+function zm_format_personnalisation_noms(array $item): string
+{
+    $noms = $item['personnalisation_noms'] ?? null;
+    if ($noms === null || $noms === '') {
+        return '';
+    }
+    if (is_string($noms)) {
+        $decoded = json_decode($noms, true);
+        $noms = is_array($decoded) ? $decoded : preg_split('/[\r\n]+/', trim($noms), -1, PREG_SPLIT_NO_EMPTY);
+    }
+    $noms = array_filter(array_map('trim', (array) $noms), fn($n) => $n !== '');
+    if (empty($noms)) {
+        return '';
+    }
+    return e(implode(', ', $noms));
+}
+
+/**
+ * Retourne les noms de personnalisation d'une ligne sous forme de tableau indexé.
+ *
+ * @param array $item Ligne de `order_items` / panier.
+ * @return array<string> Tableau de noms (vide si aucun).
+ */
+function zm_get_personnalisation_noms(array $item): array
+{
+    $noms = $item['personnalisation_noms'] ?? null;
+    if ($noms === null || $noms === '') {
+        return [];
+    }
+    if (is_string($noms)) {
+        $decoded = json_decode($noms, true);
+        $noms = is_array($decoded) ? $decoded : preg_split('/[\r\n]+/', trim($noms), -1, PREG_SPLIT_NO_EMPTY);
+    }
+    return array_values(array_filter(array_map('trim', (array) $noms), fn($n) => $n !== ''));
 }
 
 function cart_discount(float $subtotal): float

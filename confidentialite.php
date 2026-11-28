@@ -22,8 +22,8 @@ require __DIR__ . '/includes/site-header.php';
 
     <div class="zm-panel-card mb-4" data-aos="fade-up">
       <h2 class="h5 mb-3">1. Responsable du traitement</h2>
-      <p class="mb-2"><strong>Responsable :</strong> ZEROH MOVA — entrepreneur individuel (micro-entreprise) domicilié en France.</p>
-      <p class="mb-2"><strong>Identité et adresse :</strong> <span style="color:var(--zm-orange); font-weight:600;">[À COMPLÉTER : nom, prénom, adresse postale]</span></p>
+      <p class="mb-2"><strong>Responsable :</strong> ZEROH MOVA — entrepreneur individuel (micro-entreprise) basé en France.</p>
+      <p class="mb-2"><strong>Identité :</strong> <span style="color:var(--zm-orange); font-weight:600;">Marek PETERS</span></p>
       <p class="mb-0"><strong>Contact :</strong> formulaire du <a href="<?= BASE_URL ?>/contact.php" style="color:var(--zm-orange);">site Contact</a> (réponse sous 24 h à 48 h).</p>
     </div>
 

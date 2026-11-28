@@ -89,6 +89,6 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
   </div>
 </nav>
 
-<main class="zm-main<?= $page_courante === 'index.php' ? ' zm-home' : '' ?>">
+<main class="zm-main<?= $page_courante === 'index.php' ? ' zm-home' : '' ?><?= isset($showPreorderBanner) && $showPreorderBanner ? ' zm-has-preorder' : '' ?>">
 
 

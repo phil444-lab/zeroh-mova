@@ -28,22 +28,19 @@ function zm_legal_todo(string $label): string
       <h2 class="h5 mb-3">1. Éditeur du site</h2>
       <p class="mb-2"><strong>Marque :</strong> ZEROH MOVA — boutique en ligne de vêtements et accessoires.</p>
       <p class="mb-2"><strong>Forme juridique :</strong> entrepreneur individuel relevant du régime micro-entreprise (micro-entrepreneur), domicilié en France.</p>
-      <p class="mb-2"><strong>Éditeur :</strong> <?= zm_legal_todo('Nom et prénom de l\'éditeur') ?></p>
-      <p class="mb-2"><strong>Adresse :</strong> <?= zm_legal_todo('Adresse postale complète') ?></p>
-      <p class="mb-0"><strong>Contact :</strong> via le <a href="<?= BASE_URL ?>/contact.php" style="color:var(--zm-orange);">formulaire de contact</a> du site (réponse sous 24 h à 48 h) — <?= zm_legal_todo('adresse email de contact') ?>.</p>
     </div>
 
-    <div class="zm-panel-card mb-4" data-aos="fade-up">
+    <!-- <div class="zm-panel-card mb-4" data-aos="fade-up">
       <h2 class="h5 mb-3">2. Directeur de la publication</h2>
       <p class="mb-0"><?= zm_legal_todo('Nom du directeur / directrice de la publication') ?> — en qualité d'éditeur de la marque ZEROH MOVA.</p>
-    </div>
+    </div> -->
 
     <div class="zm-panel-card mb-4" data-aos="fade-up">
-      <h2 class="h5 mb-3">3. Hébergement</h2>
-      <p class="mb-2">Le site est hébergé par :</p>
-      <p class="mb-2"><strong>Hébergeur :</strong> <?= zm_legal_todo('Nom de l\'hébergeur') ?></p>
-      <p class="mb-2"><strong>Adresse :</strong> <?= zm_legal_todo('Adresse de l\'hébergeur') ?></p>
-      <p class="mb-0"><strong>Téléphone :</strong> <?= zm_legal_todo('Téléphone de l\'hébergeur (si publié)') ?></p>
+      <h2 class="h5 mb-3">2. Hébergement</h2>
+      <p class="mb-2">Le site est hébergé sur la plateforme Render.</p>
+      <!-- <p class="mb-2"><strong>Hébergeur :</strong> Render </p> -->
+      <!-- <p class="mb-2"><strong>Adresse :</strong> <?= zm_legal_todo('Adresse de l\'hébergeur') ?></p>
+      <p class="mb-0"><strong>Téléphone :</strong> <?= zm_legal_todo('Téléphone de l\'hébergeur (si publié)') ?></p> -->
     </div>
 
     <div class="zm-panel-card mb-4" data-aos="fade-up">

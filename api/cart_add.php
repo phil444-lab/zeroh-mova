@@ -35,6 +35,18 @@ $colorAngle  = isset($_POST['color_angle']) ? (int) $_POST['color_angle'] : null
 if ($colorMode === '') { $colorMode = null; }
 if ($colorValue === '') { $colorValue = null; }
 
-cart_add($productId, $size, $qty, $colorMode, $colorValue, $colorAngle);
+// Noms de personnalisation (article "I FEEL THE ZEROH") : JSON ou liste séparée par des sauts de ligne.
+$personnalisationNoms = null;
+if (isset($_POST['personnalisation_noms'])) {
+    $raw = trim($_POST['personnalisation_noms']);
+    if ($raw !== '') {
+        $decoded = json_decode($raw, true);
+        $personnalisationNoms = is_array($decoded) ? $decoded : preg_split('/[\r\n]+/', $raw, -1, PREG_SPLIT_NO_EMPTY);
+    }
+}
+
+// Noms de personnalisation : acceptés même si le nombre ne correspond pas
+// exactement à la quantité (un simple avertissement est affiché côté client).
+cart_add($productId, $size, $qty, $colorMode, $colorValue, $colorAngle, $personnalisationNoms);
 
 echo json_encode(['ok' => true, 'count' => cart_count()]);

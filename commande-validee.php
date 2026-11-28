@@ -51,7 +51,7 @@ if ($order['status'] === 'pending_payment') {
 // Autorise le rafraîchissement de la page et le retour depuis l'admin.
 $_SESSION['last_confirmed_order'] = $orderNumber;
 
-$itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle FROM order_items WHERE order_id = :id ORDER BY id');
+$itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle, personnalisation_noms FROM order_items WHERE order_id = :id ORDER BY id');
 $itemsStmt->execute(['id' => $order['id']]);
 $items = $itemsStmt->fetchAll();
 

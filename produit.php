@@ -16,8 +16,23 @@ if (!$product) {
 $titre_page = e($product['name']) . ' — ' . SITE_NOM;
 $images = get_product_images($product['id']);
 $sizes = get_product_sizes($product['id']);
+
+// Bande défilante précommande : affichée uniquement pour l'article « I FEEL THE ZEROH ».
+$showPreorderBanner = zm_produit_requiert_noms($product);
+
 require __DIR__ . '/includes/site-header.php';
 ?>
+
+<?php if ($showPreorderBanner): ?>
+  <div class="zm-preorder-marquee">
+    <div class="zm-marquee-track">
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+    </div>
+  </div>
+<?php endif; ?>
 
 <div class="container zm-section" style="padding-top:60px;">
   <p class="zm-breadcrumb">
@@ -148,7 +163,20 @@ require __DIR__ . '/includes/site-header.php';
           break;
         }
       }
-      if ($hasSvgImage): ?>
+      // Personnalisation par noms : affichée uniquement pour l'article "I FEEL THE ZEROH".
+      $requiertNoms = zm_produit_requiert_noms($product);
+      if ($hasSvgImage || $requiertNoms): ?>
+        <?php if ($requiertNoms): ?>
+          <!-- Champ obligatoire : un nom par exemplaire commandé (article "I FEEL THE ZEROH"). -->
+          <label class="form-label mt-4">Noms à personnaliser <span class="text-danger">*</span></label>
+          <p class="form-text small mb-2">Saisis un nom par ligne. </p>
+          <textarea class="form-control" name="personnalisation_noms" id="personnalisation-noms" rows="3" required
+                    placeholder="Ex.&#160;: Jean&#160;;
+Marie&#160;;
+Sophie"></textarea>
+          <div class="mt-2 small text-secondary" id="noms-compte"></div>
+        <?php endif; ?>
+        <?php if ($hasSvgImage): ?>
         <?php
         // [nom, couleurs (2 à 5), angle]
         $gradPresets = [
@@ -236,6 +264,7 @@ require __DIR__ . '/includes/site-header.php';
             </div>
           </div>
         </div>
+        <?php endif; ?>
       <?php endif; ?>
 
       <button type="button" class="btn btn-brand btn-lg w-100" data-add-btn disabled>Ajouter au panier</button>

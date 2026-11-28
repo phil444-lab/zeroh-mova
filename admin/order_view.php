@@ -60,12 +60,13 @@ require __DIR__ . '/includes/layout-header.php';
 
   <div class="table-responsive my-3">
     <table class="table table-admin">
-      <thead><tr><th>Article</th><th>Taille</th><th>Couleur motif</th><th>Qté</th><th>Sous-total</th></tr></thead>
+      <thead><tr><th>Article</th><th>Taille</th><th>Noms personnalisation</th><th>Couleur motif</th><th>Qté</th><th>Sous-total</th></tr></thead>
       <tbody>
         <?php foreach ($items as $item): ?>
           <tr>
             <td><?= e($item['product_name']) ?></td>
             <td><?= e($item['size']) ?></td>
+            <td><?= zm_format_personnalisation_noms($item) ?></td>
             <td><?= zm_format_couleur_motif($item) ?></td>
             <td><?= (int) $item['quantity'] ?></td>
             <td><?= format_prix((float) $item['subtotal']) ?></td>
