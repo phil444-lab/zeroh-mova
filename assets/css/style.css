@@ -150,6 +150,8 @@ a:active { opacity: 0.7; }
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .zm-brand-name { display: none; }
@@ -167,6 +169,19 @@ a:active { opacity: 0.7; }
     color: var(--zm-white);
     line-height: 1;
     padding-top: 2px;   /* recentrage optique avec le logo */
+    /* Empêche tout débordement sur petite largeur : le titre reste sur une
+       ligne, ne dépasse jamais de l'écran et reste aligné avec le logo. */
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 380px) {
+    .zm-brand-name {
+      font-size: 0.8rem;
+      letter-spacing: 1px;
+    }
   }
 }
 
@@ -478,7 +493,8 @@ a:active { opacity: 0.7; }
   font-size: clamp(3rem, 10vw, 6.3rem);
   line-height: 0.95;
   margin-bottom: 24px;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .zm-hero .gradient-text {
@@ -1037,14 +1053,21 @@ img[data-lightbox] { cursor: zoom-in; }
 .zm-lightbox-prev { left: 18px; top: 50%; transform: translateY(-50%); }
 .zm-lightbox-next { right: 18px; top: 50%; transform: translateY(-50%); }
 
-/* Mobile : flèches plus discrètes et remontées pour ne pas gêner le
-   glissement du pouce ; fermer reste en haut à droite. */
+/* Mobile : flèches placées en dessous de l'image (plus accessibles au pouce),
+   fermer reste en haut à droite. */
 @media (max-width: 576px) {
   .zm-lightbox { padding: 12px; }
   .zm-lightbox-btn { width: 40px; height: 40px; font-size: 1rem; }
-  .zm-lightbox-prev { left: 10px; }
-  .zm-lightbox-next { right: 10px; }
   .zm-lightbox-close { top: 12px; right: 12px; }
+  /* Chevrons en dessous de l'image, au-dessus de la barre de zoom */
+  .zm-lightbox-prev,
+  .zm-lightbox-next {
+    top: auto;
+    bottom: 70px;
+    transform: none;
+  }
+  .zm-lightbox-prev { left: 35%; }
+  .zm-lightbox-next { right: 35%; }
 }
 
 /* ---------------- Forms (override Bootstrap dark) ---------------- */
@@ -1358,34 +1381,67 @@ img[data-lightbox] { cursor: zoom-in; }
 }
 
 @media (max-width: 575.98px) {
+  /* Ligne 1 : image à gauche, nom + infos à droite.
+     Ligne 2 : quantité, prix total et suppression, en dessous du tout. */
   .zm-cart-item {
-    display: flex;
-    flex-direction: column;
-    row-gap: 10px;
-    gap: 0;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: 64px 1fr auto auto;
+    grid-template-rows: auto auto;
+    gap: 10px 12px;
+    align-items: start;
+    padding: 16px 0;
   }
-  .zm-cart-item img { width: 64px; height: 64px; align-self: center; }
 
-  .zm-cart-item .flex-grow-1 { width: 100%; }
-  .zm-cart-item .flex-grow-1 strong { display: block; }
-
-  .zm-cart-item .zm-qty-form {
-    width: 100%;
-    justify-content: flex-end;
+  /* Image : colonne 1, ligne 1 uniquement (pas sur toute la hauteur) */
+  .zm-cart-item img {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    width: 64px;
+    height: 64px;
     margin: 0;
   }
 
-  /* Prix + corbeille : ligne dédiée sous le stepper, alignés à droite */
-  .zm-cart-item .zm-cart-foot {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
+  /* Ligne 1 : nom + infos, occupent le reste de la ligne, alignés à droite */
+  .zm-cart-item .flex-grow-1 {
+    grid-column: 2 / -1;
+    grid-row: 1;
+    min-width: 0;
+    text-align: right;
   }
-  .zm-cart-item .zm-cart-foot .ms-3 { margin-left: 0; width: auto; }
-  .zm-cart-item .zm-cart-foot .zm-cart-remove { margin-left: 0; }
+  .zm-cart-item .flex-grow-1 strong,
+  .zm-cart-item .flex-grow-1 .small {
+    display: block;
+    text-align: right;
+  }
+
+  /* Ligne 2 : boutons de quantité (col 2), prix (col 3), suppression (col 4) */
+  .zm-cart-item .zm-qty-form {
+    grid-column: 2;
+    grid-row: 2;
+    width: auto;
+    margin: 0;
+    justify-self: start;
+  }
+
+  /* On « dissout » le pied de ligne pour placer ses enfants dans la grille */
+  .zm-cart-item .zm-cart-foot {
+    display: contents;
+  }
+
+  .zm-cart-item .zm-cart-foot .ms-3 {
+    grid-column: 3;
+    grid-row: 2;
+    margin-left: 0;
+    width: auto;
+    text-align: right;
+  }
+  .zm-cart-item .zm-cart-foot .zm-cart-remove {
+    grid-column: 4;
+    grid-row: 2;
+    justify-self: end;
+    margin: 0;
+  }
 }
 
 .zm-summary {
@@ -1932,7 +1988,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
   /* Hero : titre et vidéo à taille humaine */
   .zm-hero-video { min-height: 400px; padding: 52px 0 28px; }
-  .zm-hero h1 { font-size: clamp(2.3rem, 9vw, 3.2rem); white-space: nowrap; }
+  .zm-hero h1 { font-size: clamp(2.3rem, 9vw, 3.2rem); max-width: 100%; overflow-wrap: anywhere; }
 
   /* Galerie produit : gap plus fin sur très petit écran
      (la grille 2 colonnes est définie dans le bloc ≤ 768px) */
@@ -2273,7 +2329,8 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 .zm-presets .zm-chip { width: 48px; aspect-ratio: 1; }
 
 @media (max-width: 576px) {
-  .pdp-options-row { flex-direction: column; gap: 16px; }
+  .pdp-options-row { flex-direction: column; gap: 16px; align-items: flex-start; }
+  .pdp-option-col { flex: 1; min-width: auto; width: 100%; }
   .zm-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .zm-own-grad { justify-content: flex-start; }
   .zm-angle-slider { flex-direction: column; align-items: flex-start; gap: 6px; }

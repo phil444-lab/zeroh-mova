@@ -802,7 +802,16 @@ document.addEventListener('DOMContentLoaded', function () {
         drag = { x: rest.x, y: rest.y, moved: true };
       } else { drag = null; }
     } else if (left.length === 0) {
+      var swipeDx = drag ? e.clientX - drag.x : 0;
+      var swipeDy = drag ? e.clientY - drag.y : 0;
       drag = null;
+      // Swipe horizontal pour changer d'image quand l'image n'est pas zoomée.
+      // Swipe vers la gauche (dx < 0) = image suivante ; vers la droite (dx > 0) = image précédente.
+      if (!pinch && Z.s <= 1.001 && Math.abs(swipeDx) > 60 &&
+          Math.abs(swipeDx) > Math.abs(swipeDy) * 1.5) {
+        step(swipeDx > 0 ? -1 : 1);
+        lastTap.t = 0; // annule un éventuel double-tap
+      }
     }
     paintZoom(false);
 
