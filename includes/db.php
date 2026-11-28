@@ -81,11 +81,12 @@ function db(): PDO
             PDO::ATTR_PERSISTENT         => false, // serverless : pas de persistent
         ];
 
-        // SSL pour TiDB Cloud (obligatoire avec sslaccept=strict).
-        // Sous Docker ciblant TiDB Cloud, on active aussi le SSL :
-        // le certificat est monté dans le conteneur via le volume .:/app.
-        $isDocker = getenv('DB_HOST') !== false;
-        if (defined('DB_SSL') && DB_SSL) {
+        // SSL pour TiDB Cloud (obligatoire sur les clusters serverless : TLS requis).
+        // Forcer le transport sécurisé quand l'host est TiDB Cloud.
+        $isTiDB = strpos((string) $host, 'tidbcloud.com') !== false;
+        $useSSL = $isTiDB || (defined('DB_SSL') && DB_SSL);
+
+        if ($useSSL) {
             $sslCert = defined('DB_SSL_CERT') && DB_SSL_CERT !== ''
                 ? DB_SSL_CERT
                 : __DIR__ . '/../certs/tidb-ca.pem';
