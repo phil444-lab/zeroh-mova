@@ -5,6 +5,9 @@
 // $_SESSION classique ne fonctionne pas.
 // ---------------------------------------------------------------------
 
+// Charger la config et la fonction db() (définies dans includes/db.php)
+require_once __DIR__ . '/db.php';
+
 if (!defined('SESSION_DB_TABLE')) {
     define('SESSION_DB_TABLE', 'sessions');
 }

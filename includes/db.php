@@ -90,7 +90,11 @@ function db(): PDO
                 ? DB_SSL_CERT
                 : __DIR__ . '/../certs/tidb-ca.pem';
 
-            $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCert;
+            if (is_file($sslCert)) {
+                $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCert;
+            } else {
+                error_log('[ZEROH MOVA][DB] Certificat SSL introuvable : ' . $sslCert . ' — connexion sans vérification CA');
+            }
             $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
         }
 
