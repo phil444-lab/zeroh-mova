@@ -78,13 +78,28 @@ function zm_session_start(): void
                      VALUES (:id, :data, :expiry)
                      ON DUPLICATE KEY UPDATE session_data = :data, expiry = :expiry"
                 );
-                return $stmt->execute([
+                $result = $stmt->execute([
                     'id'     => $sessionId,
                     'data'   => $sessionData,
                     'expiry' => $expiry,
                 ]);
+                if (!$result) {
+                    error_log(sprintf(
+                        '[ZEROH MOVA][SESSION] Écriture session refusée sans exception : id=%s, taille=%d octets',
+                        $sessionId,
+                        strlen($sessionData)
+                    ));
+                }
+                return $result;
             } catch (Throwable $e) {
-                error_log('[ZEROH MOVA][SESSION] Erreur écriture : ' . $e->getMessage());
+                error_log(sprintf(
+                    '[ZEROH MOVA][SESSION] Erreur écriture session : %s (id=%s, taille=%d octets, %s:%d)',
+                    $e->getMessage(),
+                    $sessionId,
+                    strlen($sessionData),
+                    $e->getFile(),
+                    $e->getLine()
+                ));
                 return false;
             }
         },
@@ -113,4 +128,37 @@ function zm_session_start(): void
     );
 
     session_start();
+
+    /*
+     * À l'arrêt du script, on force l'écriture de la session TANT QUE la
+     * connexion à la base de données est encore valide.
+     *
+     * Si on laisse PHP écrire la session pendant le request shutdown (après
+     * destruction des ressources), l'erreur remonte sous la forme illisible :
+     *   "PHP Request Shutdown: Failed to write session data using user defined
+     *    save handler. (...) in Unknown on line 0"
+     *
+     * En écrivant explicitement ici, on conserve le vrai message et le vrai
+     * numéro de ligne. error_get_last() capte ensuite l'erreur réelle.
+     */
+    register_shutdown_function(function () {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            return;
+        }
+
+        $ok = session_write_close();
+
+        $error = error_get_last();
+        if (!$ok || ($error !== null && stripos((string) ($error['message'] ?? ''), 'session') !== false)) {
+            error_log(sprintf(
+                '[ZEROH MOVA][SESSION][SHUTDOWN] Écriture session à l’arrêt du script : %s '
+                . '(session_write_close : %s, fichier : %s, ligne : %s, type : %s)',
+                $error['message'] ?? 'aucune erreur',
+                $ok ? 'ok' : 'échec',
+                $error['file'] ?? 'inconnu',
+                $error['line'] ?? 'inconnu',
+                $error['type'] ?? 'inconnu'
+            ));
+        }
+    });
 }
