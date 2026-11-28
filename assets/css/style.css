@@ -1149,7 +1149,7 @@ img[data-lightbox] { cursor: zoom-in; }
   width: max-content;     /* ne s'étale pas sur toute la largeur */
   align-items: center;
   gap: 8px;               /* − / nombre / + bien serrés */
-  margin-top: 10px;       /* espace respirant sous le label « Quantité » */
+  
 }
 
 .zm-pdp-qty .zm-qty-value {
