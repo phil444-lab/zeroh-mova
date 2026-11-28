@@ -76,12 +76,14 @@ function zm_session_start(): void
                 $stmt = $pdo->prepare(
                     "INSERT INTO {$table} (session_id, session_data, expiry)
                      VALUES (:id, :data, :expiry)
-                     ON DUPLICATE KEY UPDATE session_data = :data, expiry = :expiry"
+                     ON DUPLICATE KEY UPDATE session_data = :data2, expiry = :expiry2"
                 );
                 $result = $stmt->execute([
                     'id'     => $sessionId,
                     'data'   => $sessionData,
                     'expiry' => $expiry,
+                    'data2'  => $sessionData,
+                    'expiry2'=> $expiry,
                 ]);
                 if (!$result) {
                     error_log(sprintf(
@@ -146,7 +148,7 @@ function zm_session_start(): void
             return;
         }
 
-        $ok = session_write_close();
+        $ok = @session_write_close();
 
         $error = error_get_last();
         if (!$ok || ($error !== null && stripos((string) ($error['message'] ?? ''), 'session') !== false)) {
