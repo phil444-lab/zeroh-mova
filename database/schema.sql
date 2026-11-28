@@ -411,3 +411,14 @@ INSERT INTO settings (setting_key, setting_value) VALUES
 ('shipping_fee', '4.90'),
 ('free_shipping_threshold', '150'),
 ('low_stock_threshold', '3');
+
+-- ---------------------------------------------------------------------
+-- Sessions PHP stockées dans TiDB (requis sur Vercel serverless)
+-- Utilisé par includes/session.php (gestionnaire de session personnalisé).
+-- ---------------------------------------------------------------------
+CREATE TABLE sessions (
+    session_id VARCHAR(128) PRIMARY KEY,
+    session_data TEXT NOT NULL,
+    expiry INT UNSIGNED NOT NULL,
+    INDEX idx_expiry (expiry)
+) ENGINE=InnoDB;

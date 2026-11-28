@@ -81,20 +81,30 @@ function db(): PDO
             PDO::ATTR_PERSISTENT         => false, // serverless : pas de persistent
         ];
 
-        // SSL pour TiDB Cloud (obligatoire sur les clusters serverless : TLS requis).
-        // Forcer le transport sécurisé quand l'host est TiDB Cloud.
+        // SSL/TLS pour TiDB Cloud (obligatoire sur les clusters serverless : TLS requis).
+        // TiDB Cloud refuse les connexions non chiffrées (SQLSTATE[HY000] [1105]).
         $isTiDB = strpos((string) $host, 'tidbcloud.com') !== false;
-        $useSSL = $isTiDB || (defined('DB_SSL') && DB_SSL);
+        $useSSL = $isTiDB || (defined('DB_SSL') && DB_SSL) || (int) $port === 4000;
 
         if ($useSSL) {
             $sslCert = defined('DB_SSL_CERT') && DB_SSL_CERT !== ''
                 ? DB_SSL_CERT
                 : __DIR__ . '/../certs/tidb-ca.pem';
 
+            if (!is_file($sslCert) && PHP_OS_FAMILY !== 'Windows') {
+                // Sur le conteneur Vercel (Debian), le magasin de racines système
+                // contient le CA Let’s Encrypt utilisé par TiDB Cloud.
+                $systemCa = '/etc/ssl/certs/ca-certificates.crt';
+                if (is_file($systemCa)) {
+                    $sslCert = $systemCa;
+                    error_log('[ZEROH MOVA][DB] Certificat TiDB introuvable, utilisation du magasin de racines système : ' . $systemCa);
+                }
+            }
+
             if (is_file($sslCert)) {
                 $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCert;
             } else {
-                error_log('[ZEROH MOVA][DB] Certificat SSL introuvable : ' . $sslCert . ' — connexion sans vérification CA');
+                error_log('[ZEROH MOVA][DB] Aucun certificat CA disponible pour la connexion TiDB TLS');
             }
             $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
         }
