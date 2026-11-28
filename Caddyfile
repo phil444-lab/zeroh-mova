@@ -1,21 +1,19 @@
-{$PORT:80}
-
-root * /app
-
-encode zstd gzip
-
-# Exécuter les fichiers PHP via l'interpréteur embarqué de FrankenPHP
-@php {
-    path *.php
-    file *.php
+{
+    frankenphp
+    auto_https off
+    admin off
 }
 
-php_server @php
+:{$PORT:80} {
+    root * /app
 
-# Servir les fichiers statiques (CSS, JS, images, etc.)
-file_server {
-    index index.php
+    # Jamais accessibles depuis le web
+    @blocked path /includes/* /certs/* /.env* /*.sql /*.ps1 /migrate-* /check-* /test-* /create-db* /Dockerfile* /docker-compose* /Caddyfile /.git/*
+    respond @blocked 404
+
+    encode zstd gzip
+
+    php_server {
+        try_files {path} {path}/index.php
+    }
 }
-
-# Rediriger les requêtes de répertoire vers index.php
-try_files {path} {path}/ index.php
