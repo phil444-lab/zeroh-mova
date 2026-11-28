@@ -4,4 +4,18 @@ root * /app
 
 encode zstd gzip
 
-php_server
+# Exécuter les fichiers PHP via l'interpréteur embarqué de FrankenPHP
+@php {
+    path *.php
+    file *.php
+}
+
+php_server @php
+
+# Servir les fichiers statiques (CSS, JS, images, etc.)
+file_server {
+    index index.php
+}
+
+# Rediriger les requêtes de répertoire vers index.php
+try_files {path} {path}/ index.php
