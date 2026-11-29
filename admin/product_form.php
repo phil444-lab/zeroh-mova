@@ -103,6 +103,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
             }
         }
 
+        // Invalider le cache des produits pour que la boutique affiche immédiatement les changements
+        $cacheDir = __DIR__ . '/../cache';
+        foreach (glob($cacheDir . '/zm_products_*.php') as $file) {
+            @unlink($file);
+        }
+
         redirect(BASE_URL . '/admin/product_form.php?id=' . $productId . '&saved=1');
     }
 }

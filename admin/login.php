@@ -54,12 +54,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
       <label class="form-label">Identifiant</label>
       <input type="text" name="username" class="form-control mb-3" required autofocus>
       <label class="form-label">Mot de passe</label>
-      <input type="password" name="password" class="form-control mb-4" required>
-      <button type="submit" class="btn btn-brand w-100">Se connecter</button>
+      <div class="input-group has-password-toggle">
+        <input type="password" name="password" class="form-control" required>
+        <button class="btn btn-outline-secondary password-toggle" type="button" id="toggleAdminLoginPassword">
+          <i class="bi bi-eye-slash"></i>
+        </button>
+      </div>
+      <button type="submit" class="btn btn-brand w-100 mt-3">Se connecter</button>
     </form>
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Toggle affichage/masquage mot de passe
+  document.querySelectorAll('.password-toggle').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const input = this.previousElementSibling;
+      const icon = this.querySelector('i');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.replace('bi-eye-slash', 'bi-eye');
+      } else {
+        input.type = 'password';
+        icon.classList.replace('bi-eye', 'bi-eye-slash');
+      }
+    });
+  });
+</script>
 <?php require __DIR__ . '/includes/toasts.php'; ?>
 </body>
 </html>

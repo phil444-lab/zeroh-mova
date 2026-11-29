@@ -251,6 +251,47 @@ a:active { opacity: 0.7; }
   margin-left: 2px;
 }
 
+/* Icône panier rapide en mobile (à gauche du burger, cachée sur desktop ≥ 992 px). */
+.zm-cart-mobile {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--zm-white);
+  text-decoration: none;
+  border-radius: 6px;
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+.zm-cart-mobile i { font-size: 1.3rem; line-height: 1; }
+.zm-cart-mobile:hover,
+.zm-cart-mobile:focus-visible {
+  background: rgba(255,255,255,0.10);
+  outline: 2px solid var(--zm-white);
+  outline-offset: 2px;
+}
+
+/* Badge « nombre d'articles » sur l'icône panier mobile. */
+.zm-cart-badge-mobile {
+  position: absolute;
+  top: 4px;
+  right: -2px;
+  background: var(--zm-orange);
+  color: #000;
+  font-weight: 700;
+  font-size: 0.65rem;
+  min-width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  padding: 0 4px;
+  line-height: 1;
+}
+
 /* ---------------- Boutons ---------------- */
 
 .btn-brand {

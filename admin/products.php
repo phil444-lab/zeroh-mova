@@ -20,7 +20,7 @@ require __DIR__ . '/includes/layout-header.php';
 <div class="panel">
   <div class="table-responsive">
     <table class="table table-admin">
-      <thead><tr><th>Image</th><th>Nom</th><th>Catégories</th><th>Prix</th><th>Coût</th><th>Poids</th><th>Stock (par taille)</th><th>Statut</th><th></th></tr></thead>
+      <thead><tr><th>Image</th><th>Nom</th><th>Catégories</th><th>Prix</th><th>Coût</th><th>Poids</th><th>Stock (par taille)</th><th>Statut</th><th>Actions</th></tr></thead>
       <tbody>
         <?php foreach ($products as $p): ?>
           <?php $images = get_product_images($p['id']); $sizes = get_product_sizes($p['id']); $pCats = get_product_categories($p['id']); ?>
@@ -51,6 +51,7 @@ require __DIR__ . '/includes/layout-header.php';
             <td><?= $p['active'] ? '<span class="badge-status badge-green">Actif</span>' : '<span class="badge-status badge-gray">Masqué</span>' ?></td>
             <td>
               <a href="<?= BASE_URL ?>/admin/product_form.php?id=<?= (int) $p['id'] ?>" class="text-decoration-none" style="color:var(--zm-orange);">Modifier</a>
+              <button type="button" class="btn btn-outline-danger btn-sm zm-delete-product" data-id="<?= (int) $p['id'] ?>" data-name="<?= e($p['name']) ?>" title="Supprimer ce produit"><i class="bi bi-trash"></i></button>
             </td>
           </tr>
         <?php endforeach; ?>
@@ -63,3 +64,33 @@ require __DIR__ . '/includes/layout-header.php';
 </div>
 
 <?php require __DIR__ . '/includes/layout-footer.php'; ?>
+
+<script>
+document.querySelectorAll('.zm-delete-product').forEach(btn => {
+  btn.addEventListener('click', function () {
+    const id = this.dataset.id;
+    const name = this.dataset.name;
+    if (!confirm('Supprimer le produit « ' + name + '" ?\n\nCette action est irréversible : le produit, ses tailles, ses images et ses catégories seront supprimés.\nLes commandes passées garderont l\'historique des articles (le produit sera dissocié des lignes de commande).')) {
+      return;
+    }
+
+    const form = new FormData();
+    form.append('csrf_token', '<?= e(csrf_token()) ?>');
+    form.append('product_id', id);
+
+    fetch('<?= BASE_URL ?>/admin/api/delete_product.php', {
+      method: 'POST',
+      body: form
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.ok) {
+          this.closest('tr').remove();
+        } else {
+          alert(data.error || 'Erreur lors de la suppression.');
+        }
+      })
+      .catch(() => alert('Erreur réseau lors de la suppression.'));
+  });
+});
+</script>

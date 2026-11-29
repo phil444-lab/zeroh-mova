@@ -65,6 +65,12 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
            style.css) — sur desktop le logo seul suffit déjà. -->
       <span class="zm-brand-name"><?= e($nom_boutique) ?></span>
     </a>
+    <!-- Panier rapide en mobile : icône à gauche du burger, renvoie vers la page panier,
+         badge = nombre d'articles (mis à jour par main.js → updateCartCount()). -->
+    <a href="<?= BASE_URL ?>/panier.php" class="zm-cart-mobile d-lg-none text-decoration-none" aria-label="Panier">
+      <i class="bi bi-bag"></i>
+      <span class="badge zm-cart-badge-mobile<?= $cartCount > 0 ? '' : ' d-none' ?>" id="cart-count-mobile"><?= $cartCount ?></span>
+    </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#zmNav">
       <span class="navbar-toggler-icon"></span>
     </button>

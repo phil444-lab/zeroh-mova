@@ -103,11 +103,53 @@ $net = max(0, $subtotal - $discount);
 $shipping = $freeShipping ? 0.0 : (float) $shippingQuote['price'];
 $total = $net + $shipping;
 $couponCode = $_SESSION['coupon']['code'] ?? null;
+
+// Vérification rapide du coupon avant de créer la commande
+if (!empty($couponCode)) {
+    $couponCheck = db()->prepare('SELECT usage_limit, used_count, active FROM coupons WHERE code = :code');
+    $couponCheck->execute(['code' => $couponCode]);
+    $couponRow = $couponCheck->fetch();
+    if (!$couponRow || !$couponRow['active']) {
+        $_SESSION['checkout_error'] = 'Code promo invalide.';
+        redirect(BASE_URL . '/panier.php');
+    }
+    if ($couponRow['usage_limit'] !== null && (int) $couponRow['used_count'] >= (int) $couponRow['usage_limit']) {
+        $_SESSION['checkout_error'] = 'Ce code promo a atteint sa limite d\'utilisation.';
+        redirect(BASE_URL . '/panier.php');
+    }
+}
+
 $pdo = db();
 $orderNumber = generer_numero_commande();
 
+// --- Vérification rapide du stock avant d'ouvrir la transaction ---
+foreach ($lines as $line) {
+    if (!empty($line['stock_suffisant']) && $line['stock_suffisant'] === true) {
+        continue;
+    }
+    $stock = get_product_size_stock($line['product_id'], $line['size']);
+    if ($stock === null || (int) $stock < (int) $line['qty']) {
+        $_SESSION['checkout_error'] = 'Stock insuffisant pour « ' . e($line['name']) . ' » (taille ' . e($line['size']) . ').';
+        redirect(BASE_URL . '/panier.php');
+    }
+}
+
 $pdo->beginTransaction();
 try {
+    // Verrouiller les lignes de stock pour éviter la survente concurrente.
+    // SELECT ... FOR UPDATE bloque les autres transactions tant que la nôtre
+    // n'est pas commise ou annulée.
+    foreach ($lines as $line) {
+        $lockStmt = $pdo->prepare(
+            'SELECT stock FROM product_sizes WHERE product_id = :pid AND size = :size FOR UPDATE'
+        );
+        $lockStmt->execute(['pid' => $line['product_id'], 'size' => $line['size']]);
+        $stockRow = $lockStmt->fetch();
+        if (!$stockRow || (int) $stockRow['stock'] < (int) $line['qty']) {
+            throw new Exception('Stock insuffisant pour « ' . $line['name'] . ' » (taille ' . $line['size'] . ').');
+        }
+    }
+
     // Colonnes ajoutées après la création initiale du tunnel : leur absence
     // (migration non appliquée) ne doit pas faire échouer la commande.
     $optionalColumns = [];

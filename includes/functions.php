@@ -615,6 +615,18 @@ function get_product_sizes(int $productId): array
     return $stmt->fetchAll();
 }
 
+/**
+ * Retourne le stock disponible pour une taille d'un produit, ou null si la
+ * combinaison produit/taille n'existe pas.
+ */
+function get_product_size_stock(int $productId, string $size): ?int
+{
+    $stmt = db()->prepare('SELECT stock FROM product_sizes WHERE product_id = :id AND size = :size');
+    $stmt->execute(['id' => $productId, 'size' => $size]);
+    $row = $stmt->fetch();
+    return $row ? (int) $row['stock'] : null;
+}
+
 // ---------------------------------------------------------------------
 // Catégories (boutique — liaison plusieurs-à-plusieurs avec les produits)
 // ---------------------------------------------------------------------
@@ -701,12 +713,24 @@ function &cart_items(): array
     return $_SESSION['cart'];
 }
 
-function cart_add(int $productId, string $size, int $qty = 1, ?string $colorMode = null, ?string $colorValue = null, ?int $colorAngle = null, ?array $personnalisationNoms = null): void
+function cart_add(int $productId, string $size, int $qty = 1, ?string $colorMode = null, ?string $colorValue = null, ?int $colorAngle = null, ?array $personnalisationNoms = null): bool
 {
     // Même borne que le panier : entre 1 et 20 par ligne.
     $qty = max(1, min(20, $qty));
+
+    // Vérification du stock : la taille doit exister et le stock suffisant
+    // (en tenant compte de ce qui est déjà au panier pour cette même ligne).
+    $stock = get_product_size_stock($productId, $size);
+    if ($stock === null) {
+        return false; // Taille inexistante pour ce produit
+    }
     $cart = &cart_items();
     $key = $productId . '_' . $size;
+    $qtyDejaAuPanier = isset($cart[$key]) ? (int) ($cart[$key]['qty'] ?? 0) : 0;
+    if ($stock < $qtyDejaAuPanier + $qty) {
+        return false; // Stock insuffisant
+    }
+
     $couleur = [];
     if ($colorMode !== null) {
         $couleur['color_mode'] = $colorMode;
@@ -731,6 +755,8 @@ function cart_add(int $productId, string $size, int $qty = 1, ?string $colorMode
     } else {
         $cart[$key] = array_merge(['product_id' => $productId, 'size' => $size, 'qty' => $qty], $couleur);
     }
+
+    return true;
 }
 
 function cart_update(string $key, int $qty): void
@@ -795,6 +821,19 @@ function cart_lines(): array
         }
     }
 
+    // --- 1 seule requête : le stock par taille pour chaque produit du panier ---
+    $stocks = [];
+    if (!empty($productIds)) {
+        $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+        $stmt = db()->prepare(
+            "SELECT product_id, size, stock FROM product_sizes WHERE product_id IN ($placeholders)"
+        );
+        $stmt->execute($productIds);
+        foreach ($stmt->fetchAll() as $s) {
+            $stocks[(int) $s['product_id']][$s['size']] = (int) $s['stock'];
+        }
+    }
+
     // --- 1 seule requête : la 1re image de chaque produit du panier ---
     $images = [];
     if (!empty($productIds)) {
@@ -819,11 +858,13 @@ function cart_lines(): array
         if (!$product) {
             continue;
         }
+        $size = $item['size'];
+        $stock = $stocks[$productId][$size] ?? 0;
         $lines[] = [
             'key' => $key,
             'product_id' => $product['id'],
             'name' => $product['name'],
-            'size' => $item['size'],
+            'size' => $size,
             'qty' => $item['qty'],
             // Surcharge dégradé : +10 € par article quand le motif est en dégradé.
             'price' => (float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 10.0 : 0.0),
@@ -835,6 +876,8 @@ function cart_lines(): array
             // Poids unitaire en kg (déf. 0,3 kg si non renseigné)
             'weight_kg' => (float) ($product['weight_kg'] ?? 0) > 0 ? (float) $product['weight_kg'] : 0.3,
             'image' => $images[$product['id']] ?? null,
+            'stock' => $stock,
+            'stock_suffisant' => $stock >= (int) $item['qty'],
         ];
     }
     return $lines;

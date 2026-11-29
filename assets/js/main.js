@@ -349,14 +349,15 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 function updateCartCount(count) {
-  var el = document.getElementById('cart-count');
-  if (!el) return;
-  el.textContent = count;
-  if (count > 0) {
-    el.classList.remove('d-none');
-  } else {
-    el.classList.add('d-none');
-  }
+  // Met à jour TOUS les badges panier (desktop dans le nav + icône mobile à gauche du burger).
+  document.querySelectorAll('#cart-count, #cart-count-mobile').forEach(function (el) {
+    el.textContent = count;
+    if (count > 0) {
+      el.classList.remove('d-none');
+    } else {
+      el.classList.add('d-none');
+    }
+  });
 }
 
 function formatPrice(n) {

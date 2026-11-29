@@ -47,6 +47,13 @@ if (isset($_POST['personnalisation_noms'])) {
 
 // Noms de personnalisation : acceptés même si le nombre ne correspond pas
 // exactement à la quantité (un simple avertissement est affiché côté client).
-cart_add($productId, $size, $qty, $colorMode, $colorValue, $colorAngle, $personnalisationNoms);
+$ajoute = cart_add($productId, $size, $qty, $colorMode, $colorValue, $colorAngle, $personnalisationNoms);
+if (!$ajoute) {
+    echo json_encode([
+        'ok' => false,
+        'error' => 'Stock insuffisant pour cette taille. La quantité demandée n\'est pas disponible.'
+    ]);
+    exit;
+}
 
 echo json_encode(['ok' => true, 'count' => cart_count()]);

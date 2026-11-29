@@ -110,7 +110,12 @@ require __DIR__ . '/../includes/site-header.php';
       <input type="tel" name="phone" class="form-control mb-4" value="<?= e($_POST['phone'] ?? '') ?>">
 
       <label class="form-label">Mot de passe <span class="text-danger">*</span></label>
-      <input type="password" name="password" class="form-control mb-4" required minlength="6">
+      <div class="input-group has-password-toggle">
+        <input type="password" name="password" class="form-control" required minlength="6">
+        <button class="btn btn-outline-secondary password-toggle" type="button" id="toggleRegisterPassword">
+          <i class="bi bi-eye-slash"></i>
+        </button>
+      </div>
 
       <hr class="my-4">
 
@@ -180,6 +185,21 @@ function initRegisterAddressAutocomplete() {
 }
 
 document.addEventListener('DOMContentLoaded', initRegisterAddressAutocomplete);
+
+// Toggle affichage/masquage mot de passe
+document.querySelectorAll('.password-toggle').forEach(btn => {
+  btn.addEventListener('click', function () {
+    const input = this.previousElementSibling;
+    const icon = this.querySelector('i');
+    if (input.type === 'password') {
+      input.type = 'text';
+      icon.classList.replace('bi-eye-slash', 'bi-eye');
+    } else {
+      input.type = 'password';
+      icon.classList.replace('bi-eye', 'bi-eye-slash');
+    }
+  });
+});
 </script>
 
 <?php require __DIR__ . '/../includes/site-footer.php'; ?>
