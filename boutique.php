@@ -31,7 +31,7 @@ if (!empty($productIds)) {
     foreach ($stmt->fetchAll() as $img) {
         $allImages[$img['product_id']][] = $img;
     }
-    $stmt = $pdo->prepare("SELECT * FROM product_sizes WHERE product_id IN ($placeholders) ORDER BY FIELD(size,'XS','S','M','L','XL','TU')");
+    $stmt = $pdo->prepare("SELECT * FROM product_sizes WHERE product_id IN ($placeholders) ORDER BY FIELD(size,'XS','S','M','L','XL')");
     $stmt->execute($productIds);
     foreach ($stmt->fetchAll() as $s) {
         $allSizes[$s['product_id']][] = $s;

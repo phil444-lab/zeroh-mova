@@ -447,7 +447,7 @@ DROP TABLE IF EXISTS `product_sizes`;
 CREATE TABLE `product_sizes` (
   `id` int NOT NULL AUTO_INCREMENT,
   `product_id` int NOT NULL,
-  `size` enum('XS','S','M','L','XL','TU') NOT NULL,
+  `size` enum('XS','S','M','L','XL') NOT NULL,
   `stock` int NOT NULL DEFAULT '10',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_product_size` (`product_id`,`size`),
