@@ -82,8 +82,12 @@ function db(): PDO
             // Timeout de connexion : évite de bloquer le script si TiDB Cloud
             // est lent ou indisponible (5 secondes max pour établir la connexion).
             PDO::ATTR_TIMEOUT            => 5,
-            PDO::MYSQL_ATTR_CONNECT_TIMEOUT => 5,
         ];
+
+        // PDO::MYSQL_ATTR_CONNECT_TIMEOUT n'existe pas sur tous les drivers PHP.
+        if (defined('PDO::MYSQL_ATTR_CONNECT_TIMEOUT')) {
+            $options[PDO::MYSQL_ATTR_CONNECT_TIMEOUT] = 5;
+        }
 
         // SSL/TLS pour TiDB Cloud (obligatoire sur les clusters serverless : TLS requis).
         // TiDB Cloud refuse les connexions non chiffrées (SQLSTATE[HY000] [1105]).

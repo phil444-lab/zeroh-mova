@@ -11,9 +11,14 @@
 if (!function_exists('cache_path')) {
     function cache_path(string $key): string
     {
+        // Sur Vercel/serverless, le filesystem de l'app est read-only.
+        // On tente le dossier local ../cache, sinon on bascule sur /tmp.
         $dir = __DIR__ . '/../cache';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0777, true);
+        if (!is_dir($dir) && !@mkdir($dir, 0777, true)) {
+            $dir = '/tmp/zm-cache';
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0777, true);
+            }
         }
         $safe = preg_replace('/[^a-z0-9_-]/i', '_', $key);
         return $dir . '/' . $safe . '.php';
@@ -59,14 +64,18 @@ if (!function_exists('cache_set')) {
 }
 
 if (!function_exists('cache_clear')) {
-    function cache_clear(string $key = null): void
+    function cache_clear(?string $key = null): void
     {
+        // Même logique que cache_path() pour trouver le bon dossier.
         $dir = __DIR__ . '/../cache';
+        if (!is_dir($dir) && !@mkdir($dir, 0777, true)) {
+            $dir = '/tmp/zm-cache';
+        }
         if (!is_dir($dir)) {
             return;
         }
         if ($key !== null) {
-            @unlink(cache_path($key));
+            @unlink($dir . '/' . preg_replace('/[^a-z0-9_-]/i', '_', $key) . '.php');
             return;
         }
         foreach (glob($dir . '/*.php') as $file) {
