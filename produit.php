@@ -308,6 +308,69 @@ Sophie"></textarea>
         <?php endif; ?>
       <?php endif; ?>
 
+      <!-- Guide des tailles : menu déroulant avant le bouton « Ajouter au panier » -->
+      <div class="accordion mt-4 mb-4" id="accordionGuideTailles">
+        <div class="accordion-item border-0 shadow-sm">
+          <h2 class="accordion-header" id="headingGuideTailles">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseGuideTailles" aria-expanded="false" aria-controls="collapseGuideTailles" style="background: var(--zm-orange); color: #0a0a0a; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border: none; box-shadow: none;">
+              <i class="bi bi-rulers me-2"></i>Guide des tailles
+            </button>
+          </h2>
+          <div id="collapseGuideTailles" class="accordion-collapse collapse" aria-labelledby="headingGuideTailles" data-bs-parent="#accordionGuideTailles">
+            <div class="accordion-body p-3">
+              <div class="table-responsive">
+                <table class="table table-sm table-bordered text-center align-middle mb-0">
+                  <thead class="table-dark">
+                    <tr>
+                      <th></th>
+                      <th>36 <br><span class="small fw-normal">XS</span></th>
+                      <th>38 <br><span class="small fw-normal">S</span></th>
+                      <th>40 <br><span class="small fw-normal">M</span></th>
+                      <th>42 <br><span class="small fw-normal">L</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th class="text-start fw-bold">Taille (FR)</th>
+                      <td>36</td><td>38</td><td>40</td><td>42</td>
+                    </tr>
+                    <tr>
+                      <th class="text-start fw-bold">Taille (Int.)</th>
+                      <td>XS</td><td>S</td><td>M</td><td>L</td>
+                    </tr>
+                    <tr>
+                      <th class="text-start fw-bold">Poitrine (cm)</th>
+                      <td>70</td><td>76</td><td>82</td><td>88</td>
+                    </tr>
+                    <tr>
+                      <th class="text-start fw-bold">Tour de taille (cm)</th>
+                      <td>58</td><td>64</td><td>70</td><td>76</td>
+                    </tr>
+                    <tr>
+                      <th class="text-start fw-bold">Hanches (cm)</th>
+                      <td>87–93</td><td>93–99</td><td>99–105</td><td>105–111</td>
+                    </tr>
+                    <tr>
+                      <th class="text-start fw-bold">Carrure (cm)</th>
+                      <td>35</td><td>36</td><td>37</td><td>38</td>
+                    </tr>
+                    <tr>
+                      <th class="text-start fw-bold">Longueur (cm)</th>
+                      <td>48,5</td><td>50</td><td>51,5</td><td>53</td>
+                    </tr>
+                    <tr>
+                      <th class="text-start fw-bold">Manches (cm)</th>
+                      <td>16,5</td><td>17,2</td><td>17,9</td><td>18,6</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <!-- <p class="mb-0 small text-muted mt-2">Mesures exprimées en centimètres (cm).</p> -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <button type="button" class="btn btn-brand btn-lg w-100" data-add-btn disabled>Ajouter au panier</button>
 
       <p class="mt-4 d-lg-none">
