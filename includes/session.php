@@ -24,7 +24,7 @@ function zm_session_start(): void
     }
 
     $table    = SESSION_DB_TABLE;
-    $lifetime = (int) ini_get('session.gc_maxlifetime');
+    $lifetime = (int) (getenv('SESSION_LIFETIME') ?: ini_get('session.gc_maxlifetime'));
     $dbReady  = false;
 
     // Données de session lues depuis TiDB (pour détecter si elles changent
