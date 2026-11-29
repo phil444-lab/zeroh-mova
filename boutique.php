@@ -119,13 +119,17 @@ require __DIR__ . '/includes/site-header.php';
                       case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
                   }
               }
+              // Mova Cap : pas de sélection de taille, taille unique "TU".
+              $estMovaCap = str_contains($slugLower, 'mova-cap');
               ?>
+              <?php if (!$estMovaCap): ?>
               <div class="size-row">
                 <?php foreach ($sizes as $s): ?>
                   <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $isSleeve ? 'data-long-sleeve="1"' : '' ?> <?= in_array($s['size'], $lateDecemberSizes) ? 'data-late-december="1"' : '' ?> <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
                 <?php endforeach; ?>
               </div>
-              <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn disabled>Ajouter au panier</button>
+              <?php endif; ?>
+              <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn<?= $estMovaCap ? '' : ' disabled' ?>>Ajouter au panier</button>
             </div>
           </div>
         </div>

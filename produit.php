@@ -17,6 +17,17 @@ $titre_page = e($product['name']) . ' — ' . SITE_NOM;
 $images = get_product_images($product['id']);
 $sizes = get_product_sizes($product['id']);
 
+// Détection catégorie Mova Cap (bonnet) : pas de sélection de taille,
+// une taille unique "TU" fait office de stock global pour savoir si c'est sold out.
+$productCategories = get_product_categories($product['id']);
+$estMovaCap = false;
+foreach ($productCategories as $cat) {
+    if ($cat['slug'] === 'mova-cap') {
+        $estMovaCap = true;
+        break;
+    }
+}
+
 // Bande défilante précommande : affichée uniquement pour l'article « I FEEL THE ZEROH ».
 $showPreorderBanner = zm_produit_requiert_noms($product);
 
@@ -155,6 +166,7 @@ require __DIR__ . '/includes/site-header.php';
 
       <!-- Taille et Quantité sur la même ligne -->
       <div class="pdp-options-row">
+        <?php if (!$estMovaCap): ?>
         <div class="pdp-option-col">
           <label class="form-label">Taille</label>
           <?php
@@ -185,6 +197,7 @@ require __DIR__ . '/includes/site-header.php';
             <?php endforeach; ?>
           </div>
         </div>
+        <?php endif; ?>
         <div class="pdp-option-col">
           <label class="form-label">Quantité</label>
           <div class="zm-pdp-qty" data-pdp-qty>
@@ -192,6 +205,10 @@ require __DIR__ . '/includes/site-header.php';
             <span class="zm-qty-value fw-bold" data-pdp-qty-value>1</span>
             <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="1" aria-label="Augmenter la quantité"><i class="bi bi-plus"></i></button>
           </div>
+          <?php if ($estMovaCap): ?>
+          <input type="hidden" name="pdp-size" value="TU">
+          <span class="form-text small mt-2">Taille unique — stock global.</span>
+          <?php endif; ?>
         </div>
       </div>
 

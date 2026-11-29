@@ -78,10 +78,9 @@ unset($_SESSION['register_warning']);
 </section>
 
 <?php
-// 8 images éditoriales depuis le dossier galerie (ordre : 2.jpeg → 9.jpeg,
-// 1.jpeg sera ajouté plus tard pour compléter les 9)
+// 9 images éditoriales depuis le dossier galerie (ordre : 1.jpeg → 9.jpeg)
 $galerie_dir = __DIR__ . '/assets/images/galerie/';
-$galerie_order = ['2.jpeg', '3.jpeg', '4.jpeg', '5.jpeg', '6.jpeg', '7.jpeg', '8.jpeg', '9.jpeg'];
+$galerie_order = ['1.jpeg', '2.jpeg', '3.jpeg', '4.jpeg', '5.jpeg', '6.jpeg', '7.jpeg', '8.jpeg', '9.jpeg'];
 $galerie_images = [];
 foreach ($galerie_order as $f) {
     if (file_exists($galerie_dir . $f)) {
