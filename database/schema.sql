@@ -78,7 +78,7 @@ CREATE TABLE product_images (
 CREATE TABLE product_sizes (
     id INT AUTO_INCREMENT PRIMARY KEY,
     product_id INT NOT NULL,
-    size ENUM('XS','S','M','L','XL') NOT NULL,
+    size ENUM('XS','S','M','L','XL','TU') NOT NULL,
     stock INT NOT NULL DEFAULT 10,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
     UNIQUE KEY uniq_product_size (product_id, size)
@@ -105,7 +105,7 @@ INSERT INTO product_sizes (product_id, size, stock)
 SELECT p.id, s.size, 10
 FROM products p
 CROSS JOIN (
-    SELECT 'XS' AS size UNION SELECT 'S' UNION SELECT 'M' UNION SELECT 'L' UNION SELECT 'XL'
+    SELECT 'XS' AS size UNION SELECT 'S' UNION SELECT 'M' UNION SELECT 'L' UNION SELECT 'XL' UNION SELECT 'TU'
 ) s;
 
 -- ---------------------------------------------------------------------

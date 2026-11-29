@@ -610,7 +610,7 @@ function get_product_images(int $productId): array
 
 function get_product_sizes(int $productId): array
 {
-    $stmt = db()->prepare("SELECT * FROM product_sizes WHERE product_id = :id ORDER BY FIELD(size,'XS','S','M','L','XL')");
+    $stmt = db()->prepare("SELECT * FROM product_sizes WHERE product_id = :id ORDER BY FIELD(size,'XS','S','M','L','XL','TU')");
     $stmt->execute(['id' => $productId]);
     return $stmt->fetchAll();
 }

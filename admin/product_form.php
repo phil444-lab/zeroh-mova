@@ -10,26 +10,15 @@ if ($id && !$product) {
 }
 
 $titre_page = ($product ? 'Modifier' : 'Nouveau produit') . ' — Admin';
-$sizeList = ['XS', 'S', 'M', 'L', 'XL'];
+$sizeList = ['XS', 'S', 'M', 'L', 'XL', 'TU'];
 $sizeStocks = [];
-$customSizes = null;
 $effectiveSizes = null;
 if ($product) {
     foreach (get_product_sizes($product['id']) as $s) {
         $sizeStocks[$s['size']] = (int) $s['stock'];
     }
-    // Détecter si le produit utilise des tailles personnalisées (hors XS/S/M/L/XL)
     $dbSizes = array_column(get_product_sizes($product['id']), 'size');
-    $standardSizes = ['XS', 'S', 'M', 'L', 'XL'];
-    if ($dbSizes && array_diff($dbSizes, $standardSizes)) {
-        $customSizes = $dbSizes;
-        $effectiveSizes = $dbSizes;
-    } elseif (empty($dbSizes)) {
-        $customSizes = $sizeList;
-        $effectiveSizes = $sizeList;
-    } else {
-        $effectiveSizes = $sizeList;
-    }
+    $effectiveSizes = empty($dbSizes) ? $sizeList : $dbSizes;
 } else {
     $effectiveSizes = $sizeList;
 }
@@ -76,10 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
             $productId = (int) $pdo->lastInsertId();
         }
 
-        // Tailles / stock — utilise les tailles personnalisées si définies
-        $effectiveSizesPost = !empty($_POST['custom_sizes'])
-            ? array_filter(array_map('trim', explode(',', $_POST['custom_sizes'])))
-            : ($effectiveSizes ?? $sizeList);
+        // Tailles / stock
+        $effectiveSizesPost = $effectiveSizes ?? $sizeList;
         // Supprime les anciennes tailles puis réinsère (pour supporter le changement de liste de tailles)
         $pdo->prepare('DELETE FROM product_sizes WHERE product_id = :pid')->execute(['pid' => $productId]);
         $sizeStmt = $pdo->prepare('INSERT INTO product_sizes (product_id, size, stock) VALUES (:pid, :size, :stock)');
@@ -87,8 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
             $stock = max(0, (int) ($_POST['stock'][$size] ?? 0));
             $sizeStmt->execute(['pid' => $productId, 'size' => $size, 'stock' => $stock]);
         }
-        // Mettre à jour $effectiveSizes pour l'affichage après soumission (en cas d'erreur de validation)
-        $effectiveSizes = $effectiveSizesPost;
+
 
         // Catégories (plusieurs-à-plusieurs : remplacement atomique)
         set_product_categories($productId, $_POST['categories'] ?? []);
@@ -222,9 +208,6 @@ require __DIR__ . '/includes/layout-header.php';
       </div>
     </div>
   </div>
-
-  <label class="form-label">Tailles personnalisées <span class="text-secondary">(laisse vide pour XS/S/M/L/XL)</span></label>
-  <input type="text" name="custom_sizes" class="form-control mb-3" value="<?= e(implode(',', $customSizes ?? [])) ?>" placeholder="XS, S, M, L, XL...">
 
   <label class="form-label">Stock par taille</label>
   <div class="row g-2 mb-4">
