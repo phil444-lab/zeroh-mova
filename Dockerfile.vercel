@@ -6,10 +6,8 @@ WORKDIR /app
 COPY . /app
 COPY Caddyfile /etc/frankenphp/Caddyfile
 
-# Le script d'entrée doit être exécutable
-RUN chmod +x /app/docker-entrypoint.sh
-
 EXPOSE 80
 
-# Au démarrage : attente DB → migrations → serveur
-CMD ["/app/docker-entrypoint.sh"]
+# Au démarrage du conteneur : on applique les migrations, puis on lance le serveur.
+# Si une migration échoue, le conteneur ne démarre pas (fail fast).
+CMD sh -c "php database/migrate.php && frankenphp run --config /etc/frankenphp/Caddyfile"
