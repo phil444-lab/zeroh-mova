@@ -399,7 +399,8 @@ Sophie"></textarea>
         </div>
       <?php endif; ?>
 
-      <button type="button" class="btn btn-brand btn-lg w-100" data-add-btn disabled>Ajouter au panier</button>
+      <!-- Espace entre le guide des tailles et le bouton d'ajout au panier -->
+      <button type="button" class="btn btn-brand btn-lg w-100 mt-4" data-add-btn disabled>Ajouter au panier</button>
 
       <p class="mt-4 d-lg-none">
         <a href="<?= BASE_URL ?>/panier.php" class="btn btn-brand-outline">Voir mon panier <i class="bi bi-arrow-right ms-1"></i></a>
