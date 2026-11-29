@@ -914,8 +914,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var shapes = '#logo :is(path,circle,ellipse,polygon,polyline,line,rect,text,tspan,use)' +
         ':not([data-zm-nofill]):not(:is(defs,clipPath,mask,pattern,filter,symbol,marker) *)';
       var css = isGrad
-        ? '#logo:not([data-zm-nofill]){fill:url(#grad-logo) !important}' +
-          shapes + '{fill:inherit !important}'
+        ? shapes + '{fill:inherit !important}'   // #logo garde son fill="url(#grad-logo-N)" d'origine
         : '#logo:not([data-zm-nofill]){fill:' + color + ' !important}' +
           shapes + '{fill:' + color + ' !important}';
 
@@ -1094,6 +1093,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Dégradé : on récupère/crée #grad-logo dans CHAQUE svg.
   var gradBySvg = new Map();
+  var gradCounter = 0;
   logos.forEach(function (logo) {
     var svg = logo.ownerSVGElement;
     // getElementById n'existe pas sur un élément SVG (seulement sur Document/DocumentFragment).
@@ -1106,10 +1106,10 @@ document.addEventListener('DOMContentLoaded', function () {
         svg.insertBefore(defs, svg.firstChild);
       }
       grad = document.createElementNS(SVG_NS, 'linearGradient');
-      grad.setAttribute('id', 'grad-logo');
       grad.setAttribute('gradientUnits', 'userSpaceOnUse');
       defs.appendChild(grad);
     }
+    grad.setAttribute('id', 'grad-logo-' + (++gradCounter)); // id unique par SVG
     gradBySvg.set(svg, grad);
   });
 
@@ -1205,7 +1205,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (svgWrap) svgWrap.classList.add('zm-gradient');
       var svg = logo.ownerSVGElement;
       svg.style.removeProperty('--zm-pdp-color');
-      logo.setAttribute('fill', 'url(#grad-logo)');
+      logo.setAttribute('fill', 'url(#' + gradBySvg.get(svg).id + ')');
     });
     panSolid.hidden = true;
     panGrad.hidden = false;
@@ -1234,6 +1234,18 @@ document.addEventListener('DOMContentLoaded', function () {
       });
 
       var bb = logo.getBBox();
+      // Si le SVG est dans un conteneur caché (display:none, onglet ou carrousel inactif),
+      // getBBox() renvoie 0 pour tout : on tombe sur la viewBox du SVG comme repère de secours.
+      if (!bb.width || !bb.height) {
+        var viewBox = svg.getAttribute('viewBox');
+        if (viewBox) {
+          var vb = viewBox.split(/[\s,]+/).map(Number);
+          bb = { x: vb[0] || 0, y: vb[1] || 0, width: vb[2] || 0, height: vb[3] || 0 };
+        }
+      }
+      // Toujours pas de dimensions valides : on abandonne pour ce SVG,
+      // le dégradé sera recalculé à l'affichage (refreshGradient() rappelé plus tard).
+      if (!bb.width || !bb.height) return;
       var cx = bb.x + bb.width / 2;
       var cy = bb.y + bb.height / 2;
       var rad = parseInt(angleInput.value, 10) * Math.PI / 180;

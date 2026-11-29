@@ -2135,7 +2135,6 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 }
 
 /* Mode dégradé : le dégradé SVG s'applique sur #logo et se propage aux enfants */
-.zm-pdp-svg.zm-gradient #logo:not([data-zm-nofill]) { fill: url(#grad-logo) !important; }
 .zm-pdp-svg.zm-gradient #logo *:not([data-zm-nofill]) { fill: inherit !important; }
 
 @media (max-width: 767.98px) { .zm-pdp-svg { margin: 0; } }
