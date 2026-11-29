@@ -32,8 +32,8 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
      qu'aux caracteres accentues et peut charger apres coup.
      Syne (400 texte courant, 700-800 titres et mises en avant) ;
      police variable : un seul fichier couvre toutes ses graisses. -->
-<link rel="preload" href="<?= BASE_URL ?>/assets/fonts/Syne-var-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/fonts/fonts.css?v=5">
+<link rel="preload" href="/assets/fonts/Syne-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/fonts/fonts.css?v=5">
 
 <!-- Connexion anticipée aux 2 CDN utilisés par TOUTES les pages (Bootstrap,
      Bootstrap Icons, AOS). Sans cela, le navigateur découvre l'hôte au
