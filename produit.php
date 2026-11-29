@@ -28,6 +28,16 @@ foreach ($productCategories as $cat) {
     }
 }
 
+// Détection catégorie Pretty Mova : le guide des tailles n'est affiché
+// que pour les produits de cette catégorie.
+$estPrettyMova = false;
+foreach ($productCategories as $cat) {
+    if ($cat['slug'] === 'pretty-mova') {
+        $estPrettyMova = true;
+        break;
+    }
+}
+
 // Bande défilante précommande : affichée uniquement pour l'article « I FEEL THE ZEROH ».
 $showPreorderBanner = zm_produit_requiert_noms($product);
 
@@ -325,6 +335,7 @@ Sophie"></textarea>
         <?php endif; ?>
       <?php endif; ?>
 
+      <?php if ($estPrettyMova): ?>
       <!-- Guide des tailles : menu déroulant avant le bouton « Ajouter au panier » -->
       <div class="accordion mt-4 mb-4" id="accordionGuideTailles">
         <div class="accordion-item border-0 shadow-sm">
@@ -386,7 +397,7 @@ Sophie"></textarea>
             </div>
           </div>
         </div>
-      </div>
+      <?php endif; ?>
 
       <button type="button" class="btn btn-brand btn-lg w-100" data-add-btn disabled>Ajouter au panier</button>
 
