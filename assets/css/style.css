@@ -262,8 +262,12 @@ a:active { opacity: 0.7; }
   color: var(--zm-white);
   text-decoration: none;
   border-radius: 6px;
-  margin-right: 10px;
+  margin-right: 4px;
   flex-shrink: 0;
+}
+/* Rapproche le burger de l'icône panier en mobile. */
+.zm-cart-mobile + .navbar-toggler {
+  margin-left: 2px;
 }
 .zm-cart-mobile i { font-size: 1.3rem; line-height: 1; }
 .zm-cart-mobile:hover,

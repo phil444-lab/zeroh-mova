@@ -156,6 +156,13 @@ document.addEventListener('DOMContentLoaded', function () {
         addBtn.disabled = true;
         var productId = card.dataset.productId;
 
+        // Incrémentation optimiste : le badge panier bouge immédiatement,
+        // sans attendre la réponse du serveur. La vraie valeur recalera
+        // le compteur dès que l'API aura répondu.
+        var badgeActuel = document.getElementById('cart-count') || document.getElementById('cart-count-mobile');
+        var countActuel = badgeActuel ? parseInt(badgeActuel.textContent, 10) || 0 : 0;
+        updateCartCount(countActuel + qty);
+
         // --- Couleur du motif (unie ou dégradé), lue depuis le panel présent
         //     sur la page produit (si le produit a un motif SVG recolorable). ---
         var colorMode = null, colorValue = null, colorAngle = null;
