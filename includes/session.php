@@ -27,6 +27,10 @@ function zm_session_start(): void
     $lifetime = (int) ini_get('session.gc_maxlifetime');
     $dbReady  = false;
 
+    // Données de session lues depuis TiDB (pour détecter si elles changent
+    // et éviter une écriture inutile à la fin de la requête).
+    $sessionDataOriginal = '';
+
     // Teste si la fonction db() existe et est joignable
     if (function_exists('db')) {
         try {
@@ -54,7 +58,7 @@ function zm_session_start(): void
             return true;
         },
         // read
-        function ($sessionId) use ($table, $lifetime) {
+        function ($sessionId) use ($table, $lifetime, &$sessionDataOriginal) {
             try {
                 $pdo = db();
                 $stmt = $pdo->prepare(
@@ -62,14 +66,20 @@ function zm_session_start(): void
                 );
                 $stmt->execute(['id' => $sessionId, 'now' => time()]);
                 $row = $stmt->fetch();
-                return $row ? $row['session_data'] : '';
+                $sessionDataOriginal = $row ? $row['session_data'] : '';
+                return $sessionDataOriginal;
             } catch (Throwable $e) {
                 error_log('[ZEROH MOVA][SESSION] Erreur lecture : ' . $e->getMessage());
                 return '';
             }
         },
         // write
-        function ($sessionId, $sessionData) use ($table, $lifetime) {
+        function ($sessionId, $sessionData) use ($table, $lifetime, &$sessionDataOriginal) {
+            // Si la session n'a pas été modifiée, on évite l'allers-retour TiDB.
+            if ($sessionData === $sessionDataOriginal) {
+                return true;
+            }
+
             try {
                 $pdo = db();
                 $expiry = time() + $lifetime;

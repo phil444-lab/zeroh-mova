@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/shipping.php';
+require_once __DIR__ . '/cache.php';
 
 // ---------------------------------------------------------------------
 // Affichage / formatage
@@ -161,9 +162,17 @@ function &zm_settings_cache(): array
 {
     static $cache = null;
     if ($cache === null) {
-        $cache = [];
-        foreach (db()->query('SELECT setting_key, setting_value FROM settings') as $row) {
-            $cache[$row['setting_key']] = $row['setting_value'];
+        // Tentative de lecture depuis le cache fichier (TTL 5 min) pour éviter
+        // un aller-retour TiDB à chaque chargement de page.
+        $cached = cache_get('zm_settings_all', 300);
+        if ($cached !== false && is_array($cached)) {
+            $cache = $cached;
+        } else {
+            $cache = [];
+            foreach (db()->query('SELECT setting_key, setting_value FROM settings') as $row) {
+                $cache[$row['setting_key']] = $row['setting_value'];
+            }
+            cache_set('zm_settings_all', $cache, 300);
         }
     }
     return $cache;
@@ -180,6 +189,10 @@ function set_setting(string $cle, string $valeur): void
     $stmt = db()->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (:cle, :valeur)
         ON DUPLICATE KEY UPDATE setting_value = :valeur2');
     $stmt->execute(['cle' => $cle, 'valeur' => $valeur, 'valeur2' => $valeur]);
+
+    // Invalider le cache fichier des settings pour que la prochaine lecture
+    // recharge les nouvelles valeurs depuis TiDB.
+    cache_clear('zm_settings_all');
 
     // Sans cette mise à jour du cache, la page qui vient d'enregistrer un
     // paramètre afficherait l'ANCIENNE valeur jusqu'au rechargement : l'admin
@@ -534,6 +547,14 @@ function zm_render_tracking_card(array $order, array $items): string
 
 function get_products(bool $price_asc = false, ?int $categoryId = null): array
 {
+    // Cache fichier 5 min : le catalogue change peu, éviter plusieurs
+    // requêtes TiDB à chaque chargement de la boutique / page d'accueil.
+    $cacheKey = 'zm_products_' . ($categoryId ?? 'all') . '_' . ($price_asc ? 'asc' : 'desc');
+    $cached = cache_get($cacheKey, 300);
+    if ($cached !== false && is_array($cached)) {
+        return $cached;
+    }
+
     // Par défaut : ordre de création (utilisé par les pièces phares de l'accueil).
     // La boutique trie du prix le plus bas au plus élevé (id en tie-break).
     // $categoryId : filtre boutique par catégorie (DISTINCT car la liaison
@@ -556,10 +577,14 @@ function get_products(bool $price_asc = false, ?int $categoryId = null): array
             ORDER BY cat_count ASC, $order
         ");
         $stmt->execute(['category_id' => $categoryId]);
-        return $stmt->fetchAll();
+        $result = $stmt->fetchAll();
+    } else {
+        $order = $price_asc ? 'ORDER BY price ASC, id ASC' : 'ORDER BY id ASC';
+        $result = db()->query("SELECT * FROM products WHERE active = 1 $order")->fetchAll();
     }
-    $order = $price_asc ? 'ORDER BY price ASC, id ASC' : 'ORDER BY id ASC';
-    return db()->query("SELECT * FROM products WHERE active = 1 $order")->fetchAll();
+
+    cache_set($cacheKey, $result, 300);
+    return $result;
 }
 
 function get_product_by_slug(string $slug): ?array
@@ -600,11 +625,20 @@ function get_product_sizes(int $productId): array
  */
 function get_categories(): array
 {
-    return db()->query('SELECT c.*, (SELECT COUNT(*) FROM product_categories pc
+    // Cache fichier 10 min : les catégories changent rarement, éviter une
+    // requête TiDB avec sous-requête corrélée à chaque page.
+    $cached = cache_get('zm_categories_all', 600);
+    if ($cached !== false && is_array($cached)) {
+        return $cached;
+    }
+
+    $result = db()->query('SELECT c.*, (SELECT COUNT(*) FROM product_categories pc
             JOIN products p ON p.id = pc.product_id
             WHERE pc.category_id = c.id AND p.active = 1) AS product_count
         FROM categories c
         ORDER BY c.sort_order ASC, c.name ASC')->fetchAll();
+    cache_set('zm_categories_all', $result, 600);
+    return $result;
 }
 
 function get_category_by_slug(string $slug): ?array

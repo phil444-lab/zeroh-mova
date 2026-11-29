@@ -79,6 +79,10 @@ function db(): PDO
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES   => false,
             PDO::ATTR_PERSISTENT         => false, // serverless : pas de persistent
+            // Timeout de connexion : évite de bloquer le script si TiDB Cloud
+            // est lent ou indisponible (5 secondes max pour établir la connexion).
+            PDO::ATTR_TIMEOUT            => 5,
+            PDO::MYSQL_ATTR_CONNECT_TIMEOUT => 5,
         ];
 
         // SSL/TLS pour TiDB Cloud (obligatoire sur les clusters serverless : TLS requis).
