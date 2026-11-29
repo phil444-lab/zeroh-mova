@@ -16,7 +16,7 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($titre_page ?? $nom_boutique) ?></title>
 <meta name="description" content="ZEROH MOVA — zéro excuse, zéro doute, juste du mouvement vers l'avant.">
 
@@ -46,7 +46,7 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=57">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=<?= filemtime($_SERVER['DOCUMENT_ROOT'].'/assets/css/style.css') ?>">
 <link rel="icon" href="<?= BASE_URL ?>/assets/images/logo.jpeg">
 <?php if (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== 'REMPLACE_MOI'): ?>
 <script src="https://maps.googleapis.com/maps/api/js?key=<?= htmlspecialchars(GOOGLE_MAPS_API_KEY, ENT_QUOTES) ?>&libraries=places&language=fr"></script>

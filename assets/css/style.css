@@ -1918,7 +1918,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
   /* Panier : lignes compactes */
   .zm-cart-item img { width: 64px; height: 64px; }
-  .zm-qty-btn.btn { width: 34px; height: 34px; }
+  .zm-qty-form .zm-qty-btn.btn { width: 34px; height: 34px; }
   .zm-qty-btn.btn .bi { font-size: 1.05rem; }
   .zm-summary .row-line.total { font-size: 1.1rem; }
 
@@ -2685,4 +2685,41 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 @keyframes zm-marquee {
   0%   { transform: translateX(0); }
   100% { transform: translateX(-50%); }
+}
+
+/* ============================================================
+   Règles mobiles & tablette placées en dernier
+   ------------------------------------------------------------
+   Elles surchargent le bloc « Boutique : cartes produits » écrit
+   sans condition plus haut dans le fichier (.zm-card .card-body,
+   .zm-card .size-row, .zm-card .size-btn) qui écrasait les règles
+   mobiles placées avant lui.
+   ============================================================ */
+
+/* Téléphones & petites tablettes (≤ 767.98px) : restauration des
+   règles de cartes écr asées par la règle .zm-card .card-body
+   sans media query, ainsi que le fond footer sur iOS Safari
+   (background-attachment: fixed y est ignoré). */
+@media (max-width: 767.98px) {
+  .zm-card .card-body { padding: 16px; }
+  .zm-card .size-row { flex-wrap: nowrap; gap: .4rem; }
+  .zm-card .size-btn {
+    min-width: auto;
+    padding: .35rem .6rem;
+    font-size: .75rem;
+  }
+
+  /* iOS Safari ignore background-attachment: fixed → on passe en scroll */
+  .zm-footer { background-attachment: scroll; }
+}
+
+/* Tablette dédiée (768–991.98px) : rendu intermédiaire entre
+   la pile verticale (≤ 767px) et la grille desktop (≥ 992px). */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .zm-card .card-body { padding: 20px; }
+  .zm-card .size-row { flex-wrap: wrap; gap: .5rem; }
+  .zm-card .size-btn {
+    min-width: 2.75rem;
+    padding: .45rem .75rem;
+  }
 }
