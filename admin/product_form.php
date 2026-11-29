@@ -223,8 +223,8 @@ require __DIR__ . '/includes/layout-header.php';
     </div>
   </div>
 
-  <label class="form-label">Tailles personnalisées <span class="text-secondary">(laisse vide pour XS/S/M/L/XL — pour les bonnets Mova Cap ex: TU ou Unique)</span></label>
-  <input type="text" name="custom_sizes" class="form-control mb-3" value="<?= e(implode(',', $customSizes ?? [])) ?>" placeholder="TU, Unique...">
+  <label class="form-label">Tailles personnalisées <span class="text-secondary">(laisse vide pour XS/S/M/L/XL)</span></label>
+  <input type="text" name="custom_sizes" class="form-control mb-3" value="<?= e(implode(',', $customSizes ?? [])) ?>" placeholder="XS, S, M, L, XL...">
 
   <label class="form-label">Stock par taille</label>
   <div class="row g-2 mb-4">

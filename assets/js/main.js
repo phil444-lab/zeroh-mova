@@ -85,12 +85,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var addBtn = card.querySelector('[data-add-btn]');
     var selectedSize = null;
 
-    // Produit sans sélection de taille (ex. Mova Cap : taille unique "TU").
-    // Le bouton "Ajouter au panier" est activé directement.
-    if (sizeButtons.length === 0) {
-      selectedSize = 'TU';
-      if (addBtn) addBtn.disabled = false;
-    }
+    // Le bouton "Ajouter au panier" est activé dès qu'une taille est choisie.
 
     sizeButtons.forEach(function (btn) {
       // Détection « long sleeve » : attribut data-long-sleeve="1" ou texte
