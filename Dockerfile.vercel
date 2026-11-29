@@ -6,5 +6,10 @@ WORKDIR /app
 COPY . /app
 COPY Caddyfile /etc/frankenphp/Caddyfile
 
+# Le script d'entrée doit être exécutable
+RUN chmod +x /app/docker-entrypoint.sh
+
 EXPOSE 80
-CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
+
+# Au démarrage : attente DB → migrations → serveur
+CMD ["/app/docker-entrypoint.sh"]
