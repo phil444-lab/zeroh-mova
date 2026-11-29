@@ -233,7 +233,14 @@ a:active { opacity: 0.7; }
 .navbar-nav .nav-link.active { color: var(--zm-orange) !important; font-weight: 700; }
 .navbar-nav .nav-link.active::after { transform: scaleX(1); }
 
-.zm-navbar .navbar-toggler { border-color: var(--zm-border); }
+.zm-navbar .navbar-toggler {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+.zm-navbar .navbar-toggler-icon {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='%23ff6a00' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
+}
 
 .zm-cart-badge {
   background: var(--zm-orange);
@@ -1169,6 +1176,26 @@ img[data-lightbox] { cursor: zoom-in; }
   line-height: 1.45;
 }
 
+/* Alignement explicite des cellules de droite sur desktop :
+   quantité (col 3), prix (col 4), supprimer (col 5) — évite tout
+   décalage par rapport à l'image et au nom à gauche. */
+.zm-cart-item .zm-qty-form {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: start;
+}
+.zm-cart-item .zm-cart-foot .ms-3 {
+  grid-column: 4;
+  grid-row: 1;
+  text-align: right;
+}
+.zm-cart-item .zm-cart-foot .zm-cart-remove {
+  grid-column: 5;
+  grid-row: 1;
+  justify-self: end;
+  margin-left: 0;
+}
+
 .zm-qty-form {
   width: auto;            /* le stepper se resserre sur son contenu */
   justify-content: center;
@@ -1395,43 +1422,36 @@ img[data-lightbox] { cursor: zoom-in; }
 }
 
 @media (max-width: 767.98px) {
-  /* Ligne 1 : image à gauche, nom + infos à droite.
-     Ligne 2 : quantité, prix total et suppression, en dessous du tout. */
+  /* Ligne 1 : nom + infos sur toute la largeur
+     Ligne 2 : quantité (gauche) | prix (centre, aligné à droite) | corbeille */
   .zm-cart-item {
     display: grid;
-    grid-template-columns: 64px 1fr auto auto;
+    grid-template-columns: auto 1fr auto;   /* qty | prix | corbeille */
     grid-template-rows: auto auto;
-    gap: 10px 12px;
-    align-items: start;
+    gap: 12px 14px;
+    align-items: center;
     padding: 16px 0;
   }
 
-  /* Image : colonne 1, ligne 1 uniquement (pas sur toute la hauteur) */
-  .zm-cart-item img {
-    grid-column: 1;
-    grid-row: 1;
-    align-self: start;
-    width: 80px;
-    height: 80px;
-    margin: 0;
-  }
+  /* Photos masquées sur le panier mobile */
+  .zm-cart-item img { display: none; }
 
-  /* Ligne 1 : nom + infos, occupent le reste de la ligne, alignés à droite */
+  /* Ligne 1 : nom + infos, pleine largeur, alignés à gauche */
   .zm-cart-item .flex-grow-1 {
-    grid-column: 2 / -1;
+    grid-column: 1 / -1;
     grid-row: 1;
     min-width: 0;
-    text-align: right;
+    text-align: left;
   }
   .zm-cart-item .flex-grow-1 strong,
   .zm-cart-item .flex-grow-1 .small {
     display: block;
-    text-align: right;
+    text-align: left;
   }
 
-  /* Ligne 2 : boutons de quantité (col 2), prix (col 3), suppression (col 4) */
+  /* Ligne 2, colonne 1 : stepper de quantité */
   .zm-cart-item .zm-qty-form {
-    grid-column: 2;
+    grid-column: 1;
     grid-row: 2;
     width: auto;
     margin: 0;
@@ -1439,19 +1459,21 @@ img[data-lightbox] { cursor: zoom-in; }
   }
 
   /* On « dissout » le pied de ligne pour placer ses enfants dans la grille */
-  .zm-cart-item .zm-cart-foot {
-    display: contents;
+  .zm-cart-item .zm-cart-foot { display: contents; }
+
+  /* Ligne 2, colonne 2 : prix, collé à droite, sans retour à la ligne */
+  .zm-cart-item .zm-cart-foot .ms-3 {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    text-align: right;
+    white-space: nowrap;
+    margin-left: 0 !important;   /* .ms-3 de Bootstrap est en !important */
   }
 
-  .zm-cart-item .zm-cart-foot .ms-3 {
-    grid-column: 3;
-    grid-row: 2;
-    margin-left: 0;
-    width: auto;
-    text-align: right;
-  }
+  /* Ligne 2, colonne 3 : corbeille */
   .zm-cart-item .zm-cart-foot .zm-cart-remove {
-    grid-column: 4;
+    grid-column: 3;
     grid-row: 2;
     justify-self: end;
     margin: 0;
