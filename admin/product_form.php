@@ -12,10 +12,26 @@ if ($id && !$product) {
 $titre_page = ($product ? 'Modifier' : 'Nouveau produit') . ' — Admin';
 $sizeList = ['XS', 'S', 'M', 'L', 'XL'];
 $sizeStocks = [];
+$customSizes = null;
+$effectiveSizes = null;
 if ($product) {
     foreach (get_product_sizes($product['id']) as $s) {
         $sizeStocks[$s['size']] = (int) $s['stock'];
     }
+    // Détecter si le produit utilise des tailles personnalisées (hors XS/S/M/L/XL)
+    $dbSizes = array_column(get_product_sizes($product['id']), 'size');
+    $standardSizes = ['XS', 'S', 'M', 'L', 'XL'];
+    if ($dbSizes && array_diff($dbSizes, $standardSizes)) {
+        $customSizes = $dbSizes;
+        $effectiveSizes = $dbSizes;
+    } elseif (empty($dbSizes)) {
+        $customSizes = $sizeList;
+        $effectiveSizes = $sizeList;
+    } else {
+        $effectiveSizes = $sizeList;
+    }
+} else {
+    $effectiveSizes = $sizeList;
 }
 $images = $product ? get_product_images($product['id']) : [];
 $allCategories = db()->query('SELECT id, name FROM categories ORDER BY sort_order ASC, name ASC')->fetchAll();
@@ -60,13 +76,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
             $productId = (int) $pdo->lastInsertId();
         }
 
-        // Tailles / stock
-        $sizeStmt = $pdo->prepare('INSERT INTO product_sizes (product_id, size, stock) VALUES (:pid, :size, :stock)
-            ON DUPLICATE KEY UPDATE stock = :stock2');
-        foreach ($sizeList as $size) {
+        // Tailles / stock — utilise les tailles personnalisées si définies
+        $effectiveSizesPost = !empty($_POST['custom_sizes'])
+            ? array_filter(array_map('trim', explode(',', $_POST['custom_sizes'])))
+            : ($effectiveSizes ?? $sizeList);
+        // Supprime les anciennes tailles puis réinsère (pour supporter le changement de liste de tailles)
+        $pdo->prepare('DELETE FROM product_sizes WHERE product_id = :pid')->execute(['pid' => $productId]);
+        $sizeStmt = $pdo->prepare('INSERT INTO product_sizes (product_id, size, stock) VALUES (:pid, :size, :stock)');
+        foreach ($effectiveSizesPost as $size) {
             $stock = max(0, (int) ($_POST['stock'][$size] ?? 0));
-            $sizeStmt->execute(['pid' => $productId, 'size' => $size, 'stock' => $stock, 'stock2' => $stock]);
+            $sizeStmt->execute(['pid' => $productId, 'size' => $size, 'stock' => $stock]);
         }
+        // Mettre à jour $effectiveSizes pour l'affichage après soumission (en cas d'erreur de validation)
+        $effectiveSizes = $effectiveSizesPost;
 
         // Catégories (plusieurs-à-plusieurs : remplacement atomique)
         set_product_categories($productId, $_POST['categories'] ?? []);
@@ -201,9 +223,12 @@ require __DIR__ . '/includes/layout-header.php';
     </div>
   </div>
 
+  <label class="form-label">Tailles personnalisées <span class="text-secondary">(laisse vide pour XS/S/M/L/XL — pour les bonnets Mova Cap ex: TU ou Unique)</span></label>
+  <input type="text" name="custom_sizes" class="form-control mb-3" value="<?= e(implode(',', $customSizes ?? [])) ?>" placeholder="TU, Unique...">
+
   <label class="form-label">Stock par taille</label>
   <div class="row g-2 mb-4">
-    <?php foreach ($sizeList as $size): ?>
+    <?php foreach ($effectiveSizes ?? $sizeList as $size): ?>
       <div class="col">
         <label class="form-label text-center d-block"><?= $size ?></label>
         <input type="number" name="stock[<?= $size ?>]" class="form-control text-center" min="0" value="<?= (int) ($sizeStocks[$size] ?? 10) ?>">

@@ -251,6 +251,9 @@ a:active { opacity: 0.7; }
   margin-left: 2px;
 }
 
+/* Icône panier en orange dans le navbar (desktop). */
+.zm-cart-link i { color: var(--zm-orange) !important; }
+
 /* Icône panier rapide en mobile (à gauche du burger, cachée sur desktop ≥ 992 px). */
 .zm-cart-mobile {
   position: relative;
@@ -259,7 +262,7 @@ a:active { opacity: 0.7; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--zm-white);
+  color: var(--zm-orange);
   text-decoration: none;
   border-radius: 6px;
   margin-right: 4px;
