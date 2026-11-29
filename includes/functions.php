@@ -725,7 +725,11 @@ function cart_add(int $productId, string $size, int $qty = 1, ?string $colorMode
         return false; // Taille inexistante pour ce produit
     }
     $cart = &cart_items();
-    $key = $productId . '_' . $size;
+    // La clé intègre les attributs de couleur (mode, valeur, angle) afin que
+    // le même produit en même taille mais avec une couleur différente crée
+    // UNE LIGNE DISTINCTE au panier, au lieu de fusionner la quantité sur la
+    // ligne existante et d'écraser la couleur choisie.
+    $key = $productId . '_' . $size . '_' . ($colorMode ?? '') . '_' . ($colorValue ?? '') . '_' . ($colorAngle ?? '');
     $qtyDejaAuPanier = isset($cart[$key]) ? (int) ($cart[$key]['qty'] ?? 0) : 0;
     if ($stock < $qtyDejaAuPanier + $qty) {
         return false; // Stock insuffisant

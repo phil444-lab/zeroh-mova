@@ -16,6 +16,7 @@ if (!$product) {
 $titre_page = e($product['name']) . ' — ' . SITE_NOM;
 $images = get_product_images($product['id']);
 $sizes = get_product_sizes($product['id']);
+$productCategories = get_product_categories($product['id']);
 
 // Détection catégorie Pretty Mova : le guide des tailles n'est affiché
 // que pour les produits de cette catégorie.
