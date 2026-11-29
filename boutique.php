@@ -112,13 +112,14 @@ require __DIR__ . '/includes/site-header.php';
                   $productColor = 'other';
               }
               $lateDecemberSizes = [];
-              if ($isSleeve) {
+                            if ($isSleeve) {
                   switch ($productColor) {
                       case 'black': $lateDecemberSizes = ['S', 'L', 'M']; break;
                       case 'red':   $lateDecemberSizes = ['S', 'M']; break;
                       case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
                   }
               }
+              ?>
               <div class="size-row">
                 <?php foreach ($sizes as $s): ?>
                   <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $isSleeve ? 'data-long-sleeve="1"' : '' ?> <?= in_array($s['size'], $lateDecemberSizes) ? 'data-late-december="1"' : '' ?> <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
