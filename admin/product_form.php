@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../includes/cloudinary.php';
 $active_nav = 'products';
 
 $id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
@@ -77,29 +78,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
                 $imgStmt = $pdo->prepare('SELECT * FROM product_images WHERE id = :id AND product_id = :pid');
                 $imgStmt->execute(['id' => $imgId, 'pid' => $productId]);
                 if ($img = $imgStmt->fetch()) {
-                    $path = __DIR__ . '/../' . $img['path'];
-                    if (is_file($path)) { @unlink($path); }
+                    // Si l'image est sur Cloudinary, la supprimer du stockage en ligne
+                    if (str_starts_with($img['path'], 'https://res.cloudinary.com/')) {
+                        $urlPath = parse_url($img['path'], PHP_URL_PATH);
+                        // Ex: /zo80qty4/image/upload/v1795880269/zeroh-mova/products/file.jpg
+                        $parts = explode('/', trim($urlPath, '/'));
+                        $uploadIdx = array_search('upload', $parts);
+                        if ($uploadIdx !== false) {
+                            $afterUpload = array_slice($parts, $uploadIdx + 1);
+                            // Retirer la version optionnelle (v1795880269)
+                            if (!empty($afterUpload) && preg_match('/^v\d+$/', $afterUpload[0])) {
+                                array_shift($afterUpload);
+                            }
+                            $publicId = preg_replace('/\.[a-zA-Z0-9]+$/', '', implode('/', $afterUpload));
+                            cloudinary_destroy($publicId);
+                        }
+                    } else {
+                        // Chemin local : suppression du fichier sur le disque
+                        $localPath = __DIR__ . '/../' . $img['path'];
+                        if (is_file($localPath)) { @unlink($localPath); }
+                    }
                     $pdo->prepare('DELETE FROM product_images WHERE id = :id')->execute(['id' => $imgId]);
                 }
             }
         }
 
-        // Nouvelles images
+        // Nouvelles images — upload sur Cloudinary
         if (!empty($_FILES['images']['name'][0])) {
             $allowedMimes = ['image/jpeg' => 'jpeg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/svg+xml' => 'svg'];
             $maxOrder = (int) $pdo->query('SELECT COALESCE(MAX(sort_order),-1) FROM product_images WHERE product_id = ' . (int) $productId)->fetchColumn();
-            $uploadDir = __DIR__ . '/../assets/images/products/';
             foreach ($_FILES['images']['tmp_name'] as $i => $tmpName) {
                 if (!is_uploaded_file($tmpName)) continue;
                 $mime = mime_content_type($tmpName);
                 if (!isset($allowedMimes[$mime])) continue;
                 if ($_FILES['images']['size'][$i] > 10 * 1024 * 1024) continue;
                 $maxOrder++;
-                $filename = $slug . '-' . uniqid() . '.' . $allowedMimes[$mime];
-                move_uploaded_file($tmpName, $uploadDir . $filename);
-                $relPath = 'assets/images/products/' . $filename;
+                $publicId = $slug . '-' . uniqid();
+                $upload = cloudinary_upload($tmpName, [
+                    'folder'     => CLOUDINARY_FOLDER . '/products',
+                    'public_id'  => $publicId,
+                ]);
+                if ($upload === null) {
+                    error_log('[ZEROH MOVA][Cloudinary] Échec upload image produit #' . (int) $productId);
+                    continue;
+                }
                 $pdo->prepare('INSERT INTO product_images (product_id, path, sort_order) VALUES (:pid, :path, :sort)')
-                    ->execute(['pid' => $productId, 'path' => $relPath, 'sort' => $maxOrder]);
+                    ->execute(['pid' => $productId, 'path' => $upload['secure_url'], 'sort' => $maxOrder]);
             }
         }
 

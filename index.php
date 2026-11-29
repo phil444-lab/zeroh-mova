@@ -78,13 +78,16 @@ unset($_SESSION['register_warning']);
 </section>
 
 <?php
-// 7 images éditoriales depuis le dossier galerie
+// 8 images éditoriales depuis le dossier galerie (ordre : 2.jpeg → 9.jpeg,
+// 1.jpeg sera ajouté plus tard pour compléter les 9)
 $galerie_dir = __DIR__ . '/assets/images/galerie/';
-$galerie_files = array_filter(scandir($galerie_dir), function($f) {
-    return in_array(strtolower(pathinfo($f, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'webp']);
-});
-sort($galerie_files);
-$galerie_images = array_slice(array_values($galerie_files), 0, 7);
+$galerie_order = ['2.jpeg', '3.jpeg', '4.jpeg', '5.jpeg', '6.jpeg', '7.jpeg', '8.jpeg', '9.jpeg'];
+$galerie_images = [];
+foreach ($galerie_order as $f) {
+    if (file_exists($galerie_dir . $f)) {
+        $galerie_images[] = $f;
+    }
+}
 ?>
 <section class="zm-section zm-bento" id="editorial-grid">
   <div class="container">
@@ -100,7 +103,7 @@ $galerie_images = array_slice(array_values($galerie_files), 0, 7);
         <?php
           $file_path = BASE_URL . '/assets/images/galerie/' . urlencode($file);
         ?>
-        <div class="zm-bento-item zm-bento-<?= $i + 1 ?>"
+        <div class="zm-bento-item"
            data-aos="fade-up" data-aos-delay="<?= $i * 60 ?>">
           <img src="<?= $file_path ?>" class="zm-bento-img zm-bento-img-main"
                alt="" loading="lazy" decoding="async">
@@ -111,63 +114,41 @@ $galerie_images = array_slice(array_values($galerie_files), 0, 7);
 </section>
 
 <style>
-/* --- Bento / Masonry Grid --- */
+/* --- Éditorial : grille Instagram, 3 colonnes, vraie hauteur des images --- */
 .zm-bento-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: 240px;
-  grid-auto-flow: dense;
-  gap: 1rem;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px; /* photos resserrées comme Instagram */
 }
-
-/* Placement asymétrique : 4 + 2 + 2 + 4×1 = 12 cases */
-.zm-bento-1 { grid-column: span 2; grid-row: span 2; } /* grande */
-.zm-bento-3 { grid-row: span 2; }                       /* haute */
-.zm-bento-5 { grid-column: span 2; }                    /* large */
 
 .zm-bento-item {
-  position: relative;
   display: block;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 4px;
   background: #1a1a1a;
-  color: #fff;
   text-decoration: none;
-  transition: transform .25s ease, box-shadow .25s ease;
-}
-.zm-bento-item:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 30px rgba(0,0,0,.25);
-  color: #fff;
 }
 
 .zm-bento-img {
-  position: absolute;
-  inset: 0;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform .6s ease, opacity .4s ease;
+  height: auto;
+  display: block;
+  transition: transform .3s ease;
 }
+.zm-bento-item:hover .zm-bento-img {
+  transform: scale(1.02);
+}
+
 /* 2e image : apparaît au survol */
 .zm-bento-img-hover { opacity: 0; }
 .zm-bento-item:hover .zm-bento-img-hover { opacity: 1; }
-.zm-bento-item:hover .zm-bento-img { transform: scale(1.05); }
 
-/* Tablette */
-@media (max-width: 991.98px) {
-  .zm-bento-grid { grid-auto-rows: 200px; }
-}
-
-/* Mobile : 2 colonnes, seule la 1re tuile reste en grand */
+/* 3 colonnes sur mobile aussi */
 @media (max-width: 767.98px) {
   .zm-bento-grid {
-    grid-template-columns: repeat(2, 1fr);
-    grid-auto-rows: 180px;
-    gap: .75rem;
+    gap: 4px;
   }
-  .zm-bento-3,
-  .zm-bento-5 { grid-column: auto; grid-row: auto; }
+  .zm-bento-item { border-radius: 2px; }
 }
 </style>
 
