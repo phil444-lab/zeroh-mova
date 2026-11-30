@@ -16,6 +16,7 @@ if (!$product) {
 $titre_page = e($product['name']) . ' — ' . SITE_NOM;
 $images = get_product_images($product['id']);
 $sizes = get_product_sizes($product['id']);
+$isMovaCap = str_contains((string)($product['slug'] ?? ''), 'mova-cap');
 $productCategories = get_product_categories($product['id']);
 
 // Détection catégorie Pretty Mova : le guide des tailles n'est affiché
@@ -187,7 +188,6 @@ require __DIR__ . '/includes/site-header.php';
                 case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
             }
         }
-        $isMovaCap = str_contains((string)($product['slug'] ?? ''), 'mova-cap');
         ?>
         <?php if (!$isMovaCap): ?>
         <div class="pdp-option-col">

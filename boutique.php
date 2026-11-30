@@ -73,6 +73,7 @@ require __DIR__ . '/includes/site-header.php';
           $sizes = $allSizes[(int) $product['id']] ?? [];
           $img = $images[0]['path'] ?? null;
           $imgAlt = $images[1]['path'] ?? null;
+          $isMovaCap = str_contains((string)($product['slug'] ?? ''), 'mova-cap');
         ?>
         <div class="col-12 col-sm-6 col-lg-4 col-xl-4" data-aos="fade-up">
           <div class="zm-card" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>" <?= $isMovaCap ? 'data-is-movcap="1"' : '' ?>>
@@ -119,7 +120,6 @@ require __DIR__ . '/includes/site-header.php';
                       case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
                   }
               }
-              $isMovaCap = str_contains((string)($product['slug'] ?? ''), 'mova-cap');
               ?>
               <?php if (!$isMovaCap): ?>
               <div class="size-row">

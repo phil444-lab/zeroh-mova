@@ -152,7 +152,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // unique « TU ») : aucune sélection requise, on ajoute directement.
         // Ce garde-fou rend l'ajout au panier fiable même si l'état n'a pas
         // encore été initialisé au moment du clic (cas observé sur iOS Safari).
-        if (!selectedSize && sizeButtons.length > 0) {
+        if (!selectedSize && sizeButtons.length > 0 && !isMovaCap) {
           showToast('Choisis une taille.', 'warning');
           return;
         }
