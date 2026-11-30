@@ -610,7 +610,7 @@ function get_product_images(int $productId): array
 
 function get_product_sizes(int $productId): array
 {
-    $stmt = db()->prepare("SELECT * FROM product_sizes WHERE product_id = :id ORDER BY FIELD(size,'XS','S','M','L','XL')");
+    $stmt = db()->prepare("SELECT * FROM product_sizes WHERE product_id = :id ORDER BY FIELD(size,'XS','S','M','L','XL','2XL')");
     $stmt->execute(['id' => $productId]);
     return $stmt->fetchAll();
 }
@@ -1115,6 +1115,378 @@ function zm_format_couleur_motif_recap(array $item): string
     return '';
 }
 
+// ---------------------------------------------------------------------
+// Article « I FEEL THE ZEROH » : détection et fichiers de production
+// ---------------------------------------------------------------------
+
+/**
+ * ID du produit « I FEEL THE ZEROH » (slug 'i-feel-the-zeroh'), en cache.
+ * Retourne null si le produit n'existe pas / est inactif.
+ */
+function zm_ifeelthezeroh_product_id(): ?int
+{
+    static $id = null;
+    if ($id !== null) {
+        return $id > 0 ? $id : null;
+    }
+    $product = get_product_by_slug('i-feel-the-zeroh');
+    $id = $product ? (int) $product['id'] : 0;
+    return $id > 0 ? $id : null;
+}
+
+/**
+ * Détermine si une ligne de commande est un article « I FEEL THE ZEROH ».
+ * S'appuie d'abord sur le product_id, puis sur le nom du produit stocké
+ * (si le produit a été supprimé, product_id est NULL mais le nom persiste).
+ */
+function zm_is_ifeelthezeroh_item(array $item): bool
+{
+    $pid = (int) ($item['product_id'] ?? 0);
+    if ($pid > 0) {
+        $product = get_product_by_id($pid);
+        if ($product && strtolower((string) ($product['slug'] ?? '')) === 'i-feel-the-zeroh') {
+            return true;
+        }
+    }
+    $raw  = (string) ($item['product_name'] ?? '');
+    $name = strtolower(preg_replace('/\s+/', ' ', trim($raw)));
+    return str_contains($name, 'i feel the zeroh');
+}
+
+/**
+ * Une commande est « validée et payée » (fichiers de production disponibles)
+ * quand son statut est payée ou plus avancé. On se base sur `status` car, avec
+ * le règlement via Instagram, l'admin change le statut à la main et
+ * payment_status peut rester 'pending'.
+ */
+function zm_order_is_paid_and_validated(array $order): bool
+{
+    $status = $order['status'] ?? '';
+    if (in_array($status, ['paid', 'processing', 'shipped', 'delivered'], true)) {
+        return true;
+    }
+    return ($order['payment_status'] ?? '') === 'paid'
+        && !in_array($status, ['pending_payment', 'pending_confirmation', 'cancelled'], true);
+}
+
+/** Télécharge une URL distante (file_get_contents, sinon cURL). */
+function zm_fetch_remote(string $url): string
+{
+    $c = @file_get_contents($url);
+    if ($c !== false && $c !== '') {
+        return $c;
+    }
+    if (!function_exists('curl_init')) {
+        return '';
+    }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_TIMEOUT => 20,
+    ]);
+    $r = curl_exec($ch);
+    curl_close($ch);
+    return is_string($r) ? $r : '';
+}
+
+/** Liste de couleurs hex valides (#rgb, #rrggbb, #rrggbbaa) d'une ligne de commande. */
+function zm_item_couleurs(array $item): array
+{
+    $mode  = $item['color_mode'] ?? null;
+    $value = $item['color_value'] ?? null;
+    if ($mode === null || $value === null) {
+        return [];
+    }
+    $liste = $mode === 'gradient'
+        ? (json_decode((string) $value, true) ?: [])
+        : [(string) $value];
+    $ok = [];
+    foreach ((array) $liste as $c) {
+        if (is_string($c) && preg_match('/^#[0-9a-f]{3,8}$/i', trim($c))) {
+            $ok[] = trim($c);
+        }
+    }
+    return $ok;
+}
+
+/**
+ * Met à jour $bb = [minX, minY, maxX, maxY] avec les points d'un attribut d
+ * (commandes ABSOLUES M L H V Q C Z uniquement). Retourne false si le tracé
+ * contient autre chose (minuscules, arcs...) : l'appelant utilise alors un repli.
+ */
+function zm_svg_path_bbox(string $d, array &$bb): bool
+{
+    if (preg_match('/[^MLHVQCZ\d\s,.\-+eE]/', $d)) {
+        return false;
+    }
+    preg_match_all('/[MLHVQCZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/', $d, $tk);
+
+    $cx = 0.0;
+    $cy = 0.0;
+    $cmd = null;
+    $nums = [];
+
+    $add = function (float $x, float $y) use (&$bb): void {
+        $bb[0] = min($bb[0], $x);
+        $bb[1] = min($bb[1], $y);
+        $bb[2] = max($bb[2], $x);
+        $bb[3] = max($bb[3], $y);
+    };
+    $flush = function () use (&$cmd, &$nums, &$cx, &$cy, $add): void {
+        $n = count($nums);
+        if ($cmd === 'M' || $cmd === 'L') {
+            for ($i = 0; $i + 1 < $n; $i += 2) {
+                $cx = $nums[$i];
+                $cy = $nums[$i + 1];
+                $add($cx, $cy);
+            }
+        } elseif ($cmd === 'Q') {
+            for ($i = 0; $i + 3 < $n; $i += 4) {
+                $add($nums[$i], $nums[$i + 1]);
+                $cx = $nums[$i + 2];
+                $cy = $nums[$i + 3];
+                $add($cx, $cy);
+            }
+        } elseif ($cmd === 'C') {
+            for ($i = 0; $i + 5 < $n; $i += 6) {
+                $add($nums[$i], $nums[$i + 1]);
+                $add($nums[$i + 2], $nums[$i + 3]);
+                $cx = $nums[$i + 4];
+                $cy = $nums[$i + 5];
+                $add($cx, $cy);
+            }
+        } elseif ($cmd === 'H') {
+            foreach ($nums as $v) {
+                $cx = $v;
+                $add($cx, $cy);
+            }
+        } elseif ($cmd === 'V') {
+            foreach ($nums as $v) {
+                $cy = $v;
+                $add($cx, $cy);
+            }
+        }
+        $nums = [];
+    };
+
+    foreach ($tk[0] as $t) {
+        if (ctype_alpha($t) && !is_numeric($t)) {
+            $flush();
+            $cmd = strtoupper($t);
+        } else {
+            $nums[] = (float) $t;
+        }
+    }
+    $flush();
+    return true;
+}
+
+// =====================================================================
+// CORRECTIF — dégradé SVG des fichiers de production (I FEEL THE ZEROH)
+//
+// À FAIRE dans includes/functions.php :
+//
+//  1. Remplacer la fonction zm_svg_logo_bbox() existante par les 3
+//     fonctions ci-dessous (zm_svg_fills_conserves, zm_svg_logo_group_content,
+//     zm_svg_logo_bbox).
+//
+//  2. Dans zm_svg_apply_color(), remplacer la ligne :
+//        $conserver = ['none', 'transparent', 'currentcolor', '#fff', '#ffffff', 'white', '#000', '#000000', 'black'];
+//     par :
+//        $conserver = zm_svg_fills_conserves();
+//
+// Le reste (zm_svg_path_bbox, calcul de l'angle, etc.) ne change pas.
+// =====================================================================
+
+/** Valeurs de fill qui ne sont JAMAIS recolorées (fond, silhouette, vide). */
+function zm_svg_fills_conserves(): array
+{
+    return ['none', 'transparent', 'currentcolor', '#fff', '#ffffff', 'white', '#000', '#000000', 'black'];
+}
+
+/**
+ * Contenu du groupe <g id="logo">…</g> (gère les <g> imbriqués), ou null s'il
+ * n'y en a pas.
+ */
+function zm_svg_logo_group_content(string $svg): ?string
+{
+    if (!preg_match('/<g\b[^>]*\bid\s*=\s*["\']logo["\'][^>]*>/i', $svg, $m, PREG_OFFSET_CAPTURE)) {
+        return null;
+    }
+    if (substr($m[0][0], -2) === '/>') {
+        return null; // groupe vide auto-fermant
+    }
+    $start = $m[0][1] + strlen($m[0][0]);
+    $reste = substr($svg, $start);
+
+    if (!preg_match_all('#<g\b[^>]*?(/?)>|</g\s*>#i', $reste, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        return $reste;
+    }
+    $depth = 1;
+    foreach ($tags as $t) {
+        if (stripos($t[0][0], '</g') === 0) {
+            $depth--;
+            if ($depth === 0) {
+                return substr($reste, 0, $t[0][1]);
+            }
+        } elseif (($t[1][0] ?? '') !== '/') {
+            $depth++; // <g> ouvrant (les <g/> auto-fermants ne comptent pas)
+        }
+    }
+    return $reste;
+}
+
+/**
+ * Zone occupée par le MOTIF (équivalent de getBBox() sur #logo côté site) :
+ * [x, y, largeur, hauteur], ou null si elle ne peut pas être calculée.
+ *
+ * Seuls les tracés du groupe #logo comptent. Les tracés marqués
+ * data-zm-nofill ou dont le fill est conservé (noir, blanc, none : fond,
+ * silhouette du t-shirt des mockups…) sont ignorés. Sans cela, sur les
+ * mockups, la silhouette du t-shirt (125→955 px) était mesurée à la place du
+ * petit motif (≈ 220 px) : le dégradé était donc ~5× trop long et le motif
+ * n'en montrait qu'une tranche, d'où une couleur quasi unie.
+ */
+function zm_svg_logo_bbox(string $svg): ?array
+{
+    $clean = preg_replace('#<(defs|clipPath|mask|metadata)\b.*?</\1>#is', '', $svg);
+    $zone  = zm_svg_logo_group_content((string) $clean) ?? (string) $clean;
+
+    if (!preg_match_all('/<path\b[^>]*>/i', $zone, $tags)) {
+        return null;
+    }
+
+    $conserver = zm_svg_fills_conserves();
+    $bb = [INF, INF, -INF, -INF];
+    $trouve = false;
+
+    foreach ($tags[0] as $tag) {
+        if (stripos($tag, 'data-zm-nofill') !== false) {
+            continue;
+        }
+        if (preg_match('/\sfill\s*=\s*(["\'])(.*?)\1/i', $tag, $fm)
+            && in_array(strtolower(trim($fm[2])), $conserver, true)) {
+            continue;
+        }
+        if (!preg_match('/\sd\s*=\s*"([^"]*)"/i', $tag, $dm)) {
+            continue;
+        }
+        if (!zm_svg_path_bbox($dm[1], $bb)) {
+            return null; // commande non gérée (minuscules, arcs…) : repli viewBox
+        }
+        $trouve = true;
+    }
+
+    if (!$trouve || !is_finite($bb[0]) || $bb[2] <= $bb[0] || $bb[3] <= $bb[1]) {
+        return null;
+    }
+    return [$bb[0], $bb[1], $bb[2] - $bb[0], $bb[3] - $bb[1]];
+}
+
+/**
+ * Applique la couleur (unie ou dégradé) d'une ligne de commande dans un SVG.
+ *
+ * Le dégradé reproduit EXACTEMENT l'aperçu du site (assets/js/main.js,
+ * refreshGradient) :
+ *   - angle : 0° = gauche -> droite, 90° = haut -> bas (dx = cos, dy = sin)
+ *   - centre = centre du motif, longueur = hypot(largeur, hauteur) du motif
+ *   - dégradé userSpaceOnUse, arrêts répartis à égale distance.
+ * Les fill none / blanc / noir / transparent sont conservés (fond, etc.).
+ */
+function zm_svg_apply_color(string $svg, array $item): string
+{
+    $couleurs = zm_item_couleurs($item);
+    if ($svg === '' || !$couleurs) {
+        return $svg;
+    }
+    $gradient = ($item['color_mode'] ?? '') === 'gradient';
+
+    // Couleurs de fill à NE PAS toucher (ajoute ici celles à préserver).
+    $conserver = zm_svg_fills_conserves();
+
+    $remplacement = $gradient ? 'url(#zm-grad)' : $couleurs[0];
+    $filtre = function (string $val) use ($conserver, $remplacement): string {
+        return in_array(strtolower(trim($val)), $conserver, true) ? $val : $remplacement;
+    };
+
+    // fill="..." / fill='...'
+    $svg = preg_replace_callback(
+        '/(\sfill\s*=\s*)(["\'])(.*?)\2/i',
+        fn($m) => $m[1] . $m[2] . $filtre($m[3]) . $m[2],
+        $svg
+    );
+    // fill:... dans style="" ou <style>
+    $svg = preg_replace_callback(
+        '/((?<![\w-])fill\s*:\s*)([^;"\'}]+)/i',
+        fn($m) => $m[1] . $filtre($m[2]),
+        $svg
+    );
+
+    if ($gradient) {
+        // Zone du motif ; repli sur la viewBox, puis sur width/height.
+        $box = zm_svg_logo_bbox($svg);
+        if ($box === null) {
+            if (preg_match('/<svg\b[^>]*\sviewBox\s*=\s*["\']\s*([-\d.eE]+)[\s,]+([-\d.eE]+)[\s,]+([-\d.eE]+)[\s,]+([-\d.eE]+)/i', $svg, $m)) {
+                $box = [(float) $m[1], (float) $m[2], (float) $m[3], (float) $m[4]];
+            } elseif (preg_match('/<svg\b[^>]*\swidth\s*=\s*["\']\s*([\d.]+)/i', $svg, $mw)
+                   && preg_match('/<svg\b[^>]*\sheight\s*=\s*["\']\s*([\d.]+)/i', $svg, $mh)) {
+                $box = [0.0, 0.0, (float) $mw[1], (float) $mh[1]];
+            } else {
+                $box = [0.0, 0.0, 1000.0, 1000.0];
+            }
+        }
+        [$bx, $by, $bw, $bh] = $box;
+
+        // Même convention que main.js : parseInt(angle) || 0.
+        $angle = $item['color_angle'] ?? null;
+        $rad = deg2rad(is_numeric($angle) ? (float) (int) $angle : 0.0);
+        $dx  = cos($rad);
+        $dy  = sin($rad);
+        $len = hypot($bw, $bh);
+        $cx  = $bx + $bw / 2;
+        $cy  = $by + $bh / 2;
+        $x1  = round($cx - $dx * $len / 2, 2);
+        $y1  = round($cy - $dy * $len / 2, 2);
+        $x2  = round($cx + $dx * $len / 2, 2);
+        $y2  = round($cy + $dy * $len / 2, 2);
+
+        if (count($couleurs) === 1) {
+            $couleurs[] = $couleurs[0];
+        }
+        $n = count($couleurs);
+        $stops = '';
+        foreach ($couleurs as $i => $c) {
+            $stops .= '<stop offset="' . round($i / ($n - 1) * 100, 2) . '%" stop-color="' . $c . '"/>';
+        }
+        $defs = '<defs><linearGradient id="zm-grad" gradientUnits="userSpaceOnUse" '
+            . 'x1="' . $x1 . '" y1="' . $y1 . '" x2="' . $x2 . '" y2="' . $y2 . '">'
+            . $stops . '</linearGradient></defs>';
+        $svg = preg_replace_callback('/<svg\b[^>]*>/i', fn($m) => $m[0] . $defs, $svg, 1);
+    }
+    return $svg;
+}
+
+/**
+ * Libellé détaillé de la couleur du motif pour le fichier de production
+ * (texte brut : pas d'échappement HTML).
+ *
+ * - Unie    : « Couleur unie : #EE156C »
+ * - Dégradé : « Dégradé : #FF9A1F → #FF3D6E → #FF6B6B (45°) »
+ */
+function zm_format_couleur_pour_production(array $item): string
+{
+    $couleurs = zm_item_couleurs($item);
+    if (!$couleurs) {
+        return 'Aucune couleur enregistrée';
+    }
+    if (($item['color_mode'] ?? '') === 'solid') {
+        return 'Couleur unie : ' . $couleurs[0];
+    }
+    $angle = ($item['color_angle'] ?? null) !== null ? ' (' . (int) $item['color_angle'] . '°)' : '';
+    return 'Dégradé : ' . implode(' → ', $couleurs) . $angle;
+}
+
 /**
  * Détecte si un produit nécessite la personnalisation par noms
  * (article "I FEEL THE ZEROH" : le client doit saisir un nom par exemplaire commandé).
@@ -1332,3 +1704,4 @@ function count_new_contact_messages(): int
         return 0;
     }
 }
+

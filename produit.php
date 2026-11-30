@@ -166,36 +166,39 @@ require __DIR__ . '/includes/site-header.php';
 
       <!-- Taille et Quantité sur la même ligne -->
       <div class="pdp-options-row">
+        <?php
+        $isSleeve = str_contains((string)($product['slug'] ?? ''), 'sleeve');
+        $slugLower = strtolower((string)($product['slug'] ?? ''));
+        $nameLower = strtolower((string)($product['name'] ?? ''));
+        if (str_contains($slugLower, 'black') || str_contains($nameLower, 'noir')) {
+            $productColor = 'black';
+        } elseif (str_contains($slugLower, 'red') || str_contains($nameLower, 'rouge')) {
+            $productColor = 'red';
+        } elseif (str_contains($slugLower, 'pink') || str_contains($nameLower, 'rose')) {
+            $productColor = 'pink';
+        } else {
+            $productColor = 'other';
+        }
+        $lateDecemberSizes = [];
+        if ($isSleeve) {
+            switch ($productColor) {
+                case 'black': $lateDecemberSizes = ['S', 'L', 'M']; break;
+                case 'red':   $lateDecemberSizes = ['S', 'M']; break;
+                case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
+            }
+        }
+        $isMovaCap = str_contains((string)($product['slug'] ?? ''), 'mova-cap');
+        ?>
+        <?php if (!$isMovaCap): ?>
         <div class="pdp-option-col">
           <label class="form-label">Taille</label>
-          <?php
-          $isSleeve = str_contains((string)($product['slug'] ?? ''), 'sleeve');
-          $slugLower = strtolower((string)($product['slug'] ?? ''));
-          $nameLower = strtolower((string)($product['name'] ?? ''));
-          if (str_contains($slugLower, 'black') || str_contains($nameLower, 'noir')) {
-              $productColor = 'black';
-          } elseif (str_contains($slugLower, 'red') || str_contains($nameLower, 'rouge')) {
-              $productColor = 'red';
-          } elseif (str_contains($slugLower, 'pink') || str_contains($nameLower, 'rose')) {
-              $productColor = 'pink';
-          } else {
-              $productColor = 'other';
-          }
-          $lateDecemberSizes = [];
-          if ($isSleeve) {
-              switch ($productColor) {
-                  case 'black': $lateDecemberSizes = ['S', 'L', 'M']; break;
-                  case 'red':   $lateDecemberSizes = ['S', 'M']; break;
-                  case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
-              }
-          }
-          ?>
           <div class="size-row">
             <?php foreach ($sizes as $s): ?>
               <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $isSleeve ? 'data-long-sleeve="1"' : '' ?> <?= in_array($s['size'], $lateDecemberSizes) ? 'data-late-december="1"' : '' ?> <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
             <?php endforeach; ?>
           </div>
         </div>
+        <?php endif; ?>
         <div class="pdp-option-col">
           <label class="form-label">Quantité</label>
           <div class="zm-pdp-qty" data-pdp-qty>
@@ -385,7 +388,7 @@ Sophie"></textarea>
       <?php endif; ?>
 
       <!-- Espace entre le guide des tailles et le bouton d'ajout au panier -->
-      <button type="button" class="btn btn-brand btn-lg w-100 mt-4" data-add-btn disabled>Ajouter au panier</button>
+      <button type="button" class="btn btn-brand btn-lg w-100 mt-4" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>>Ajouter au panier</button>
 
       <p class="mt-4 d-lg-none">
         <a href="<?= BASE_URL ?>/panier.php" class="btn btn-brand-outline">Voir mon panier <i class="bi bi-arrow-right ms-1"></i></a>

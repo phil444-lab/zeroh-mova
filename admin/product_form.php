@@ -10,7 +10,7 @@ if ($id && !$product) {
 }
 
 $titre_page = ($product ? 'Modifier' : 'Nouveau produit') . ' — Admin';
-$sizeList = ['XS', 'S', 'M', 'L', 'XL'];
+$sizeList = ['XS', 'S', 'M', 'L', 'XL', '2XL'];
 $sizeStocks = [];
 $effectiveSizes = null;
 if ($product) {

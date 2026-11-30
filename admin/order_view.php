@@ -16,8 +16,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $newStatus = $_POST['status'] ?? '';
     $allowed = ['pending_payment','pending_confirmation','paid','processing','shipped','delivered','cancelled'];
     if (in_array($newStatus, $allowed, true)) {
-        db()->prepare('UPDATE orders SET status = :status WHERE id = :id')->execute(['status' => $newStatus, 'id' => $id]);
+        // Quand l'admin passe la commande à un statut payé/traité, on met aussi
+        // à jour payment_status pour que le téléchargement des fichiers de
+        // production soit débloqué (commande validée ET payée).
+        $updateFields = ['status = :status'];
+        $params = ['status' => $newStatus, 'id' => $id];
+        if (in_array($newStatus, ['paid', 'processing', 'shipped', 'delivered'], true)) {
+            $updateFields[] = 'payment_status = :payment_status';
+            $params['payment_status'] = 'paid';
+        }
+        $sql = 'UPDATE orders SET ' . implode(', ', $updateFields) . ' WHERE id = :id';
+        db()->prepare($sql)->execute($params);
         $order['status'] = $newStatus;
+        if (isset($params['payment_status'])) {
+            $order['payment_status'] = 'paid';
+        }
         $saved = true;
     }
 }
@@ -60,7 +73,7 @@ require __DIR__ . '/includes/layout-header.php';
 
   <div class="table-responsive my-3">
     <table class="table table-admin">
-      <thead><tr><th>Article</th><th>Taille</th><th>Noms personnalisation</th><th>Couleur motif</th><th>Qté</th><th>Sous-total</th></tr></thead>
+      <thead><tr><th>Article</th><th>Taille</th><th>Noms personnalisation</th><th>Couleur motif</th><th>Qté</th><th>Sous-total</th><th style="width:140px;">Fichiers production</th></tr></thead>
       <tbody>
         <?php foreach ($items as $item): ?>
           <tr>
@@ -70,6 +83,24 @@ require __DIR__ . '/includes/layout-header.php';
             <td><?= zm_format_couleur_motif($item) ?></td>
             <td><?= (int) $item['quantity'] ?></td>
             <td><?= format_prix((float) $item['subtotal']) ?></td>
+            <td class="text-center">
+              <?php
+              // Un bouton par ligne de commande : chaque article a son propre ZIP
+              // avec ses SVG recolorés selon SON dégradé.
+              $peutTelecharger = zm_order_is_paid_and_validated($order)
+                  && zm_is_ifeelthezeroh_item($item);
+              ?>
+              <?php if ($peutTelecharger): ?>
+                <a
+                  href="<?= BASE_URL ?>/admin/api/order-svg-download.php?order_id=<?= (int) $order['id'] ?>&amp;item_id=<?= (int) $item['id'] ?>"
+                  class="btn btn-outline-brand btn-sm"
+                  title="Télécharger les SVG recolorés (couleur / dégradé de cet article)">
+                  <i class="bi bi-download"></i>
+                </a>
+              <?php else: ?>
+                <span class="text-secondary small">—</span>
+              <?php endif; ?>
+            </td>
           </tr>
         <?php endforeach; ?>
       </tbody>

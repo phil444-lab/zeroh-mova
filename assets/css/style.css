@@ -893,10 +893,24 @@ a:active { opacity: 0.7; }
 
 /* Syne est plus large que l'ancienne police : les boutons de taille
    débordaient de la colonne de détails et repassaient à la ligne.
-   Sur grand écran (≥ 992 px, la largeur de la colonne détail), XS S M XL
-   restent donc sur UNE seule ligne ; en dessous, le repli reste libre
-   pour ne rien faire déborder sur mobile. */
+   Les tailles XS S M L XL 2XL restent sur UNE seule ligne, sans jamais
+   passer à la ligne sur grand écran (≥ 992 px). Sur mobile, le repli
+   reste libre pour ne rien faire déborder. */
 .size-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; }
+
+/* Grand écran (≥ 992 px) : toutes les rangées de tailles (boutique +
+   fiche produit) restent impérativement sur une seule ligne. */
+@media (min-width: 992px) {
+  .size-row,
+  .zm-card .size-row,
+  .pdp-option-col .size-row {
+    flex-wrap: nowrap !important;
+  }
+  .zm-card .size-btn,
+  .pdp-option-col .size-btn {
+    min-width: 0;
+  }
+}
 
 .size-btn {
   border: 1px solid var(--zm-border);
@@ -2348,7 +2362,7 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 .pdp-option-col .form-label { margin-bottom: 12px; font-weight: 600; }
 .pdp-option-col .size-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   align-items: center;
   margin-top: 30px;
@@ -2696,12 +2710,16 @@ table.zm-table td { border-color: var(--zm-border); vertical-align: middle; }
 
 .zm-card .size-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: .5rem;
   margin: 0;
 }
 .zm-card .size-btn {
-  min-width: 2.75rem;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   padding: .45rem .75rem;
 }
 

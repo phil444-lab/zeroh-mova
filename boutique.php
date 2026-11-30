@@ -31,7 +31,7 @@ if (!empty($productIds)) {
     foreach ($stmt->fetchAll() as $img) {
         $allImages[$img['product_id']][] = $img;
     }
-    $stmt = $pdo->prepare("SELECT * FROM product_sizes WHERE product_id IN ($placeholders) ORDER BY FIELD(size,'XS','S','M','L','XL')");
+    $stmt = $pdo->prepare("SELECT * FROM product_sizes WHERE product_id IN ($placeholders) ORDER BY FIELD(size,'XS','S','M','L','XL','2XL')");
     $stmt->execute($productIds);
     foreach ($stmt->fetchAll() as $s) {
         $allSizes[$s['product_id']][] = $s;
@@ -119,13 +119,16 @@ require __DIR__ . '/includes/site-header.php';
                       case 'pink':  $lateDecemberSizes = ['S', 'L', 'M']; break;
                   }
               }
+              $isMovaCap = str_contains((string)($product['slug'] ?? ''), 'mova-cap');
               ?>
+              <?php if (!$isMovaCap): ?>
               <div class="size-row">
                 <?php foreach ($sizes as $s): ?>
                   <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $isSleeve ? 'data-long-sleeve="1"' : '' ?> <?= in_array($s['size'], $lateDecemberSizes) ? 'data-late-december="1"' : '' ?> <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
                 <?php endforeach; ?>
               </div>
-              <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn disabled>Ajouter au panier</button>
+              <?php endif; ?>
+              <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>>Ajouter au panier</button>
             </div>
           </div>
         </div>

@@ -1,0 +1,129 @@
+<?php
+/**
+ * ZEROH MOVA — Téléchargement des fichiers de production d'un article
+ * « I FEEL THE ZEROH » : les SVG du produit, recolorés avec la couleur
+ * (unie ou dégradé) choisie pour CETTE ligne de commande, + un .txt récap.
+ *
+ * Accessible uniquement à l'admin, et uniquement quand la commande est
+ * validée ET payée.
+ *
+ * Paramètres GET :
+ *   - order_id : ID de la commande (orders.id)
+ *   - item_id  : ID de la ligne de commande (order_items.id)
+ *
+ * Retour : archive ZIP en téléchargement.
+ */
+require_once __DIR__ . '/../includes/auth.php';          // admin/includes/auth.php
+require_once __DIR__ . '/../../includes/functions.php';  // racine/includes/functions.php
+
+require_admin_login();
+
+// --- Paramètres ---
+$orderId = (int) ($_GET['order_id'] ?? 0);
+$itemId  = (int) ($_GET['item_id'] ?? 0);
+if ($orderId <= 0 || $itemId <= 0) {
+    http_response_code(400);
+    exit('Paramètres invalides.');
+}
+
+if (!class_exists('ZipArchive')) {
+    http_response_code(500);
+    exit('Extension PHP zip non activée sur le serveur.');
+}
+
+$pdo = db();
+
+// --- Commande : doit exister, être validée ET payée ---
+$st = $pdo->prepare('SELECT * FROM orders WHERE id = :id');
+$st->execute(['id' => $orderId]);
+$order = $st->fetch();
+if (!$order) {
+    http_response_code(404);
+    exit('Commande introuvable.');
+}
+if (!zm_order_is_paid_and_validated($order)) {
+    http_response_code(403);
+    exit('La commande doit être validée et payée.');
+}
+
+// --- Ligne de commande : doit appartenir à la commande ---
+$st = $pdo->prepare('SELECT * FROM order_items WHERE id = :id AND order_id = :o');
+$st->execute(['id' => $itemId, 'o' => $orderId]);
+$item = $st->fetch();
+if (!$item) {
+    http_response_code(404);
+    exit('Article introuvable.');
+}
+if (!zm_is_ifeelthezeroh_item($item)) {
+    http_response_code(403);
+    exit('Cet article n\'est pas un « I FEEL THE ZEROH ».');
+}
+
+// --- Images du produit (fallback : produit de référence si product_id NULL) ---
+$productId = (int) ($item['product_id'] ?? 0);
+if ($productId <= 0) {
+    $ref = get_product_by_slug('i-feel-the-zeroh');
+    $productId = $ref ? (int) $ref['id'] : 0;
+}
+$images = $productId > 0 ? get_product_images($productId) : [];
+if (!$images) {
+    http_response_code(404);
+    exit('Aucune image du produit trouvée.');
+}
+
+// --- Nom de base des fichiers (art{id} = unique par ligne de commande) ---
+$safeNumber = preg_replace('#[^a-zA-Z0-9._-]#', '_', (string) $order['order_number']);
+$safeSize   = preg_replace('#[^a-zA-Z0-9._-]#', '_', (string) $item['size']);
+$baseName   = "{$safeNumber}_IFTZ_{$safeSize}_art{$itemId}";
+
+// --- Archive ZIP ---
+$tmp = tempnam(sys_get_temp_dir(), 'zm_iftz_');
+if ($tmp === false) {
+    http_response_code(500);
+    exit('Fichier temporaire impossible.');
+}
+$zip = new ZipArchive();
+if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
+    @unlink($tmp);
+    http_response_code(500);
+    exit('Impossible de créer l\'archive.');
+}
+
+// Chaque SVG est recoloré avec la couleur de CETTE ligne de commande.
+$i = 0;
+foreach ($images as $img) {
+    $i++;
+    $path = (string) ($img['path'] ?? '');
+    $svg = '';
+    if ($path !== '') {
+        if (preg_match('#^https?://#i', $path)) {
+            $svg = zm_fetch_remote($path);
+        } else {
+            $svg = (string) @file_get_contents(__DIR__ . '/../../' . ltrim($path, '/'));
+        }
+    }
+    $zip->addFromString(sprintf('%s_image-%d.svg', $baseName, $i), zm_svg_apply_color($svg, $item));
+}
+
+// --- Fichier récap (couleur + noms) ---
+$noms    = zm_get_personnalisation_noms($item);
+$couleur = zm_format_couleur_pour_production($item);
+$txt = "ZEROH MOVA — Fichiers de production\n"
+    . "Commande : {$order['order_number']}\n"
+    . "Article  : {$item['product_name']} — taille {$item['size']} — qté {$item['quantity']}\n"
+    . "Couleur appliquée dans les SVG : {$couleur}\n"
+    . "Angle lu en base : " . (($item['color_angle'] ?? null) === null ? 'NULL (90° par défaut)' : (int) $item['color_angle'] . '°') . "\n"
+    . 'Noms : ' . ($noms ? implode(', ', $noms) : 'Aucun') . "\n";
+$zip->addFromString($baseName . '_couleur-appliquee.txt', $txt);
+
+$zip->close();
+
+// --- Envoi ---
+header('Content-Type: application/zip');
+header('Content-Disposition: attachment; filename="' . $baseName . '_fichiers-production.zip"');
+header('Content-Length: ' . filesize($tmp));
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('Pragma: no-cache');
+readfile($tmp);
+@unlink($tmp);
+exit;

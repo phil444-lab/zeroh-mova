@@ -78,7 +78,7 @@ CREATE TABLE product_images (
 CREATE TABLE product_sizes (
     id INT AUTO_INCREMENT PRIMARY KEY,
     product_id INT NOT NULL,
-    size ENUM('XS','S','M','L','XL') NOT NULL,
+    size ENUM('XS','S','M','L','XL','2XL','TU') NOT NULL,
     stock INT NOT NULL DEFAULT 10,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
     UNIQUE KEY uniq_product_size (product_id, size)

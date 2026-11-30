@@ -15,7 +15,7 @@ $size = strtoupper(trim($_POST['size'] ?? ''));
 $qty = (int) ($_POST['qty'] ?? 1);
 if ($qty < 1) { $qty = 1; }
 if ($qty > 20) { $qty = 20; }
-$validSizes = ['XS', 'S', 'M', 'L', 'XL'];
+$validSizes = ['XS', 'S', 'M', 'L', 'XL', '2XL', 'TU'];
 
 if (!$productId || !in_array($size, $validSizes, true)) {
     echo json_encode(['ok' => false, 'error' => 'Requête invalide.']);
