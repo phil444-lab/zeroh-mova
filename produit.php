@@ -158,7 +158,7 @@ require __DIR__ . '/includes/site-header.php';
         <?php endif; ?>
       <?php endforeach; ?>
     </div>
-    <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>" data-pdp-details>
+    <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>" data-pdp-details <?= $isMovaCap ? 'data-is-movcap="1"' : '' ?>>
       <h1 class="display-5"><?= e($product['name']) ?></h1>
       <span class="zm-price fs-3 d-block mb-3" data-pdp-base-price="<?= (float) $product['price'] ?>"><?= format_prix((float) $product['price']) ?></span>
 <span class="zm-pdp-surcharge text-muted small d-none mt-1">+ 10,00 € (dégradé)</span>

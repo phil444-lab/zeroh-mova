@@ -75,7 +75,7 @@ require __DIR__ . '/includes/site-header.php';
           $imgAlt = $images[1]['path'] ?? null;
         ?>
         <div class="col-12 col-sm-6 col-lg-4 col-xl-4" data-aos="fade-up">
-          <div class="zm-card" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>">
+          <div class="zm-card" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>" <?= $isMovaCap ? 'data-is-movcap="1"' : '' ?>>
             <a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="zm-thumb">
               <?php if ($img): ?>
                 <img class="thumb-main" src="<?= e(image_url($img)) ?>"

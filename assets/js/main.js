@@ -84,10 +84,14 @@ document.addEventListener('DOMContentLoaded', function () {
     var sizeButtons = card.querySelectorAll('.size-btn');
     var addBtn = card.querySelector('[data-add-btn]');
     var selectedSize = null;
-    var isMovaCap = sizeButtons.length === 0; // pas de boutons de taille = bonnet Mova Cap (TU)
+    // Détection fiable du bonnet Mova Cap (taille unique TU) : attribut data
+    // explicite posé par le PHP. On ne se fie PAS à sizeButtons.length qui
+    // pourrait être faussée par un cache ou un rendu DOM différent (iOS).
+    var isMovaCap = card.dataset.isMovcap === '1';
 
-    // Le bouton "Ajouter au panier" est activé dès qu'une taille est choisie.
-    // Pour les Mova Cap (pas de taille), il est activé d'emblée.
+    // Le bouton "Ajouter au panier" est activé d'emblée pour les bonnets
+    // (pas de taille à choisir). Pour les autres produits, il se déverrouille
+    // dès qu'une taille est cliquée ci-dessous.
     if (isMovaCap && addBtn) {
       selectedSize = 'TU';
       addBtn.disabled = false;
