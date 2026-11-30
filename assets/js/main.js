@@ -144,10 +144,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (addBtn) {
       addBtn.addEventListener('click', function () {
-        if (!selectedSize) {
+        // Aucun bouton de taille sur la fiche (ex. bonnet Mova Cap, taille
+        // unique « TU ») : aucune sélection requise, on ajoute directement.
+        // Ce garde-fou rend l'ajout au panier fiable même si l'état n'a pas
+        // encore été initialisé au moment du clic (cas observé sur iOS Safari).
+        if (!selectedSize && sizeButtons.length > 0) {
           showToast('Choisis une taille.', 'warning');
           return;
         }
+        if (!selectedSize) selectedSize = 'TU';
 
         // --- Personnalisation par noms (article "I FEEL THE ZEROH") ---
         var nomsEl = card.querySelector('#personnalisation-noms');

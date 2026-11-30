@@ -922,6 +922,8 @@ a:active { opacity: 0.7; }
   font-weight: 700;
   border-radius: 5px;
   cursor: pointer;
+  /* Supprime le délai de double-tap d'iOS Safari pour un tap immédiat. */
+  touch-action: manipulation;
   /* Idem : pas de `all`, seules les propriétés qui bougent sont animées. */
   transition: border-color 0.15s ease, background 0.15s ease,
               color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
@@ -933,6 +935,8 @@ a:active { opacity: 0.7; }
   justify-content: center;
   align-items: center;
   text-align: center;
+  /* Tap immédiat sur iOS Safari (pas d'attente de double-tap). */
+  touch-action: manipulation;
 }
 
 .size-btn:hover:not(:disabled) { border-color: var(--zm-orange); }
