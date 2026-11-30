@@ -55,16 +55,39 @@ define('MAIL_FROM_NAME', getenv('MAIL_FROM_NAME') ?: 'ZEROH MOVA');
 define('MAIL_LOGO_PATH', __DIR__ . '/../assets/images/logo.jpeg');
 define('MAIL_BRAND_FONT',__DIR__ . '/../assets/fonts/GravitasOne-Regular.ttf');
 
+/**
+ * Lit une variable d'environnement et l'interprète comme un booléen.
+ *
+ * getenv() retourne une chaîne : "false", "0", "1", "true"...
+ * L'opérateur ?: est piégeux car '0' est une chaîne non vide (truthy) :
+ * getenv('SMTP_ENABLED') ?: true avec SMTP_ENABLED=0 donne true, donc on
+ * ne peut pas désactiver. filter_var(..., FILTER_VALIDATE_BOOLEAN) gère
+ * correctement 1/0/true/false/on/off/yes/no.
+ */
+function zm_env_bool(string $key, bool $default = false): bool
+{
+    $v = getenv($key);
+    return ($v === false || $v === '') ? $default : filter_var($v, FILTER_VALIDATE_BOOLEAN);
+}
+
 // -----------------------------------------------------------------------------
 // SMTP (envoi réel des reçus)
 // -----------------------------------------------------------------------------
-define('SMTP_ENABLED', getenv('SMTP_ENABLED') ?: true);
+define('SMTP_ENABLED',  zm_env_bool('SMTP_ENABLED', false));
 define('SMTP_HOST',    getenv('SMTP_HOST')    ?: 'smtp.gmail.com');
 define('SMTP_PORT',    getenv('SMTP_PORT')    ?: 587);
 define('SMTP_USER',    getenv('SMTP_USER')    ?: '');
 define('SMTP_PASS',    getenv('SMTP_PASS')    ?: '');
 define('SMTP_SECURE',  getenv('SMTP_SECURE')  ?: 'tls');
 define('SMTP_TIMEOUT', getenv('SMTP_TIMEOUT') ?: 10);
+
+// -----------------------------------------------------------------------------
+// Brevo (Sendinblue) — envoi d'emails transactionnels via API REST
+// -----------------------------------------------------------------------------
+define('BREVO_ENABLED', zm_env_bool('BREVO_ENABLED', false));
+define('BREVO_API_KEY',  getenv('BREVO_API_KEY')  ?: '');
+define('BREVO_API_URL',  getenv('BREVO_API_URL')  ?: 'https://api.brevo.com/v3/smtp/email');
+define('BREVO_TIMEOUT',  getenv('BREVO_TIMEOUT')  ?: 30);
 
 // -----------------------------------------------------------------------------
 // Sessions stockées dans TiDB (requis sur Vercel serverless)

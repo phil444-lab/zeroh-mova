@@ -63,6 +63,14 @@ function zm_send_mail_html(string $to, string $subject, string $htmlBody, array 
             $body = $htmlBody;
         }
 
+        // Envoi via Brevo (API REST Sendinblue) — prioritaire si activé.
+        if (defined('BREVO_ENABLED') && BREVO_ENABLED
+            && defined('BREVO_API_KEY') && BREVO_API_KEY !== '') {
+            // Sujet brut (pas l'encodage RFC 2047) : Brevo l'afficherait
+            // tel quel s'il reçoit =?UTF-8?B?...?=.
+            return zm_brevo_send($to, $subject, $htmlBody, $inlineImages, $replyTo);
+        }
+
         // Envoi via un vrai serveur SMTP (marche en local ET en production).
         if (defined('SMTP_ENABLED') && SMTP_ENABLED) {
             $fullHeaders = implode("\r\n", array_merge($mimeHeaders, [
@@ -218,6 +226,96 @@ function zm_smtp_send(string $to, string $fullHeaders, string $htmlBody): void
         if (is_resource($socket)) {
             @fclose($socket);
         }
+    }
+}
+
+/**
+ * Envoie un email via l'API REST Brevo (Sendinblue) — endpoint /v3/smtp/email.
+ * Les images inline ($inlineImages, référencées par cid: dans le HTML) sont
+ * converties en data URI base64 pour s'afficher dans tous les clients email.
+ * Retourne true en cas de succès, false sinon (jamais d'exception bloquante).
+ */
+function zm_brevo_send(string $to, string $subject, string $htmlBody, array $inlineImages = [], ?string $replyTo = null): bool
+{
+    try {
+        // Convertir les images CID (cid:zmlogo, cid:zmbrand…) pour Brevo.
+        // Si une URL publique est fournie, on l'utilise directement (Gmail /
+        // Outlook n'affichent pas les data URI base64). Sinon, repli sur
+        // l'encapsulation data URI base64 du fichier binaire/chemin.
+        foreach ($inlineImages as $img) {
+            if (!empty($img['url'])) {
+                $htmlBody = str_replace('src="cid:' . $img['cid'] . '"', 'src="' . $img['url'] . '"', $htmlBody);
+                continue;
+            }
+            $data = isset($img['binary'])
+                ? $img['binary']
+                : (@file_get_contents($img['path'] ?? ''));
+            if ($data !== false && $data !== '') {
+                $mime  = $img['type'] ?? 'application/octet-stream';
+                $uri   = 'data:' . $mime . ';base64,' . base64_encode($data);
+                $htmlBody = str_replace('src="cid:' . $img['cid'] . '"', 'src="' . $uri . '"', $htmlBody);
+            }
+        }
+
+        $payload = [
+            'sender' => [
+                'email' => defined('MAIL_FROM') && MAIL_FROM !== '' ? MAIL_FROM : 'no-reply@zerohmova.com',
+                'name'  => defined('MAIL_FROM_NAME') && MAIL_FROM_NAME !== '' ? MAIL_FROM_NAME : 'ZEROH MOVA',
+            ],
+            'to'      => [['email' => $to]],
+            'subject' => $subject,
+            'htmlContent' => $htmlBody,
+        ];
+
+        if ($replyTo !== null && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+            $payload['replyTo'] = ['email' => $replyTo];
+        }
+
+        $json = json_encode($payload);
+        if ($json === false) {
+            error_log('[ZEROH MOVA][BREVO] echec encodage JSON vers ' . $to);
+            return false;
+        }
+
+        $ch = curl_init(BREVO_API_URL);
+        if ($ch === false) {
+            error_log('[ZEROH MOVA][BREVO] echec initialisation cURL vers ' . $to);
+            return false;
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_HTTPHEADER     => [
+                'Accept: application/json',
+                'Content-Type: application/json',
+                'api-key: ' . BREVO_API_KEY,
+            ],
+            CURLOPT_POSTFIELDS     => $json,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => defined('BREVO_TIMEOUT') ? (int) BREVO_TIMEOUT : 30,
+            CURLOPT_SSL_VERIFYPEER => true,
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($response === false || $httpCode < 200 || $httpCode >= 300) {
+            error_log('[ZEROH MOVA][BREVO] echec HTTP ' . $httpCode . ' vers ' . $to . ' : ' . $curlError . ' — ' . ($response ?? ''));
+            return false;
+        }
+
+        $decoded = json_decode($response, true);
+        if ($decoded === null || !isset($decoded['messageId'])) {
+            error_log('[ZEROH MOVA][BREVO] reponse inattendue vers ' . $to . ' : ' . $response);
+            return false;
+        }
+
+        return true;
+    } catch (Throwable $e) {
+        error_log('[ZEROH MOVA][BREVO] exception vers ' . $to . ' : ' . $e->getMessage());
+        return false;
     }
 }
 
@@ -512,6 +610,7 @@ function zm_send_order_receipt(int $orderId): bool
                     'path' => $logoPath,
                     'name' => basename($logoPath),
                     'type' => $mime,
+                    'url'  => zm_site_url('assets/images/logo.jpeg'),
                 ];
                 $logoSrc = 'cid:zmlogo';
             }
@@ -521,11 +620,16 @@ function zm_send_order_receipt(int $orderId): bool
         // même dans Gmail/Outlook (qui suppriment les polices web).
         $brandImage = zm_build_brand_image();
         if ($brandImage !== null) {
+            // L'image de marque est générée une fois en local et déployée en
+            // tant que assets/images/brand-email.png (évite de dépendre de GD
+            // sur Vercel / serverless). L'URL publique est privilégiée par
+            // zm_brevo_send() ; le binaire reste un repli pour SMTP/CID.
             $inlineImages[] = [
                 'cid'    => 'zmbrand',
                 'binary' => $brandImage['binary'],
                 'name'   => 'zeroh-mova-brand.png',
                 'type'   => 'image/png',
+                'url'    => zm_site_url('assets/images/brand-email.png'),
             ];
         }
 
