@@ -274,7 +274,12 @@ CREATE TABLE coupons (
     usage_limit INT NULL,
     used_count INT NOT NULL DEFAULT 0,
     expires_at DATE NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    -- Catégorie restreinte : si renseigné, le code ne s'applique qu'aux
+    -- articles de cette catégorie (NULL = tous les articles).
+    category_id INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_coupons_category (category_id),
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

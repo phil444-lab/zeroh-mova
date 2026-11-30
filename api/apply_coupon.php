@@ -12,6 +12,7 @@ if ($result['ok']) {
         'code' => $result['coupon']['code'],
         'type' => $result['coupon']['type'],
         'value' => (float) $result['coupon']['value'],
+        'category_id' => $result['coupon']['category_id'] ?? null,
     ];
 } else {
     $_SESSION['coupon_error'] = $result['error'];

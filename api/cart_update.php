@@ -41,7 +41,7 @@ if ($isAjax) {
     }
 
     $subtotal = cart_subtotal();
-    $discount = cart_discount($subtotal);
+    $discount = cart_discount();
     $country = trim($_POST['country'] ?? '');
     $quote = $country !== '' ? cart_shipping_quote($country) : null;
     $shipping = $quote ? (float) $quote['price'] : null;

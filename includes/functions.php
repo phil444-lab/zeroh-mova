@@ -701,6 +701,28 @@ function set_product_categories(int $productId, array $categoryIds): void
     }
 }
 
+/**
+ * Vérifie qu'un produit appartient à une catégorie donnée (liaison
+ * plusieurs-à-plusieurs via product_categories).
+ */
+function produit_dans_categorie(int $productId, int $categoryId): bool
+{
+    $stmt = db()->prepare('SELECT 1 FROM product_categories WHERE product_id = :pid AND category_id = :cid LIMIT 1');
+    $stmt->execute(['pid' => $productId, 'cid' => $categoryId]);
+    return $stmt->fetch() !== false;
+}
+
+/**
+ * Retourne le nom d'une catégorie par son ID, ou null si introuvable.
+ */
+function nom_categorie_par_id(int $categoryId): ?string
+{
+    $stmt = db()->prepare('SELECT name FROM categories WHERE id = :id');
+    $stmt->execute(['id' => $categoryId]);
+    $row = $stmt->fetch();
+    return $row ? (string) $row['name'] : null;
+}
+
 // ---------------------------------------------------------------------
 // Panier (session)
 // ---------------------------------------------------------------------
@@ -871,8 +893,8 @@ function cart_lines(): array
             'size' => $size,
             'qty' => $item['qty'],
             // Surcharge dégradé : +10 € par article quand le motif est en dégradé.
-            'price' => (float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 10.0 : 0.0),
-            'subtotal' => ((float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 10.0 : 0.0)) * (int) $item['qty'],
+            'price' => (float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 5.0 : 0.0),
+            'subtotal' => ((float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 5.0 : 0.0)) * (int) $item['qty'],
             'color_mode' => $item['color_mode'] ?? null,
             'color_value' => $item['color_value'] ?? null,
             'color_angle' => $item['color_angle'] ?? null,
@@ -1541,18 +1563,33 @@ function zm_get_personnalisation_noms(array $item): array
     return array_values(array_filter(array_map('trim', (array) $noms), fn($n) => $n !== ''));
 }
 
-function cart_discount(float $subtotal): float
+function cart_discount(): float
 {
     if (empty($_SESSION['coupon'])) {
         return 0.0;
     }
     $coupon = $_SESSION['coupon'];
+    $lines = cart_lines();
+
+    // Sous-total éligible : tout le panier si le coupon n'est lié à aucune
+    // catégorie, sinon uniquement les articles appartenant à cette catégorie.
+    // Un produit rattaché à plusieurs catégories est éligible dès qu'il
+    // appartient à la catégorie visée par le coupon.
+    $subtotalEligible = 0.0;
+    foreach ($lines as $line) {
+        if (empty($coupon['category_id'])) {
+            $subtotalEligible += $line['subtotal'];
+        } elseif (produit_dans_categorie((int) $line['product_id'], (int) $coupon['category_id'])) {
+            $subtotalEligible += $line['subtotal'];
+        }
+    }
+
     if ($coupon['type'] === 'percent') {
-        $discount = $subtotal * ((float) $coupon['value'] / 100);
+        $discount = $subtotalEligible * ((float) $coupon['value'] / 100);
     } else {
         $discount = (float) $coupon['value'];
     }
-    return min($discount, $subtotal);
+    return min($discount, $subtotalEligible);
 }
 
 // ---------------------------------------------------------------------

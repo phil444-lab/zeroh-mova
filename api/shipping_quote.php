@@ -20,7 +20,7 @@ $quote = $zone ? cart_shipping_quote($country) : null;
 $isFree = $pickup || shipping_quote_is_free_for_postal_code($postalCode);
 $shippingPrice = $isFree ? 0.0 : ($quote['price'] ?? 0.0);
 $subtotal = cart_subtotal();
-$discount = cart_discount($subtotal);
+$discount = cart_discount();
 $net = max(0.0, $subtotal - $discount);
 
 if (empty($lines)) {

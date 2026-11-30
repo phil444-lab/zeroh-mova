@@ -17,15 +17,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $active = isset($_POST['active']) ? 1 : 0;
     $usageLimit = $_POST['usage_limit'] !== '' ? (int) $_POST['usage_limit'] : null;
     $expiresAt = $_POST['expires_at'] !== '' ? $_POST['expires_at'] : null;
+    $categoryId = $_POST['category_id'] !== '' ? (int) $_POST['category_id'] : null;
 
     if ($code && $value > 0) {
         if (!empty($_POST['id'])) {
-            $stmt = db()->prepare('UPDATE coupons SET code=:code, type=:type, value=:value, active=:active, usage_limit=:limit, expires_at=:expires WHERE id=:id');
-            $stmt->execute(['code' => $code, 'type' => $type, 'value' => $value, 'active' => $active, 'limit' => $usageLimit, 'expires' => $expiresAt, 'id' => (int) $_POST['id']]);
+            $stmt = db()->prepare('UPDATE coupons SET code=:code, type=:type, value=:value, active=:active, usage_limit=:limit, expires_at=:expires, category_id=:category_id WHERE id=:id');
+            $stmt->execute(['code' => $code, 'type' => $type, 'value' => $value, 'active' => $active, 'limit' => $usageLimit, 'expires' => $expiresAt, 'category_id' => $categoryId, 'id' => (int) $_POST['id']]);
         } else {
-            $stmt = db()->prepare('INSERT INTO coupons (code, type, value, active, usage_limit, expires_at) VALUES (:code, :type, :value, :active, :limit, :expires)');
+            $stmt = db()->prepare('INSERT INTO coupons (code, type, value, active, usage_limit, expires_at, category_id) VALUES (:code, :type, :value, :active, :limit, :expires, :category_id)');
             try {
-                $stmt->execute(['code' => $code, 'type' => $type, 'value' => $value, 'active' => $active, 'limit' => $usageLimit, 'expires' => $expiresAt]);
+                $stmt->execute(['code' => $code, 'type' => $type, 'value' => $value, 'active' => $active, 'limit' => $usageLimit, 'expires' => $expiresAt, 'category_id' => $categoryId]);
             } catch (PDOException $e) {
                 $_SESSION['coupon_admin_error'] = 'Ce code existe déjà.';
             }
@@ -38,6 +39,7 @@ $error = $_SESSION['coupon_admin_error'] ?? null;
 unset($_SESSION['coupon_admin_error']);
 
 $coupons = db()->query('SELECT * FROM coupons ORDER BY created_at DESC')->fetchAll();
+$categories = db()->query('SELECT * FROM categories ORDER BY sort_order ASC, name ASC')->fetchAll();
 
 require __DIR__ . '/includes/layout-header.php';
 ?>
@@ -52,11 +54,12 @@ require __DIR__ . '/includes/layout-header.php';
 <div class="panel">
   <div class="table-responsive">
     <table class="table table-admin">
-      <thead><tr><th>Code</th><th>Réduction</th><th>Utilisation</th><th>Expire le</th><th>Statut</th><th></th></tr></thead>
+      <thead><tr><th>Code</th><th>Catégorie</th><th>Réduction</th><th>Utilisation</th><th>Expire le</th><th>Statut</th><th></th></tr></thead>
       <tbody>
         <?php foreach ($coupons as $c): ?>
           <tr>
             <td><strong><?= e($c['code']) ?></strong></td>
+            <td><?= $c['category_id'] !== null ? e(nom_categorie_par_id((int) $c['category_id']) ?? '—') : 'Toutes' ?></td>
             <td><?= $c['type'] === 'percent' ? number_format((float) $c['value'], 0) . ' %' : format_prix((float) $c['value']) ?></td>
             <td><?= (int) $c['used_count'] ?><?= $c['usage_limit'] !== null ? ' / ' . (int) $c['usage_limit'] : '' ?></td>
             <td><?= $c['expires_at'] ? date('d/m/Y', strtotime($c['expires_at'])) : '—' ?></td>
@@ -73,7 +76,7 @@ require __DIR__ . '/includes/layout-header.php';
           </tr>
         <?php endforeach; ?>
         <?php if (empty($coupons)): ?>
-          <tr><td colspan="6" class="text-secondary">Aucun code promo.</td></tr>
+          <tr><td colspan="7" class="text-secondary">Aucun code promo.</td></tr>
         <?php endif; ?>
       </tbody>
     </table>
@@ -107,6 +110,18 @@ require __DIR__ . '/includes/layout-header.php';
             </div>
           </div>
           <div class="row g-2 mb-3">
+            <div class="col">
+              <label class="form-label">Catégorie</label>
+              <select name="category_id" id="c_category_id" class="form-select">
+                <option value="">Toutes les catégories</option>
+                <?php foreach ($categories as $cat): ?>
+                  <option value="<?= (int) $cat['id'] ?>"><?= e($cat['name']) ?></option>
+                <?php endforeach; ?>
+              </select>
+              <p class="form-text mt-1 mb-0">Vide = le code s'applique à tous les articles.</p>
+            </div>
+          </div>
+          <div class="row g-2 mb-3">
             <div class="col"><label class="form-label">Limite d'utilisation</label><input type="number" name="usage_limit" id="c_usage_limit" class="form-control" placeholder="Illimité"></div>
             <div class="col"><label class="form-label">Expire le</label><input type="date" name="expires_at" id="c_expires_at" class="form-control"></div>
           </div>
@@ -129,6 +144,7 @@ function openCouponModal(c) {
   document.getElementById('c_code').value = c ? c.code : '';
   document.getElementById('c_type').value = c ? c.type : 'percent';
   document.getElementById('c_value').value = c ? c.value : '';
+  document.getElementById('c_category_id').value = c ? (c.category_id || '') : '';
   document.getElementById('c_usage_limit').value = c ? (c.usage_limit || '') : '';
   document.getElementById('c_expires_at').value = c ? (c.expires_at || '') : '';
   document.getElementById('c_active').checked = c ? !!parseInt(c.active) : true;

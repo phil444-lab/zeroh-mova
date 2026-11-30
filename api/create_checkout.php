@@ -98,7 +98,7 @@ if (!$shippingQuote && !$freeShipping) {
 }
 
 $subtotal = cart_subtotal();
-$discount = cart_discount($subtotal);
+$discount = cart_discount();
 $net = max(0, $subtotal - $discount);
 $shipping = $freeShipping ? 0.0 : (float) $shippingQuote['price'];
 $total = $net + $shipping;

@@ -57,18 +57,16 @@ require __DIR__ . '/includes/site-header.php';
   <div class="row g-5">
     <div class="col-lg-6 zm-gallery" data-aos="fade-right" data-pdp-gallery>
       <?php $loop_index = 0; ?>
+      <?php $svg_index = 0; ?>
       <?php foreach ($images as $img): ?>
         <?php $loop_index++; ?>
         <?php $isSvg = pathinfo($img['path'], PATHINFO_EXTENSION) === 'svg'; ?>
         <?php if ($isSvg): ?>
-          <!-- SVG injecte en ligne dans le HTML (pas en balise image).
-               TOUTES les images SVG sont injectées en ligne (et non plus seulement
-               la première) afin que chacune soit recolorable via le sélecteur de
-               couleur du motif. La classe zm-recolor signale a la lightbox que le
-               motif est recolorable (couleur / degrade choisis par le client).
-               Le fichier SVG a ete allege : sa photo PNG embarquee (8,5 Mo)
-               a ete extraite et convertie en WebP cote à cote. -->
-          <figure data-lightbox="pdp"
+          <?php $svg_index++; ?>
+          <?php $isFirstSvg = $svg_index === 1; ?>
+          <?php if ($isFirstSvg): ?>
+            <!-- Premier SVG : injecte en ligne (affichage immediat + recoloration motif) -->
+            <figure data-lightbox="pdp"
                   data-lightbox-src="<?= e(image_url($img['path'])) ?>"
                   data-lightbox-caption="<?= e($product['name']) ?>"
                   role="button" tabindex="0"
@@ -139,12 +137,14 @@ require __DIR__ . '/includes/site-header.php';
                   ?>
               <?php endif; ?>
           </figure>
-        <?php elseif ($isSvg): ?>
-          <!-- SVG suivant : chargé en lazy via une balise img classique -->
-          <img src="<?= e(image_url($img['path'])) ?>" alt="<?= e($product['name']) ?>"
-               data-lightbox="pdp" role="button" tabindex="0"
-               aria-label="Agrandir l'image <?= e($product['name']) ?>"
-               decoding="async" loading="lazy">
+          <?php else: ?>
+            <!-- SVG suivant : chargé en lazy via une balise img classique (pas d'injection HTML) -->
+            <img src="<?= e(image_url($img['path'])) ?>" alt="<?= e($product['name']) ?>"
+                 data-lightbox="pdp" role="button" tabindex="0"
+                 aria-label="Agrandir l'image <?= e($product['name']) ?>"
+                 data-lightbox-src="<?= e(image_url($img['path'])) ?>"
+                 decoding="async" loading="lazy">
+          <?php endif; ?>
         <?php else: ?>
           <!-- Seule la première photo est chargée en priorité (c'est celle
                visible sans défiler) ; les suivantes attendent d'approcher de
@@ -162,7 +162,7 @@ require __DIR__ . '/includes/site-header.php';
     <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>" data-pdp-details <?= $isMovaCap ? 'data-is-movcap="1"' : '' ?>>
       <h1 class="display-5"><?= e($product['name']) ?></h1>
       <span class="zm-price fs-3 d-block mb-3" data-pdp-base-price="<?= (float) $product['price'] ?>"><?= format_prix((float) $product['price']) ?></span>
-<span class="zm-pdp-surcharge text-muted small d-none mt-1">+ 10,00 € (dégradé)</span>
+<span class="zm-pdp-surcharge text-muted small d-none mt-1">+ 5,00 € (dégradé)</span>
       <p class="text-secondary"><?= nl2br(e($product['description'])) ?></p>
 
       <!-- Taille et Quantité sur la même ligne -->
