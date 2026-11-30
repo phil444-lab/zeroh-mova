@@ -2,7 +2,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" fill="none">
 <rect width="1080" height="1350" fill="#FFFEFD" />
 <rect width="1080" height="1350" fill="black" data-zm-nofill="1" />
-<g id="logo" fill="#FF6A00">
+<!-- Texte vectoriel « I DON'T GIVE A FUCK » trop large pour le viewBox 1080 px (tracés de -120 à 1200 px).
+     Compression horizontale appliquée via transform pour que le texte tienne dans le cadre sur tous les moteurs
+     (Safari, Cloudinary, impression). À terme : redessiner les tracés à la bonne taille dans Inkscape/Illustrator. -->
+<g id="logo" fill="#FF6A00" transform="translate(540.35,0) scale(0.81 1) translate(-540.35,0)">
 <path d="M-99.2332 326.613H-120V34.8633H-99.2332V326.613Z" />
 <path d="M-32.9387 276.963H-15.7575C2.32007 276.963 10.0889 243.57 10.0889 177.663C10.0889 111.755 2.32007 85.3924 -17.5503 85.3924H-32.9387V276.963ZM-11.5743 326.613H-53.1079V34.8633H-14.7117C12.1806 34.8633 31.3039 88.9074 31.3039 177.663C31.3039 266.418 14.1228 326.613 -11.5743 326.613Z" />
 <path d="M39.2852 150.86V128.891C46.9047 123.179 50.6398 109.998 50.7892 82.3167H39.2852V23H59.9026V67.817C59.9026 117.467 54.823 141.194 39.2852 150.86Z" />
