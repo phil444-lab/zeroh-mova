@@ -70,6 +70,12 @@ require __DIR__ . '/includes/site-header.php';
 <?php endif; ?>
 
 <div class="container zm-section" style="padding-top:60px;">
+  <?php if ((string)($product['slug'] ?? '') === 'i-feel-the-zeroh'): ?>
+  <div id="zm-pdp-loader" class="zm-pdp-loader" role="status" aria-label="Chargement de la fiche">
+    <div class="zm-pdp-loader-spinner" aria-hidden="true"></div>
+    <div class="zm-pdp-loader-text">ZEROH MOVA VISION</div>
+  </div>
+  <?php endif; ?>
   <p class="zm-breadcrumb">
     <a href="<?= BASE_URL ?>/index.php">Accueil</a>
     <span class="sep">/</span>

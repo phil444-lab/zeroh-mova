@@ -566,6 +566,16 @@ document.addEventListener('DOMContentLoaded', function () {
   zmSyncGalleryHeight();
 })();
 
+// Loader fiche produit « I FEEL THE ZEROH » : disparaît quand la page
+// (et ses ressources) est totalement chargée.
+window.addEventListener('load', function () {
+  var loader = document.getElementById('zm-pdp-loader');
+  if (loader) {
+    loader.classList.add('zm-pdp-loader-hidden');
+    setTimeout(function () { loader.style.display = 'none'; }, 300);
+  }
+});
+
 /* ============================================================
    LIGHTBOX — visionneuse d'images plein écran (avec zoom)
    Toute <img data-lightbox="groupe"> devient cliquable : clic =
