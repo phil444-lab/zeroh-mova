@@ -20,6 +20,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $saved = true;
 }
 
+// ---------------------------------------------------------------------
+// 2FA TOTP : activer / confirmer / désactiver pour le compte connecté.
+// ---------------------------------------------------------------------
+$stmtMe = db()->prepare('SELECT id, username, totp_secret, totp_enabled FROM admin_users WHERE id = :id');
+$stmtMe->execute(['id' => $_SESSION['admin_id']]);
+$me = $stmtMe->fetch();
+$twofaEnabled = zm_totp_is_enabled($me);
+$twofaMessage = null;
+$twofaSecret = null;
+$twofaQr = null;
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ?? null)) {
+    if (!empty($_POST['action_2fa_enable']) && !$twofaEnabled) {
+        // Générer un secret et le garder en attente : l'activation n'est effective
+        // qu'après saisie d'un code TOTP valide (action_2fa_confirm).
+        $secret = zm_totp_secret();
+        $_SESSION['twofa_pending_secret'] = $secret;
+        $_SESSION['twofa_pending_user_id'] = (int) $_SESSION['admin_id'];
+        $twofaSecret = $secret;
+        $twofaQr = zm_totp_qr_url($me['username'], $secret);
+        $twofaMessage = 'Scannez le QR code avec votre application d\'authentification, puis saisissez le code à 6 chiffres pour activer la 2FA.';
+    } elseif (!empty($_POST['action_2fa_confirm']) && !$twofaEnabled) {
+        $secret = $_SESSION['twofa_pending_secret'] ?? '';
+        if ($secret !== '' && (int) ($_SESSION['twofa_pending_user_id'] ?? 0) === (int) $_SESSION['admin_id']
+            && zm_totp_verify($secret, trim($_POST['totp_code'] ?? ''))) {
+            db()->prepare('UPDATE admin_users SET totp_secret = :secret, totp_enabled = 1 WHERE id = :id')
+                ->execute(['secret' => $secret, 'id' => $_SESSION['admin_id']]);
+            unset($_SESSION['twofa_pending_secret'], $_SESSION['twofa_pending_user_id']);
+            $twofaEnabled = true;
+            $twofaMessage = 'La 2FA est activée. Un code TOTP vous sera demandé à chaque connexion.';
+        } else {
+            $twofaMessage = 'Code de vérification invalide. La 2FA n\'a pas été activée.';
+        }
+    } elseif (!empty($_POST['action_2fa_disable']) && $twofaEnabled) {
+        db()->prepare('UPDATE admin_users SET totp_secret = NULL, totp_enabled = 0 WHERE id = :id')
+            ->execute(['id' => $_SESSION['admin_id']]);
+        unset($_SESSION['twofa_pending_secret'], $_SESSION['twofa_pending_user_id']);
+        $twofaEnabled = false;
+        $twofaMessage = 'La 2FA a été désactivée.';
+    }
+}
+
 require __DIR__ . '/includes/layout-header.php';
 ?>
 
@@ -89,5 +131,53 @@ require __DIR__ . '/includes/layout-header.php';
     <button type="submit" class="btn btn-brand">Enregistrer</button>
   </div>
 </form>
+
+<!-- ---------------------------------------------------------------------
+     2FA (TOTP / Google Authenticator) — sécurisation du compte admin
+     --------------------------------------------------------------------- -->
+<div class="row g-4 mt-5">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <h3 class="h6">Vérification en deux étapes (2FA)</h3>
+      <p class="text-secondary small">
+        Quand la 2FA est activée, le mot de passe ne suffit plus : un code à 6 chiffres
+        (généré par Google Authenticator ou équivalent) est demandé à chaque connexion.
+      </p>
+
+      <?php if ($twofaMessage): $toasts[] = ['message' => e($twofaMessage), 'variant' => 'success', 'delay' => 5000]; endif; ?>
+
+      <?php if (!$twofaEnabled): ?>
+        <form method="post" class="mb-3">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action_2fa_enable" value="1">
+          <button type="submit" class="btn btn-brand">Activer la 2FA</button>
+          <p class="form-text small">Un QR code et une clé secrète s'afficheront pour configurer votre application.</p>
+        </form>
+      <?php else: ?>
+        <form method="post" class="mb-3" onsubmit="return confirm('Désactiver la 2FA ? Votre compte sera alors protégé uniquement par le mot de passe.');">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action_2fa_disable" value="1">
+          <button type="submit" class="btn btn-outline-danger">Désactiver la 2FA</button>
+        </form>
+        <p class="text-success small"><i class="bi bi-shield-check"></i> La 2FA est activée pour ce compte.</p>
+      <?php endif; ?>
+
+      <?php if ($twofaSecret && $twofaQr): ?>
+        <div class="mt-4">
+          <h4 class="h6">Configurer votre application</h4>
+          <img src="<?= e($twofaQr) ?>" alt="QR Code 2FA" style="max-width:200px; border:1px solid var(--zm-border); padding:8px; background:#fff;">
+          <p class="mt-2"><strong>Clé secrète :</strong> <code><?= e($twofaSecret) ?></code></p>
+          <form method="post" class="mt-3" style="max-width:340px;">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action_2fa_confirm" value="1">
+            <label class="form-label">Saisissez le code à 6 chiffres pour activer</label>
+            <input type="text" name="totp_code" class="form-control mb-3" inputmode="numeric" maxlength="6" pattern="\d{6}" required autofocus>
+            <button type="submit" class="btn btn-brand">Activer la 2FA</button>
+          </form>
+        </div>
+      <?php endif; ?>
+    </div>
+  </div>
+</div>
 
 <?php require __DIR__ . '/includes/layout-footer.php'; ?>

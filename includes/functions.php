@@ -278,6 +278,208 @@ function require_admin_login(): void
 }
 
 // ---------------------------------------------------------------------
+// Forçage HTTPS (admin)
+// ---------------------------------------------------------------------
+
+/**
+ * Redirige vers HTTPS si la requête arrive en HTTP.
+ *
+ * Détection : $_SERVER['HTTPS'] (FrankenPHP/Caddy direct) ou l'en-tête
+ * X-Forwarded-Proto (derrière reverse-proxy / edge TLS). Appelé en tête de
+ * chaque page admin (auth.php) et de la page de login.
+ */
+function zm_force_https(): void
+{
+    $https = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
+    $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO']
+        ?? $_SERVER['HTTP_X_FORWARDED_PROTOCOL'] ?? ''));
+    if (!$https && $forwardedProto !== 'https') {
+        $host = $_SERVER['HTTP_HOST'] ?? '';
+        $uri = $_SERVER['REQUEST_URI'] ?? '/';
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains', true, 308);
+        header('Location: https://' . $host . $uri, true, 308);
+        exit;
+    }
+}
+
+// ---------------------------------------------------------------------
+// Rate limiting connexion admin (par IP ET par identifiant)
+// ---------------------------------------------------------------------
+
+define('ZM_LOGIN_MAX_FAILS', 5);   // échecs max avant verrouillage temporaire
+define('ZM_LOGIN_LOCKOUT_SECONDS', 15 * 60); // durée du verrouillage : 15 min
+
+/**
+ * Adresse IP cliente réelle, même derrière un reverse-proxy.
+ */
+function zm_login_client_ip(): string
+{
+    $headers = ['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'REMOTE_ADDR'];
+    foreach ($headers as $header) {
+        $value = (string) ($_SERVER[$header] ?? '');
+        if ($value !== '') {
+            $ips = explode(',', $value);
+            return trim($ips[0]);
+        }
+    }
+    return '0.0.0.0';
+}
+
+function zm_login_key(string $scope, string $value): string
+{
+    return 'zm_login_fail_' . $scope . ':' . preg_replace('/[^a-z0-9._:-]/i', '_', $value);
+}
+
+/**
+ * État du rate-limit pour une clé donnée.
+ * Retourne ['blocked'=>bool, 'attempts'=>int, 'retry_after'=>int (secondes)].
+ */
+function zm_login_rate_limit(string $key): array
+{
+    $data = (array) cache_get($key, ZM_LOGIN_LOCKOUT_SECONDS);
+    $attempts = (int) ($data['attempts'] ?? 0);
+    $firstFail = (int) ($data['first_fail'] ?? 0);
+    $now = time();
+    $retryAfter = 0;
+    $blocked = false;
+
+    if ($attempts >= ZM_LOGIN_MAX_FAILS) {
+        $retryAfter = (int) max(0, ZM_LOGIN_LOCKOUT_SECONDS - ($now - $firstFail));
+        $blocked = $retryAfter > 0;
+        if (!$blocked) {
+            $attempts = 0;
+            $firstFail = 0;
+        }
+    }
+
+    return ['blocked' => $blocked, 'attempts' => $attempts, 'retry_after' => $retryAfter];
+}
+
+/**
+ * Enregistre un échec de connexion pour la clé donnée (IP ou identifiant).
+ */
+function zm_login_record_fail(string $key): void
+{
+    $now = time();
+    $data = (array) cache_get($key, ZM_LOGIN_LOCKOUT_SECONDS);
+    $attempts = (int) ($data['attempts'] ?? 0) + 1;
+    $firstFail = !empty($data['first_fail']) ? (int) $data['first_fail'] : $now;
+    if ($attempts === 1) {
+        $firstFail = $now;
+    }
+    cache_set($key, ['attempts' => $attempts, 'first_fail' => $firstFail], ZM_LOGIN_LOCKOUT_SECONDS);
+}
+
+/**
+ * Efface le compteur d'échecs d'une clé (connexion réussie).
+ */
+function zm_login_clear(string $key): void
+{
+    cache_clear($key);
+}
+
+// ---------------------------------------------------------------------
+// 2FA TOTP (Google Authenticator) — admin
+// ---------------------------------------------------------------------
+
+/**
+ * Décode un secret base32 vers ses octets bruts.
+ */
+function zm_totp_base32_decode(string $secret): ?string
+{
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $secret = strtoupper(trim($secret));
+    if (!preg_match('/^[A-Z2-7]+=?=?$/', $secret) || strlen($secret) % 8 !== 0) {
+        return null;
+    }
+    $secret = rtrim($secret, '=');
+    $binary = '';
+    $buffer = 0;
+    $bitsLeft = 0;
+    for ($i = 0; $i < strlen($secret); $i++) {
+        $value = strpos($alphabet, $secret[$i]);
+        if ($value === false) {
+            return null;
+        }
+        $buffer = ($buffer << 5) | $value;
+        $bitsLeft += 5;
+        if ($bitsLeft >= 8) {
+            $bitsLeft -= 8;
+            $binary .= chr(($buffer >> $bitsLeft) & 0xFF);
+        }
+    }
+    return $binary;
+}
+
+/**
+ * Génère un secret TOTP aléatoire (base32, 160 bits).
+ */
+function zm_totp_secret(int $length = 32): string
+{
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $out = '';
+    for ($i = 0; $i < $length; $i++) {
+        $out .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+    }
+    return $out;
+}
+
+/**
+ * Calcule le code TOTP à 6 chiffres pour un secret et un pas de temps.
+ */
+function zm_totp_code(string $secret, int $timeStep = null): string
+{
+    $binary = zm_totp_base32_decode($secret);
+    if ($binary === null) {
+        return '000000';
+    }
+    $timeStep = $timeStep ?? (int) floor(time() / 30);
+    $timeBytes = pack('N2', 0, $timeStep);
+    $hash = hash_hmac('sha1', $timeBytes, $binary, true);
+    $offset = ord(substr($hash, -1)) & 0x0F;
+    $truncated = unpack('N', substr($hash, $offset, 4))[1] & 0x7FFFFFFF;
+    return str_pad((string) ($truncated % 1000000), 6, '0', STR_PAD_LEFT);
+}
+
+/**
+ * Vérifie un code TOTP (fenêtre ±1 pas de 30 s pour la tolérance horaire).
+ */
+function zm_totp_verify(string $secret, string $code): bool
+{
+    $code = (string) $code;
+    if (!preg_match('/^\d{6}$/', $code)) {
+        return false;
+    }
+    $now = (int) floor(time() / 30);
+    foreach ([$now - 1, $now, $now + 1] as $step) {
+        if (hash_equals(zm_totp_code($secret, $step), $code)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * URL QR Code (Google Chart API) pour l'import dans Google Authenticator.
+ */
+function zm_totp_qr_url(string $username, string $secret, string $issuer = 'ZEROH MOVA'): string
+{
+    $label = urlencode($issuer . ':' . $username);
+    $secretUrl = urlencode($secret);
+    $issuerUrl = urlencode($issuer);
+    return 'https://chart.googleapis.com/chart?chs=200x200&chld=L|0&cht=qr'
+        . '&chl=otpauth://totp/' . $label . '?secret=' . $secretUrl . '&issuer=' . $issuerUrl;
+}
+
+/**
+ * Indique si la 2FA est activée pour un utilisateur admin (ligne fetchée).
+ */
+function zm_totp_is_enabled(array $admin): bool
+{
+    return !empty($admin['totp_enabled']) && !empty($admin['totp_secret']);
+}
+
+// ---------------------------------------------------------------------
 // Auth client (optionnel — le paiement invité reste toujours possible)
 // ---------------------------------------------------------------------
 

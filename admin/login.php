@@ -2,26 +2,66 @@
 require_once __DIR__ . '/../includes/functions.php';
 $titre_page = 'Connexion admin — ' . SITE_NOM;
 
+// Forcer HTTPS avant toute sortie.
+zm_force_https();
+
 if (is_admin_logged_in()) {
     redirect(BASE_URL . '/admin/index.php');
 }
 
 $error = null;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ?? null)) {
+$ip = zm_login_client_ip();
+$keyIp = zm_login_key('ip', $ip);
+
+// Verrouillage par IP : bloquer avant même de traiter le formulaire.
+$limitIp = zm_login_rate_limit($keyIp);
+if ($limitIp['blocked']) {
+    $error = 'Trop de tentatives échouées depuis votre IP. Réessayez dans '
+        . $limitIp['retry_after'] . ' seconde(s).';
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && csrf_verify($_POST['csrf_token'] ?? null)
+    && !$limitIp['blocked']) {
+
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
+    $keyUser = zm_login_key('user', $username);
 
-    $stmt = db()->prepare('SELECT * FROM admin_users WHERE username = :u');
-    $stmt->execute(['u' => $username]);
-    $admin = $stmt->fetch();
-
-    if ($admin && password_verify($password, $admin['password_hash'])) {
-        zm_login_session_regenerate();
-        $_SESSION['admin_id'] = (int) $admin['id'];
-        redirect(BASE_URL . '/admin/index.php');
+    // Verrouillage par identifiant saisi (même compte inexistant : évite l'énumération).
+    $limitUser = zm_login_rate_limit($keyUser);
+    if ($limitUser['blocked']) {
+        $error = 'Trop de tentatives pour cet identifiant. Réessayez dans '
+            . $limitUser['retry_after'] . ' seconde(s).';
     } else {
-        $error = "Identifiants incorrects.";
+        $stmt = db()->prepare('SELECT * FROM admin_users WHERE username = :u');
+        $stmt->execute(['u' => $username]);
+        $admin = $stmt->fetch();
+
+        if ($admin && password_verify($password, $admin['password_hash'])) {
+            // Succès : effacer les compteurs d'échecs (IP + identifiant).
+            zm_login_clear($keyIp);
+            zm_login_clear($keyUser);
+
+            if (!empty($admin['totp_enabled']) && !empty($admin['totp_secret'])) {
+                // 2FA activée : demander le code TOTP avant d'ouvrir la session admin.
+                $_SESSION['admin_2fa_user_id'] = (int) $admin['id'];
+                redirect(BASE_URL . '/admin/login-2fa.php');
+            }
+
+            zm_login_session_regenerate();
+            $_SESSION['admin_id'] = (int) $admin['id'];
+            redirect(BASE_URL . '/admin/index.php');
+        } else {
+            // Échec : enregistrer pour IP + identifiant. Message identique
+            // que le compte existe ou non (évite l'énumération).
+            zm_login_record_fail($keyIp);
+            if ($username !== '') {
+                zm_login_record_fail($keyUser);
+            }
+            $error = 'Identifiants incorrects.';
+        }
     }
 }
 ?>
