@@ -79,7 +79,7 @@ function db(): PDO
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES   => false,
-            PDO::ATTR_PERSISTENT         => false, // serverless : pas de persistent
+            PDO::ATTR_PERSISTENT         => true, // serverless : pas de persistent
             // Timeout de connexion : évite de bloquer le script si TiDB Cloud
             // est lent ou indisponible (5 secondes max pour établir la connexion).
             PDO::ATTR_TIMEOUT            => 5,
