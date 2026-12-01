@@ -64,14 +64,15 @@ require __DIR__ . '/includes/site-header.php';
         <?php if ($isSvg): ?>
           <?php $svg_index++; ?>
           <?php $isFirstSvg = $svg_index === 1; ?>
-          <?php if ($isFirstSvg): ?>
-            <!-- Premier SVG : injecte en ligne (affichage immediat + recoloration motif) -->
-            <figure data-lightbox="pdp"
-                  data-lightbox-src="<?= e(image_url($img['path'])) ?>"
-                  data-lightbox-caption="<?= e($product['name']) ?>"
-                  role="button" tabindex="0"
-                  aria-label="Agrandir l'image <?= e($product['name']) ?>"
-                  class="zm-pdp-svg zm-recolor">
+          <!-- Tous les SVG sont injectés en ligne pour pouvoir être recolorés par le JS.
+               Les non-premiers sont cachés (attribut hidden) pour ne pas encombrer la galerie,
+               mais restent dans le DOM (et dans la série de la lightbox). -->
+          <figure data-lightbox="pdp"
+                data-lightbox-src="<?= e(image_url($img['path'])) ?>"
+                data-lightbox-caption="<?= e($product['name']) ?>"
+                role="button" tabindex="0"
+                aria-label="Agrandir l'image <?= e($product['name']) ?>"
+                class="zm-pdp-svg zm-recolor<?= !$isFirstSvg ? ' hidden' : '' ?>">
             <?php
               $svgPath = $img['path'];
               $isRemoteSvg = preg_match('#^https?://#i', $svgPath);
@@ -137,14 +138,6 @@ require __DIR__ . '/includes/site-header.php';
                   ?>
               <?php endif; ?>
           </figure>
-          <?php else: ?>
-            <!-- SVG suivant : chargé en lazy via une balise img classique (pas d'injection HTML) -->
-            <img src="<?= e(image_url($img['path'])) ?>" alt="<?= e($product['name']) ?>"
-                 data-lightbox="pdp" role="button" tabindex="0"
-                 aria-label="Agrandir l'image <?= e($product['name']) ?>"
-                 data-lightbox-src="<?= e(image_url($img['path'])) ?>"
-                 decoding="async" loading="lazy">
-          <?php endif; ?>
         <?php else: ?>
           <!-- Seule la première photo est chargée en priorité (c'est celle
                visible sans défiler) ; les suivantes attendent d'approcher de
