@@ -1244,12 +1244,15 @@ function mark_order_paid(int $orderId): void
  * ou avancée par l'admin.
  */
 /**
- * Rend le stock aux tailles des articles d'une commande déjà payée
- * (paid, processing, shipped, delivered) qui va être annulée.
+ * Rend le stock aux tailles des articles d'une commande qui va être annulée.
  *
- * Le stock n'ayant été décrémenté que par mark_order_paid(), cette fonction
- * ne restaure que si la commande est dans un statut payé. Elle ne fait rien
- * (et retourne 0) pour les commandes jamais payées.
+ * Le stock est réservé dès la validation de la commande par le client
+ * (api/confirm_order.php : passage en 'pending_confirmation') et à nouveau
+ * décrémenté par mark_order_paid() quand la commande passe en 'paid'.
+ * Cette fonction restaure donc le stock pour toute commande qui a pu le
+ * réserver : 'pending_confirmation', 'paid', 'processing', 'shipped',
+ * 'delivered'. Elle ne fait rien (et retourne 0) pour les commandes jamais
+ * validées ('pending_payment') car aucun stock n'y a été réservé.
  *
  * @return int Nombre de lignes d'articles dont le stock a été réajusté.
  */
@@ -1261,7 +1264,7 @@ function restore_order_stock(int $orderId): int
         ->execute(['id' => $orderId])
         ->fetch();
 
-    if (!$order || !in_array($order['status'], ['paid', 'processing', 'shipped', 'delivered'], true)) {
+    if (!$order || !in_array($order['status'], ['pending_confirmation', 'paid', 'processing', 'shipped', 'delivered'], true)) {
         return 0;
     }
 

@@ -17,10 +17,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $oldStatus = $order['status'] ?? '';
     $allowed = ['pending_payment','pending_confirmation','paid','processing','shipped','delivered','cancelled'];
     if (in_array($newStatus, $allowed, true)) {
-        // Quand l'annulation concerne une commande déjà payée, le stock des
-        // articles doit être rendu aux tailles concernées.
+        // Quand l'annulation concerne une commande dont le stock a été réservé
+        // (validée = 'pending_confirmation', ou déjà payée 'paid'/'processing'/
+        // 'shipped'/'delivered'), le stock des articles doit être rendu aux
+        // tailles concernées.
         if ($newStatus === 'cancelled'
-            && in_array($oldStatus, ['paid', 'processing', 'shipped', 'delivered'], true)
+            && in_array($oldStatus, ['pending_confirmation', 'paid', 'processing', 'shipped', 'delivered'], true)
         ) {
             $restored = restore_order_stock($id);
             if ($restored > 0) {
