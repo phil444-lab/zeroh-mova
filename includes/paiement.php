@@ -357,9 +357,9 @@ function zm_notify_customer_new_order(int $orderId): bool
 function zm_notify_admin_new_order(int $orderId): bool
 {
     try {
-        // L'email de l'entreprise : même expéditeur que les messages envoyés
-        // aux clients, donc une seule adresse à gérer.
-        $to = defined('MAIL_FROM') ? trim((string) MAIL_FROM) : '';
+        // Destinataire de la notification admin : MAIL_ADMIN.
+        // L'expéditeur (From) reste MAIL_FROM (contact@zerohmova.com via Brevo).
+        $to = defined('MAIL_ADMIN') ? trim((string) MAIL_ADMIN) : '';
         if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
             return false;
         }

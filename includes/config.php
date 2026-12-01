@@ -50,8 +50,9 @@ define('FEDAPAY_EUR_TO_XOF',    getenv('FEDAPAY_EUR_TO_XOF')    ?: 655.957);
 // -----------------------------------------------------------------------------
 // E-mail (reçus de commande)
 // -----------------------------------------------------------------------------
-define('MAIL_FROM',      getenv('MAIL_FROM')      ?: 'contact@example.com');
+define('MAIL_FROM',      getenv('MAIL_FROM')      ?: 'contact@zerohmova.com');
 define('MAIL_FROM_NAME', getenv('MAIL_FROM_NAME') ?: 'ZEROH MOVA');
+define('MAIL_ADMIN',     getenv('MAIL_ADMIN')     ?: 'u7844251795@gmail.com');
 define('MAIL_LOGO_PATH', __DIR__ . '/../assets/images/logo.jpeg');
 define('MAIL_BRAND_FONT',__DIR__ . '/../assets/fonts/GravitasOne-Regular.ttf');
 
