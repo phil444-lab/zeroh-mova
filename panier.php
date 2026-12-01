@@ -129,9 +129,6 @@ if ($defaultCountry === '' && !empty($lines)) {
 $defaultPostalCode = trim((string) ($addresses[0]['postal_code'] ?? ''));
 $initialQuote = $defaultCountry !== '' ? cart_shipping_quote($defaultCountry) : null;
 $initialShippingPrice = $initialQuote ? (float) $initialQuote['price'] : 0;
-if (shipping_quote_is_free_for_postal_code($defaultPostalCode)) {
-    $initialShippingPrice = 0.0;
-}
 $total = max(0, $subtotal - $discount) + $initialShippingPrice;
 
 $error = $_SESSION['checkout_error'] ?? null;
@@ -235,7 +232,7 @@ require __DIR__ . '/includes/site-header.php';
         <div class="row-line text-success" id="sum-discount" style="<?= $discount > 0 ? '' : 'display:none;' ?>"><span>Réduction</span><span id="sum-discount-val">&minus;<?= format_prix($discount) ?></span></div>
         <div class="row-line" id="sum-shipping-row"><span>Livraison <small class="text-secondary" id="sum-shipping-detail"></small></span><span id="sum-shipping"><?= format_prix($initialShippingPrice) ?></span></div>
         <div class="row-line total"><span>Total</span><span id="sum-total"><?= format_prix($total) ?></span></div>
-        <p class="small text-secondary mb-0" id="shipping-estimate-message"><?= $initialQuote ? e(shipping_quote_is_free_for_postal_code($defaultPostalCode) ? 'Gratuit d’office — Livraison 0,00 €' : $initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
+        <p class="small text-secondary mb-0" id="shipping-estimate-message"><?= $initialQuote ? e($initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
 
         <form method="post" action="<?= BASE_URL ?>/api/create_checkout.php" class="mt-4">
           <?= csrf_field() ?>

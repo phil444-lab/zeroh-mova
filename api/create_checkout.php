@@ -88,7 +88,7 @@ if ($pickup) {
 }
 
 $shippingQuote = $pickup ? null : cart_shipping_quote($country);
-$freeShipping = $pickup || shipping_quote_is_free_for_postal_code($postalCode);
+$freeShipping = $pickup;
 if (!$shippingQuote && !$freeShipping) {
     $zone = shipping_zone_for_country($country);
     $_SESSION['checkout_error'] = $zone
