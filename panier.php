@@ -239,9 +239,9 @@ require __DIR__ . '/includes/site-header.php';
 
           <div class="form-check mb-3">
             <input class="form-check-input pickup-checkbox" type="checkbox" name="pickup" id="pickup" value="1">
-            <label class="form-check-label" for="pickup">Retrait en main propre</label>
+            <label class="form-check-label" for="pickup">Retrait en main propre ( Uniquement en ile de France )</label>
             <p class="form-text mt-1 mb-0">
-              Récupérez votre commande directement uniquement en ile de france : aucune adresse de livraison n'est demandée,
+              Récupérez votre commande directement : aucune adresse de livraison n'est demandée,
               les frais de livraison sont à 0,00 €. Le lieu et l'horaire vous sont communiqués sur la messagerie Instagram.
             </p>
           </div>
