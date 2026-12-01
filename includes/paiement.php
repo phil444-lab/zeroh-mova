@@ -339,6 +339,92 @@ function zm_notify_customer_new_order(int $orderId): bool
 }
 
 /**
+ * Notifie le CLIENT que son paiement a été confirmé (commande passée en
+ * statut « payé » par l'admin).
+ *
+ * Contrairement au reçu automatique envoyé par mark_order_paid() (paiement
+ * en ligne via Stripe/FedaPay), cette notification est déclenchée quand
+ * l'admin confirme manuellement le règlement depuis Admin → Commandes.
+ *
+ * Destinataire : $order['email']. Contenu : confirmation de paiement,
+ * récapitulatif, lien de suivi. Jamais bloquant, ne lève jamais d'exception.
+ *
+ * @return bool true si l'email a été accepté par le transport.
+ */
+function zm_notify_customer_order_paid(int $orderId): bool
+{
+    try {
+        $stmt = db()->prepare('SELECT * FROM orders WHERE id = :id');
+        $stmt->execute(['id' => $orderId]);
+        $order = $stmt->fetch();
+        if (!$order) {
+            return false;
+        }
+
+        $to = trim((string) ($order['email'] ?? ''));
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            error_log('[ZEROH MOVA][COMMANDE] Notification paiement client impossible : email invalide pour commande ' . ($order['order_number'] ?? $orderId));
+            return false;
+        }
+
+        $itemsStmt = db()->prepare('SELECT product_name, size, quantity, subtotal, color_mode, color_value, color_angle, personnalisation_noms FROM order_items WHERE order_id = :id ORDER BY id');
+        $itemsStmt->execute(['id' => $orderId]);
+        $items = $itemsStmt->fetchAll();
+
+        $shop = get_setting('shop_name', SITE_NOM);
+        $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $subject = $shop . ' — Paiement confirmé : commande ' . $order['order_number'];
+
+        $rows = '';
+        foreach ($items as $item) {
+            $noms = zm_format_personnalisation_noms($item);
+            $nomsHtml = $noms !== ''
+                ? '<br><span style="color:#666;font-size:12px;"><strong>Noms :</strong> ' . $noms . '</span>'
+                : '';
+            $rows .= '<tr>'
+                . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['product_name']) . '</td>'
+                . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['size']) . '</td>'
+                . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h(zm_format_couleur_motif($item)) . '</td>'
+                . '<td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:center;">' . (int) $item['quantity'] . '</td>'
+                . '<td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right;">' . $h(format_prix((float) $item['subtotal'])) . '</td>'
+                . '</tr>';
+        }
+
+        $suiviUrl = function_exists('zm_site_url')
+            ? zm_site_url('suivi.php?order=' . urlencode((string) $order['order_number']))
+            : ('suivi.php?order=' . urlencode((string) $order['order_number']));
+
+        $pickup = zm_order_is_pickup($order);
+        $livraisonHtml = $pickup
+            ? '<p><strong>Retrait :</strong> en main propre — le lieu et l’horaire vous sont communiqués sur la messagerie Instagram.</p>'
+            : '<p><strong>Adresse de livraison :</strong> ' . $h(trim($order['address'] . (!empty($order['district']) ? ', ' . $order['district'] : '') . ', ' . $order['postal_code'] . ' ' . $order['city'] . ', ' . $order['country'])) . '</p>';
+
+        $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;">'
+            . '<p>Bonjour ' . $h($order['full_name']) . ',</p>'
+            . '<p>Bonne nouvelle : votre paiement pour la commande <strong>' . $h($order['order_number']) . '</strong> a été confirmé. Votre commande est maintenant prise en charge.</p>'
+            . $livraisonHtml
+            . '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;margin:12px 0;">'
+            . '<thead><tr style="background:#f5f5f5;">'
+            . '<th align="left" style="padding:8px 10px;">Article</th>'
+            . '<th align="left" style="padding:8px 10px;">Taille</th>'
+            . '<th align="left" style="padding:8px 10px;">Couleur motif</th>'
+            . '<th align="center" style="padding:8px 10px;">Qté</th>'
+            . '<th align="right" style="padding:8px 10px;">Sous-total</th>'
+            . '</tr></thead><tbody>' . $rows . '</tbody></table>'
+            . '<p style="font-size:16px;"><strong>Montant total : ' . $h(format_prix((float) $order['total'])) . '</strong>'
+            . ' — Mode de paiement : ' . $h(zm_payment_method_label($order['payment_method'] ?? null)) . '</p>'
+            . '<p><a href="' . $h($suiviUrl) . '">Suivre ma commande</a></p>'
+            . '<p style="color:#666;font-size:12px;">Email automatique, ne pas répondre directement — utilisez la page Contact du site.</p>'
+            . '</div>';
+
+        return zm_send_mail_html($to, $subject, $html);
+    } catch (Throwable $e) {
+        error_log('[ZEROH MOVA][COMMANDE] Notification paiement client impossible : ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
  * Notifie l'admin qu'une commande vient d'être validée sur le site.
  *
  * Le DM Instagram n'étant pas automatisable sans l'API Meta officielle

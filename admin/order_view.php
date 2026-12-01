@@ -50,6 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
             $order['payment_status'] = 'paid';
         }
         $saved = true;
+
+        // Notifier le client par email quand l'admin confirme le paiement
+        if ($newStatus === 'paid' && $oldStatus !== 'paid') {
+            zm_notify_customer_order_paid((int) $id);
+        }
     }
 }
 
