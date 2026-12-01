@@ -117,10 +117,15 @@ if ($customer) {
     $addresses = $stmt->fetchAll();
 }
 
-// Estimation initiale pour l'adresse enregistrée par défaut. Elle sert
-// uniquement à l'affichage : le montant définitif est recalculé au POST à
-// partir de l'adresse réellement choisie dans le panier.
+// Estimation initiale pour l'affichage : le montant définitif est
+// recalculé au POST à partir de l'adresse réellement choisie dans le panier.
+// Quand le visiteur n'a pas d'adresse enregistrée, on prend la France comme
+// pays par défaut afin que les frais de livraison s'affichent immédiatement
+// (même chose que la pré-sélection HTML du select pays ci-dessous).
 $defaultCountry = trim((string) ($addresses[0]['country'] ?? ''));
+if ($defaultCountry === '' && !empty($lines)) {
+    $defaultCountry = 'France';
+}
 $defaultPostalCode = trim((string) ($addresses[0]['postal_code'] ?? ''));
 $initialQuote = $defaultCountry !== '' ? cart_shipping_quote($defaultCountry) : null;
 $initialShippingPrice = $initialQuote ? (float) $initialQuote['price'] : 0;
@@ -228,9 +233,9 @@ require __DIR__ . '/includes/site-header.php';
         <div class="zm-summary">
         <div class="row-line"><span>Sous-total</span><span id="sum-subtotal"><?= format_prix($subtotal) ?></span></div>
         <div class="row-line text-success" id="sum-discount" style="<?= $discount > 0 ? '' : 'display:none;' ?>"><span>Réduction</span><span id="sum-discount-val">&minus;<?= format_prix($discount) ?></span></div>
-        <div class="row-line" id="sum-shipping-row" style="<?= $initialQuote ? '' : 'display:none;' ?>"><span>Livraison <small class="text-secondary" id="sum-shipping-detail"></small></span><span id="sum-shipping"><?= format_prix($initialShippingPrice) ?></span></div>
+        <div class="row-line" id="sum-shipping-row"><span>Livraison <small class="text-secondary" id="sum-shipping-detail"></small></span><span id="sum-shipping"><?= format_prix($initialShippingPrice) ?></span></div>
         <div class="row-line total"><span>Total</span><span id="sum-total"><?= format_prix($total) ?></span></div>
-        <p class="small text-secondary mb-0" id="shipping-estimate-message" <?= $initialQuote ? 'hidden' : '' ?>><?= $initialQuote ? e(shipping_quote_is_free_for_postal_code($defaultPostalCode) ? 'Gratuit d’office — Livraison 0,00 €' : $initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
+        <p class="small text-secondary mb-0" id="shipping-estimate-message"><?= $initialQuote ? e(shipping_quote_is_free_for_postal_code($defaultPostalCode) ? 'Gratuit d’office — Livraison 0,00 €' : $initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
 
         <form method="post" action="<?= BASE_URL ?>/api/create_checkout.php" class="mt-4">
           <?= csrf_field() ?>
@@ -333,7 +338,7 @@ require __DIR__ . '/includes/site-header.php';
                     <select name="country" id="ship-country" class="form-select" required data-shipping-country>
                       <option value="">Choisir un pays</option>
                       <?php foreach ($supportedCountries as $supportedCountry): ?>
-                        <option value="<?= e($supportedCountry) ?>"><?= e($supportedCountry) ?></option>
+                        <option value="<?= e($supportedCountry) ?>"<?= ($defaultCountry === $supportedCountry ? ' selected' : '') ?>><?= e($supportedCountry) ?></option>
                       <?php endforeach; ?>
                     </select>
                   </div>
@@ -605,10 +610,14 @@ require __DIR__ . '/includes/site-header.php';
         });
         updatePickupFieldRequirements();
 
-        // Pré-remplir l'adresse du client connecté au chargement
+        // Pré-remplir l'adresse du client connecté au chargement,
+        // ou calculer l'estimation de livraison avec le pays par défaut (France)
+        // pour les visiteurs sans adresse sauvegardée.
         const savedData = document.querySelector('.address-data');
         if (savedData) {
           fillAddressFromData(savedData);
+          refreshShippingEstimate();
+        } else {
           refreshShippingEstimate();
         }
         });
