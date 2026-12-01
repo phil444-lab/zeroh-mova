@@ -14,8 +14,24 @@ if (!$order) {
 $saved = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ?? null)) {
     $newStatus = $_POST['status'] ?? '';
+    $oldStatus = $order['status'] ?? '';
     $allowed = ['pending_payment','pending_confirmation','paid','processing','shipped','delivered','cancelled'];
     if (in_array($newStatus, $allowed, true)) {
+        // Quand l'annulation concerne une commande déjà payée, le stock des
+        // articles doit être rendu aux tailles concernées.
+        if ($newStatus === 'cancelled'
+            && in_array($oldStatus, ['paid', 'processing', 'shipped', 'delivered'], true)
+        ) {
+            $restored = restore_order_stock($id);
+            if ($restored > 0) {
+                $toasts[] = [
+                    'message' => 'Stock réajusté : ' . $restored . ' article(s) restitué(s).',
+                    'variant' => 'info',
+                    'delay' => 5000,
+                ];
+            }
+        }
+
         // Quand l'admin passe la commande à un statut payé/traité, on met aussi
         // à jour payment_status pour que le téléchargement des fichiers de
         // production soit débloqué (commande validée ET payée).

@@ -233,6 +233,20 @@ function expire_stale_orders(): int
     }
     set_setting('orders_expiry_last_run', (string) time());
 
+    // Récupère les commandes à annuler pour restaurer leur stock si l'une
+    // d'elles était paradoxalement déjà payée (cas incohérent, mais géré
+    // par sécurité par restore_order_stock()).
+    $ids = db()->prepare(
+        "SELECT id FROM orders
+          WHERE status = 'pending_payment'
+            AND payment_status IN ('pending', 'failed')
+            AND created_at < DATE_SUB(NOW(), INTERVAL :hours HOUR)"
+    )->execute(['hours' => $hours])->fetchAll(PDO::FETCH_COLUMN);
+
+    foreach ($ids as $orderId) {
+        restore_order_stock((int) $orderId);
+    }
+
     $stmt = db()->prepare(
         "UPDATE orders SET status = 'cancelled'
           WHERE status = 'pending_payment'
@@ -1229,6 +1243,49 @@ function mark_order_paid(int $orderId): void
  * La garde WHERE garantit qu'on ne touche jamais une commande déjà payée
  * ou avancée par l'admin.
  */
+/**
+ * Rend le stock aux tailles des articles d'une commande déjà payée
+ * (paid, processing, shipped, delivered) qui va être annulée.
+ *
+ * Le stock n'ayant été décrémenté que par mark_order_paid(), cette fonction
+ * ne restaure que si la commande est dans un statut payé. Elle ne fait rien
+ * (et retourne 0) pour les commandes jamais payées.
+ *
+ * @return int Nombre de lignes d'articles dont le stock a été réajusté.
+ */
+function restore_order_stock(int $orderId): int
+{
+    $pdo = db();
+
+    $order = $pdo->prepare('SELECT status FROM orders WHERE id = :id')
+        ->execute(['id' => $orderId])
+        ->fetch();
+
+    if (!$order || !in_array($order['status'], ['paid', 'processing', 'shipped', 'delivered'], true)) {
+        return 0;
+    }
+
+    $items = $pdo->prepare('SELECT product_id, size, quantity FROM order_items WHERE order_id = :id')
+        ->execute(['id' => $orderId])
+        ->fetchAll();
+
+    $restored = 0;
+    $stmt = $pdo->prepare('UPDATE product_sizes SET stock = stock + :qty WHERE product_id = :pid AND size = :size');
+    foreach ($items as $item) {
+        if ($item['product_id'] === null) {
+            continue;
+        }
+        $stmt->execute([
+            'qty' => (int) $item['quantity'],
+            'pid' => (int) $item['product_id'],
+            'size' => $item['size'],
+        ]);
+        $restored++;
+    }
+
+    return $restored;
+}
+
 function cancel_pending_order(int $orderId): bool
 {
     // Même convention que expire_stale_orders() : seul le statut de COMMANDE
@@ -1236,6 +1293,12 @@ function cancel_pending_order(int $orderId): bool
     // ('pending','paid','failed','refunded') sans valeur 'cancelled') ; il
     // reste 'pending' ou 'failed'. La commande reste ressuscitable par
     // mark_order_paid() si un paiement aboutit finalement.
+    //
+    // restore_order_stock() est appelé par sécurité : dans le flux normal
+    // cette fonction ne cible que des commandes non payées (stock jamais
+    // décrémenté), donc elle ne fera rien.
+    restore_order_stock($orderId);
+
     $stmt = db()->prepare("UPDATE orders SET status = 'cancelled'
         WHERE id = :id AND status = 'pending_payment'
           AND payment_status IN ('pending', 'failed')");
