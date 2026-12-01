@@ -236,12 +236,14 @@ function expire_stale_orders(): int
     // Récupère les commandes à annuler pour restaurer leur stock si l'une
     // d'elles était paradoxalement déjà payée (cas incohérent, mais géré
     // par sécurité par restore_order_stock()).
-    $ids = db()->prepare(
+    $stmtIds = db()->prepare(
         "SELECT id FROM orders
           WHERE status = 'pending_payment'
             AND payment_status IN ('pending', 'failed')
             AND created_at < DATE_SUB(NOW(), INTERVAL :hours HOUR)"
-    )->execute(['hours' => $hours])->fetchAll(PDO::FETCH_COLUMN);
+    );
+    $stmtIds->execute(['hours' => $hours]);
+    $ids = $stmtIds->fetchAll(PDO::FETCH_COLUMN);
 
     foreach ($ids as $orderId) {
         restore_order_stock((int) $orderId);
@@ -1260,17 +1262,17 @@ function restore_order_stock(int $orderId): int
 {
     $pdo = db();
 
-    $order = $pdo->prepare('SELECT status FROM orders WHERE id = :id')
-        ->execute(['id' => $orderId])
-        ->fetch();
+    $stmtOrder = $pdo->prepare('SELECT status FROM orders WHERE id = :id');
+    $stmtOrder->execute(['id' => $orderId]);
+    $order = $stmtOrder->fetch();
 
     if (!$order || !in_array($order['status'], ['pending_confirmation', 'paid', 'processing', 'shipped', 'delivered'], true)) {
         return 0;
     }
 
-    $items = $pdo->prepare('SELECT product_id, size, quantity FROM order_items WHERE order_id = :id')
-        ->execute(['id' => $orderId])
-        ->fetchAll();
+    $stmtItems = $pdo->prepare('SELECT product_id, size, quantity FROM order_items WHERE order_id = :id');
+    $stmtItems->execute(['id' => $orderId]);
+    $items = $stmtItems->fetchAll();
 
     $restored = 0;
     $stmt = $pdo->prepare('UPDATE product_sizes SET stock = stock + :qty WHERE product_id = :pid AND size = :size');
