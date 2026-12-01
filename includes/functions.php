@@ -892,7 +892,7 @@ function cart_lines(): array
             'name' => $product['name'],
             'size' => $size,
             'qty' => $item['qty'],
-            // Surcharge dégradé : +10 € par article quand le motif est en dégradé.
+            // Surcharge dégradé : +5 € par article quand le motif est en dégradé.
             'price' => (float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 5.0 : 0.0),
             'subtotal' => ((float) $product['price'] + (($item['color_mode'] ?? null) === 'gradient' ? 5.0 : 0.0)) * (int) $item['qty'],
             'color_mode' => $item['color_mode'] ?? null,
@@ -1406,15 +1406,51 @@ function zm_svg_logo_bbox(string $svg): ?array
     return [$bb[0], $bb[1], $bb[2] - $bb[0], $bb[3] - $bb[1]];
 }
 
+
+/** Même valeur que GRAD_SPAN dans assets/js/main.js (refreshGradient). */
+const ZM_GRAD_SPAN = 0.85;
+
 /**
- * Applique la couleur (unie ou dégradé) d'une ligne de commande dans un SVG.
- *
- * Le dégradé reproduit EXACTEMENT l'aperçu du site (assets/js/main.js,
- * refreshGradient) :
- *   - angle : 0° = gauche -> droite, 90° = haut -> bas (dx = cos, dy = sin)
- *   - centre = centre du motif, longueur = hypot(largeur, hauteur) du motif
- *   - dégradé userSpaceOnUse, arrêts répartis à égale distance.
- * Les fill none / blanc / noir / transparent sont conservés (fond, etc.).
+ * Position du groupe <g id="logo"> dans le SVG (gère les <g> imbriqués) :
+ * ['start' => début du contenu, 'len' => longueur du contenu], ou null.
+ */
+function zm_svg_logo_group_span(string $svg): ?array
+{
+    if (!preg_match('/<g\b[^>]*\bid\s*=\s*["\']logo["\'][^>]*>/i', $svg, $m, PREG_OFFSET_CAPTURE)) {
+        return null;
+    }
+    if (substr($m[0][0], -2) === '/>') {
+        return null;
+    }
+    $start = $m[0][1] + strlen($m[0][0]);
+    $reste = substr($svg, $start);
+    $end   = strlen($reste);
+    $depth = 1;
+
+    if (preg_match_all('#<g\b[^>]*?(/?)>|</g\s*>#i', $reste, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        foreach ($tags as $t) {
+            if (stripos($t[0][0], '</g') === 0) {
+                if (--$depth === 0) {
+                    $end = $t[0][1];
+                    break;
+                }
+            } elseif (($t[1][0] ?? '') !== '/') {
+                $depth++;
+            }
+        }
+    }
+    return ['start' => $start, 'len' => $end];
+}
+
+/**
+ * Applique la couleur (unie ou dégradé) d'une ligne de commande dans un SVG,
+ * EXACTEMENT comme le fait l'aperçu du site :
+ *   - seul le groupe #logo est recoloré (le reste du fichier est intact) ;
+ *   - le fill est posé en style en ligne sur chaque forme (il l'emporte sur
+ *     les classes d'un éventuel <style>) ;
+ *   - dégradé : userSpaceOnUse, centré sur la zone du motif, longueur =
+ *     projection de la zone sur la direction × ZM_GRAD_SPAN (0,85 comme main.js).
+ * Les formes marquées data-zm-nofill ne sont jamais recolorées.
  */
 function zm_svg_apply_color(string $svg, array $item): string
 {
@@ -1423,30 +1459,59 @@ function zm_svg_apply_color(string $svg, array $item): string
         return $svg;
     }
     $gradient = ($item['color_mode'] ?? '') === 'gradient';
-
-    // Couleurs de fill à NE PAS toucher (ajoute ici celles à préserver).
-    $conserver = zm_svg_fills_conserves();
-
     $remplacement = $gradient ? 'url(#zm-grad)' : $couleurs[0];
-    $filtre = function (string $val) use ($conserver, $remplacement): string {
-        return in_array(strtolower(trim($val)), $conserver, true) ? $val : $remplacement;
-    };
 
-    // fill="..." / fill='...'
-    $svg = preg_replace_callback(
-        '/(\sfill\s*=\s*)(["\'])(.*?)\2/i',
-        fn($m) => $m[1] . $m[2] . $filtre($m[3]) . $m[2],
-        $svg
-    );
-    // fill:... dans style="" ou <style>
-    $svg = preg_replace_callback(
-        '/((?<![\w-])fill\s*:\s*)([^;"\'}]+)/i',
-        fn($m) => $m[1] . $filtre($m[2]),
-        $svg
-    );
+    // --- 1. Recolorer uniquement l'intérieur de #logo ---
+    $span = zm_svg_logo_group_span($svg);
+    if ($span !== null) {
+        $contenu = substr($svg, $span['start'], $span['len']);
+        $contenu = preg_replace_callback(
+            '/<(path|circle|ellipse|polygon|polyline|line|rect|text|tspan)\b[^>]*>/i',
+            function (array $m) use ($remplacement): string {
+                $tag = $m[0];
+                if (stripos($tag, 'data-zm-nofill') !== false) {
+                    return $tag;
+                }
+                // Retire l'attribut fill="..." existant
+                $tag = preg_replace('/\sfill\s*=\s*(["\']).*?\1/i', '', $tag);
+                // Pose fill dans style="" (priorité sur les règles <style>)
+                if (preg_match('/\sstyle\s*=\s*(["\'])(.*?)\1/i', $tag, $sm)) {
+                    $css = preg_replace('/(?<![\w-])fill\s*:\s*[^;]+;?/i', '', $sm[2]);
+                    $css = rtrim(trim($css), ';');
+                    $css = ($css !== '' ? $css . ';' : '') . 'fill:' . $remplacement;
+                    return str_replace($sm[0], ' style=' . $sm[1] . $css . $sm[1], $tag);
+                }
+                return preg_replace('/^<([a-z]+)/i', '<$1 style="fill:' . $remplacement . '"', $tag, 1);
+            },
+            $contenu
+        );
+        $svg = substr($svg, 0, $span['start']) . $contenu . substr($svg, $span['start'] + $span['len']);
 
+        // Le groupe lui-même porte aussi le fill (comme logo.setAttribute('fill', …) côté site)
+        $svg = preg_replace_callback(
+            '/<g\b[^>]*\bid\s*=\s*["\']logo["\'][^>]*>/i',
+            function (array $m) use ($remplacement): string {
+                if (stripos($m[0], 'data-zm-nofill') !== false) {
+                    return $m[0];
+                }
+                $tag = preg_replace('/\sfill\s*=\s*(["\']).*?\1/i', '', $m[0]);
+                return preg_replace('/^<g\b/i', '<g fill="' . $remplacement . '"', $tag, 1);
+            },
+            $svg,
+            1
+        );
+    } else {
+        // Pas de groupe #logo : comportement de repli (tous les fill, sauf fond/blanc/noir).
+        $conserver = zm_svg_fills_conserves();
+        $filtre = fn(string $v): string => in_array(strtolower(trim($v)), $conserver, true) ? $v : $remplacement;
+        $svg = preg_replace_callback('/(\sfill\s*=\s*)(["\'])(.*?)\2/i',
+            fn($m) => $m[1] . $m[2] . $filtre($m[3]) . $m[2], $svg);
+        $svg = preg_replace_callback('/((?<![\w-])fill\s*:\s*)([^;"\'}]+)/i',
+            fn($m) => $m[1] . $filtre($m[2]), $svg);
+    }
+
+    // --- 2. Définition du dégradé ---
     if ($gradient) {
-        // Zone du motif ; repli sur la viewBox, puis sur width/height.
         $box = zm_svg_logo_bbox($svg);
         if ($box === null) {
             if (preg_match('/<svg\b[^>]*\sviewBox\s*=\s*["\']\s*([-\d.eE]+)[\s,]+([-\d.eE]+)[\s,]+([-\d.eE]+)[\s,]+([-\d.eE]+)/i', $svg, $m)) {
@@ -1460,12 +1525,12 @@ function zm_svg_apply_color(string $svg, array $item): string
         }
         [$bx, $by, $bw, $bh] = $box;
 
-        // Même convention que main.js : parseInt(angle) || 0.
         $angle = $item['color_angle'] ?? null;
         $rad = deg2rad(is_numeric($angle) ? (float) (int) $angle : 0.0);
         $dx  = cos($rad);
         $dy  = sin($rad);
-        $len = hypot($bw, $bh);
+        // Même formule que main.js : projection × GRAD_SPAN
+        $len = (abs($bw * $dx) + abs($bh * $dy)) * ZM_GRAD_SPAN;
         $cx  = $bx + $bw / 2;
         $cy  = $by + $bh / 2;
         $x1  = round($cx - $dx * $len / 2, 2);

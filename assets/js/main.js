@@ -202,15 +202,18 @@ document.addEventListener('DOMContentLoaded', function () {
               colorValue = hexInput.value;
             }
           } else {
-            // Dégradé : couleurs de début / milieu / fin + angle.
             var g1 = colorPanel.querySelector('[data-zm-grad-color1]');
             var gm = colorPanel.querySelector('[data-zm-grad-color-mid]');
             var g2 = colorPanel.querySelector('[data-zm-grad-color2]');
             var angleInput = colorPanel.querySelector('[data-zm-angle]');
             var colors = [];
-            if (g1) colors.push(g1.value);
-            if (gm) colors.push(gm.value);
-            if (g2) colors.push(g2.value);
+            try { colors = JSON.parse(colorPanel.dataset.zmGradColors || '[]'); } catch (e) {}
+            if (colors.length < 2) {
+              colors = [];
+              if (g1) colors.push(g1.value);
+              if (gm) colors.push(gm.value);
+              if (g2) colors.push(g2.value);
+            }
             colorValue = JSON.stringify(colors);
             colorAngle = angleInput ? parseInt(angleInput.value, 10) || 0 : null;
           }
@@ -1133,7 +1136,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var panSolid = panel.querySelector('.zm-panel-solid');
   var panGrad = panel.querySelector('.zm-panel-gradient');
 
-  // --- Mise à jour du prix affiché selon le mode (unie / dégradé +10 €) ---
+  // --- Mise à jour du prix affiché selon le mode (unie / dégradé +5 €) ---
   var details = panel.closest('[data-pdp-details]');
   var priceEl = details ? details.querySelector('.zm-price') : null;
   var surchargeEl = details ? details.querySelector('.zm-pdp-surcharge') : null;
@@ -1143,7 +1146,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!priceEl || !surchargeEl) return;
     if (state.mode === 'gradient') {
       surchargeEl.classList.remove('d-none');
-      priceEl.textContent = formatPrix(basePrice + 10);
+      priceEl.textContent = formatPrix(basePrice + 5);
     } else {
       surchargeEl.classList.add('d-none');
       priceEl.textContent = formatPrix(basePrice);
@@ -1233,6 +1236,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function refreshGradient() {
     var colors = state.preset ? state.preset : pickerColors();
+    panel.dataset.zmGradColors = JSON.stringify(colors);
 
     logos.forEach(function (logo) {
       var svg = logo.ownerSVGElement;
@@ -1267,7 +1271,10 @@ document.addEventListener('DOMContentLoaded', function () {
       // angle 0° = gauche -> droite, 90° = haut -> bas (y vers le bas en SVG)
       var dx = Math.cos(rad);
       var dy = Math.sin(rad);
-      var len = Math.hypot(bb.width, bb.height);
+      // Longueur = projection du rectangle sur la direction du dégradé :
+      // première et dernière couleur atteintes pile aux bords du motif.
+      var GRAD_SPAN = 0.85; // 1 = bord à bord, <1 = dégradé plus serré et plus marqué
+      var len = (Math.abs(bb.width * dx) + Math.abs(bb.height * dy)) * GRAD_SPAN;
       grad.setAttribute('x1', (cx - dx * len / 2).toFixed(2));
       grad.setAttribute('y1', (cy - dy * len / 2).toFixed(2));
       grad.setAttribute('x2', (cx + dx * len / 2).toFixed(2));
