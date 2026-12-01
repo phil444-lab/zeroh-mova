@@ -17,8 +17,13 @@ $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'registe
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e($titre_page ?? $nom_boutique) ?></title>
-<meta name="description" content="ZEROH MOVA — zéro excuse, zéro doute, juste du mouvement vers l'avant.">
+<?php
+$seoPage = $GLOBALS['seo'] ?? [];
+$seoPage['path'] = $seoPage['path'] ?? (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/');
+?>
+<?= zm_seo_head($seoPage) ?>
+<?= zm_json_ld_organization() ?>
+<?= $GLOBALS['seo_json_ld'] ?? '' ?>
 
 <!-- Les polices sont auto-hebergees (voir build-fonts.ps1) et NON plus
      servies par fonts.googleapis.com. Raison : le navigateur devait

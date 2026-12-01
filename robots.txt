@@ -1,0 +1,30 @@
+User-agent: *
+Allow: /
+
+# Ne pas indexer les routes admin, panier, compte, paiement, API
+Disallow: /admin/
+Disallow: /account/
+Disallow: /panier.php
+Disallow: /payment-method.php
+Disallow: /payment/
+Disallow: /api/
+Disallow: /suivi.php
+Disallow: /webhooks/
+
+# Fichiers sensibles bloqués
+Disallow: /includes/
+Disallow: /certs/
+Disallow: /.env
+Disallow: /*.sql
+Disallow: /*.ps1
+Disallow: /migrate-*
+Disallow: /check-*
+Disallow: /test-*
+Disallow: /create-db*
+Disallow: /Dockerfile*
+Disallow: /docker-compose*
+Disallow: /Caddyfile
+Disallow: /.git/
+
+# Sitemap
+Sitemap: https://zerohmova.com/sitemap.php

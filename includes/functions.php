@@ -2,6 +2,7 @@
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/shipping.php';
 require_once __DIR__ . '/cache.php';
+require_once __DIR__ . '/seo.php';
 
 // ---------------------------------------------------------------------
 // Affichage / formatage

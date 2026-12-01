@@ -32,6 +32,29 @@ foreach ($productCategories as $cat) {
 // Bande défilante précommande : affichée uniquement pour l'article « I FEEL THE ZEROH ».
 $showPreorderBanner = zm_produit_requiert_noms($product);
 
+// ---------------------------------------------------------------------
+// Données SEO : méta dynamiques + JSON-LD Product + Breadcrumb
+// ---------------------------------------------------------------------
+$firstImage = $images[0]['path'] ?? null;
+$seoImage = $firstImage ? image_url($firstImage) : (BASE_URL . '/assets/images/logo.jpeg');
+
+$breadcrumbItems = [
+    ['name' => 'Accueil', 'url' => zm_seo_canonical('index.php')],
+    ['name' => 'Boutique', 'url' => zm_seo_canonical('boutique.php')],
+    ['name' => e($product['name']), 'url' => zm_seo_canonical('produit.php?slug=' . urlencode((string) $product['slug']))],
+];
+
+$GLOBALS['seo'] = [
+    'title' => e($product['name']) . ' — ' . SITE_NOM,
+    'description' => (string) strip_tags(substr($product['description'] ?? '', 0, 160)) . ' — ' . e(get_setting('shop_name', SITE_NOM)),
+    'image' => $seoImage,
+    'canonical' => zm_seo_canonical('produit.php?slug=' . urlencode((string) $product['slug'])),
+    'robots' => 'index, follow',
+];
+
+$GLOBALS['seo_json_ld'] = zm_json_ld_product($product, $images)
+    . zm_json_ld_breadcrumb($breadcrumbItems);
+
 require __DIR__ . '/includes/site-header.php';
 ?>
 
