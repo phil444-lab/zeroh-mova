@@ -55,6 +55,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
         if ($newStatus === 'paid' && $oldStatus !== 'paid') {
             zm_notify_customer_order_paid((int) $id);
         }
+
+        // Notifier le client que sa commande est bien enregistrée quand l'admin
+        // passe la commande en "En attente de paiement" (pending_payment).
+        if ($newStatus === 'pending_payment' && $oldStatus !== 'pending_payment') {
+            zm_notify_customer_new_order((int) $id);
+        }
     }
 }
 
