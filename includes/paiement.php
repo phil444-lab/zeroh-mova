@@ -44,10 +44,10 @@ function zm_payment_methods(): array
         //     'label' => 'Apple Pay',
         //     'icon'  => 'bi-apple',
         // ],
-        'google_pay' => [
-            'label' => 'Google Pay',
-            'icon'  => 'bi-wallet2',
-        ],
+        // 'google_pay' => [
+        //     'label' => 'Google Pay',
+        //     'icon'  => 'bi-wallet2',
+        // ],
         'paypal' => [
             'label' => 'PayPal',
             'icon'  => 'bi-paypal',
