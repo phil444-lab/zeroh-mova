@@ -234,6 +234,12 @@ require __DIR__ . '/includes/site-header.php';
         <div class="row-line total"><span>Total</span><span id="sum-total"><?= format_prix($total) ?></span></div>
         <p class="small text-secondary mb-0" id="shipping-estimate-message"><?= $initialQuote ? e($initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
 
+        <div class="d-flex justify-content-between align-items-center mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
+          <i class="bi bi-exclamation-triangle me-2"></i>
+          <span class="small fw-semibold">Aucun remboursement après livraison :</span>
+          <span class="small">Aucun article ne sera remboursé après la livraison de votre commande. Merci de bien vérifier votre panier avant de valider.</span>
+        </div>
+
         <form method="post" action="<?= BASE_URL ?>/api/create_checkout.php" class="mt-4">
           <?= csrf_field() ?>
 
