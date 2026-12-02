@@ -56,10 +56,10 @@ function zm_payment_methods(): array
             'label' => 'Virement bancaire',
             'icon'  => 'bi-bank',
         ],
-        'especes' => [
-            'label' => 'Espèces',
-            'icon'  => 'bi-cash-coin',
-        ],
+        // 'especes' => [
+        //     'label' => 'Espèces',
+        //     'icon'  => 'bi-cash-coin',
+        // ],
     ];
 }
 

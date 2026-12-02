@@ -153,8 +153,8 @@ require __DIR__ . '/includes/site-header.php';
         <!-- <li>Apple Pay ;</li> -->
         <li>Google Pay ;</li>
         <li>PayPal ;</li>
-        <li>virement bancaire ;</li>
-        <li>espèces (règlement en espèces convenu lors du retrait ou de la remise).</li>
+        <li>Virement Bancaire ;</li>
+        <!-- <li>espèces (règlement en espèces convenu lors du retrait ou de la remise).</li> -->
       </ul>
       <p class="mb-0"><strong>b) Règlement via la boutique.</strong> Aucun paiement en ligne n'est proposé sur le
         site : après validation, le site compose un message de commande que le client adresse à la boutique via la
