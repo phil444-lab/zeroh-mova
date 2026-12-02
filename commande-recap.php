@@ -173,7 +173,7 @@ require __DIR__ . '/includes/site-header.php';
           <div class="row-line total"><span>Total</span><span><?= e(format_prix((float) $order['total'])) ?></span></div>
         </div>
 
-        <div class="d-flex justify-content-between align-items-center mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
+        <div class="d-flex align-items-center mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
           <i class="bi bi-exclamation-triangle me-2"></i>
           <span class="small fw-semibold">Aucun remboursement après livraison :</span>
           <span class="small">Aucun article ne sera remboursé après la livraison de votre commande. Merci de bien vérifier votre commande avant de valider.</span>

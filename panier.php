@@ -235,8 +235,8 @@ require __DIR__ . '/includes/site-header.php';
         <p class="small text-secondary mb-3" id="shipping-estimate-message"><?= $initialQuote ? e($initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
 
         <div class="mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
-          <div class="d-flex align-items-start mb-1">
-            <i class="bi bi-exclamation-triangle me-2 mt-1"></i>
+          <div class="d-flex align-items-center mb-1">
+            <i class="bi bi-exclamation-triangle me-2"></i>
             <span class="small fw-semibold">Aucun remboursement après livraison :</span>
           </div>
           <div class="small">Aucun article ne sera remboursé après la livraison de votre commande. Merci de bien vérifier votre panier avant de valider.</div>
