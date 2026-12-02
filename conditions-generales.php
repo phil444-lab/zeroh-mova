@@ -150,7 +150,7 @@ require __DIR__ . '/includes/site-header.php';
       <ul>
         <li>Wero ;</li>
         <li>Mobile Money ;</li>
-        <li>Apple Pay ;</li>
+        <!-- <li>Apple Pay ;</li> -->
         <li>Google Pay ;</li>
         <li>PayPal ;</li>
         <li>virement bancaire ;</li>

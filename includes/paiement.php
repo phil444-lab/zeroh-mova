@@ -40,10 +40,10 @@ function zm_payment_methods(): array
             'label' => 'Mobile Money',
             'icon'  => 'bi-phone-vibrate',
         ],
-        'apple_pay' => [
-            'label' => 'Apple Pay',
-            'icon'  => 'bi-apple',
-        ],
+        // 'apple_pay' => [
+        //     'label' => 'Apple Pay',
+        //     'icon'  => 'bi-apple',
+        // ],
         'google_pay' => [
             'label' => 'Google Pay',
             'icon'  => 'bi-wallet2',
