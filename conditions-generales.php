@@ -151,7 +151,7 @@ require __DIR__ . '/includes/site-header.php';
         <li>Wero ;</li>
         <li>Mobile Money ;</li>
         <!-- <li>Apple Pay ;</li> -->
-        <li>Google Pay ;</li>
+        <!-- <li>Google Pay ;</li> -->
         <li>PayPal ;</li>
         <li>Virement Bancaire ;</li>
         <!-- <li>espèces (règlement en espèces convenu lors du retrait ou de la remise).</li> -->
