@@ -5,7 +5,7 @@
 // preuve d'accès à une commande invité (elle n'a pas de customer_id à comparer).
 // Un client connecté en est dispensé pour ses propres commandes.
 require_once __DIR__ . '/includes/functions.php';
-$titre_page = 'Suivi de commande — ' . SITE_NOM;
+$titre_page = t('suivi.titre', [SITE_NOM]);
 
 $order = null;
 $items = [];
@@ -51,26 +51,26 @@ require __DIR__ . '/includes/site-header.php';
 ?>
 
 <div class="container zm-section" style="padding-top:60px;">
-  <h1 class="zm-section-title" data-aos="fade-up">Suivre ma commande</h1>
+  <h1 class="zm-section-title" data-aos="fade-up"><?= t('suivi.h1') ?></h1>
 
   <div class="row g-4">
     <!-- Colonne gauche : champ de recherche -->
     <div class="col-lg-7" data-aos="fade-up">
       <div class="zm-panel-card">
-        <h3 class="h5 mb-3">Rechercher une commande</h3>
+        <h3 class="h5 mb-3"><?= t('suivi.rechercher') ?></h3>
         <?php if (!$customer && !$order): ?>
-          <p class="text-secondary small mb-3">Saisis le numéro de commande reçu par email, ainsi que l'adresse email utilisée lors de la commande.</p>
+          <p class="text-secondary small mb-3"><?= t('suivi.intro') ?></p>
         <?php endif; ?>
         <form method="post" id="suivi-manual-form">
           <?= csrf_field() ?>
-          <label class="form-label">Numéro de commande</label>
-          <input type="text" name="order_number" class="form-control mb-3" placeholder="ZM-260727-0001" required value="<?= e($order['order_number'] ?? $_POST['order_number'] ?? $_GET['order'] ?? '') ?>">
-          <label class="form-label">Email utilisé lors de la commande<?= $customer ? ' <span class="text-secondary">(optionnel)</span>' : '' ?></label>
+          <label class="form-label"><?= t('suivi.label_numero') ?></label>
+          <input type="text" name="order_number" class="form-control mb-3" placeholder="<?= e(t('placeholder.numero_commande')) ?>" required value="<?= e($order['order_number'] ?? $_POST['order_number'] ?? $_GET['order'] ?? '') ?>">
+          <label class="form-label"><?= t('suivi.label_email') ?><?= $customer ? ' <span class="text-secondary">' . t('suivi.email_optional') . '</span>' : '' ?></label>
           <!-- `required` seulement si la carte n'est PAS déjà affichée : quand
                le client arrive de sa confirmation, on n'a rien à lui demander,
                et un champ obligatoire vide lui barrerait la route. -->
-          <input type="email" name="email" class="form-control mb-4" placeholder="<?= $customer ? 'Nécessaire pour une commande passée sans compte' : 'ton@email.com' ?>"<?= ($customer || $order) ? '' : ' required' ?> value="<?= e($_POST['email'] ?? '') ?>">
-          <button type="submit" class="btn btn-brand">Rechercher</button>
+          <input type="email" name="email" class="form-control mb-4" placeholder="<?= $customer ? t('placeholder.email_compte_sans') : t('placeholder.email') ?>"<?= ($customer || $order) ? '' : ' required' ?> value="<?= e($_POST['email'] ?? '') ?>">
+          <button type="submit" class="btn btn-brand"><?= t('suivi.btn_rechercher') ?></button>
         </form>
         <?php if ($error): ?><div data-zm-flash="<?= e($error) ?>" data-zm-flash-type="error" hidden></div><?php endif; ?>
       </div>
@@ -83,7 +83,7 @@ require __DIR__ . '/includes/site-header.php';
           <?= zm_render_tracking_card($order, $items) ?>
         <?php else: ?>
           <div class="zm-panel-card text-center">
-            <p class="text-secondary mb-0">La carte de suivi de ta commande s'affichera ici.</p>
+            <p class="text-secondary mb-0"><?= t('suivi.carte_ici') ?></p>
           </div>
         <?php endif; ?>
       </div>
@@ -92,8 +92,8 @@ require __DIR__ . '/includes/site-header.php';
 
   <?php if (!$customer): ?>
     <p class="text-center small text-secondary mt-4 mb-0">
-      Avec un compte, tu retrouves toutes tes commandes en un clin d'œil.
-      <a href="<?= BASE_URL ?>/account/register.php" style="color:var(--zm-orange);">Créer un compte</a>
+      <?= t('suivi.compte_avantage') ?>
+      <a href="<?= BASE_URL ?>/account/register.php" style="color:var(--zm-orange);"><?= t('suivi.lien_creer_compte') ?></a>
     </p>
   <?php endif; ?>
 </div>

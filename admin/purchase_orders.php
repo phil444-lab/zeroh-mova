@@ -106,7 +106,7 @@ require __DIR__ . '/includes/layout-header.php';
           </select>
           <div class="row g-2 mb-3">
             <div class="col"><label class="form-label">Date</label><input type="date" name="order_date" id="po_order_date" class="form-control" value="<?= date('Y-m-d') ?>"></div>
-            <div class="col"><label class="form-label">Coût (€)</label><input type="text" name="cost" id="po_cost" class="form-control"></div>
+            <div class="col"><label class="form-label">Coût <i class="bi bi-currency-euro"></i></label><input type="text" name="cost" id="po_cost" class="form-control"></div>
           </div>
           <label class="form-label">Description</label>
           <input type="text" name="description" id="po_description" class="form-control mb-3" placeholder="Ex: 50 t-shirts blancs" required>

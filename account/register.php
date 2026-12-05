@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/google_maps.php';
-$titre_page = 'Créer un compte — ' . SITE_NOM;
+$titre_page = t('register.titre', [SITE_NOM]);
 
 if (is_customer_logged_in()) {
     redirect(BASE_URL . '/index.php');
@@ -20,12 +20,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     $country = trim($_POST['country'] ?? 'France');
 
     if (!$name || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 6) {
-        $error = "Merci de renseigner un nom, un email valide et un mot de passe d'au moins 6 caractères.";
+        $error = t('register.error_champs');
     } elseif ($address !== '' && ($city !== '' || $postal_code !== '' || $country !== 'France')) {
         // Valider l'adresse si au moins un champ est rempli
         $addressCheck = validate_address($address, $city, $postal_code, $country);
         if (!$addressCheck['valid']) {
-            $error = $addressCheck['error'] ?? 'Adresse invalide.';
+            $error = $addressCheck['error'] ?? t('register.error_adresse');
         }
     }
 
@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
         $stmt = db()->prepare('SELECT id FROM customers WHERE email = :email');
         $stmt->execute(['email' => $email]);
         if ($stmt->fetch()) {
-            $error = "Un compte existe déjà avec cet email.";
+            $error = t('register.error_compte_existant');
         } else {
             $pdo = db();
             $pdo->beginTransaction();
@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
                     ]);
                 } elseif ($hasPartialAddress) {
                     // Avertir que certains champs d'adresse manquent
-                    $_SESSION['register_warning'] = 'Certains champs d\'adresse manquaient. Ton compte a été créé sans adresse sauvegardée.';
+                    $_SESSION['register_warning'] = t('register.warning_adresse');
                 }
 
                 $pdo->commit();
@@ -81,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
                 redirect(BASE_URL . '/index.php');
             } catch (Throwable $e) {
                 $pdo->rollBack();
-                $error = "Erreur lors de la création du compte.";
+                $error = t('register.error_creation');
                 error_log('[REGISTER] Erreur : ' . $e->getMessage());
             }
         }
@@ -93,23 +93,23 @@ require __DIR__ . '/../includes/site-header.php';
 
 <div class="container zm-section" style="padding-top:60px; max-width:540px;">
   <div class="zm-panel-card" data-aos="fade-up">
-    <h1 class="h3 mb-4">Créer un compte</h1>
+    <h1 class="h3 mb-4"><?= t('register.h1') ?></h1>
     <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
     <form method="post">
       <?= csrf_field() ?>
 
-      <h5 class="small text-uppercase text-secondary mb-3" style="letter-spacing:1px;">Infos compte <span class="text-danger">*</span> obligatoire</h5>
+      <h5 class="small text-uppercase text-secondary mb-3" style="letter-spacing:1px;"><?= t('register.infos_compte') ?></h5>
 
-      <label class="form-label">Nom complet <span class="text-danger">*</span></label>
+      <label class="form-label"><?= t('register.label_nom') ?> <span class="text-danger">*</span></label>
       <input type="text" name="name" class="form-control mb-3" required value="<?= e($_POST['name'] ?? '') ?>">
 
-      <label class="form-label">Email <span class="text-danger">*</span></label>
+      <label class="form-label"><?= t('register.label_email') ?> <span class="text-danger">*</span></label>
       <input type="email" name="email" class="form-control mb-3" required value="<?= e($_POST['email'] ?? '') ?>">
 
-      <label class="form-label">Téléphone</label>
+      <label class="form-label"><?= t('register.label_telephone') ?></label>
       <input type="tel" name="phone" class="form-control mb-4" value="<?= e($_POST['phone'] ?? '') ?>">
 
-      <label class="form-label">Mot de passe <span class="text-danger">*</span></label>
+      <label class="form-label"><?= t('register.label_password') ?> <span class="text-danger">*</span></label>
       <div class="input-group has-password-toggle">
         <input type="password" name="password" class="form-control" required minlength="6">
         <button class="btn btn-outline-secondary password-toggle" type="button" id="toggleRegisterPassword">
@@ -119,29 +119,29 @@ require __DIR__ . '/../includes/site-header.php';
 
       <hr class="my-4">
 
-      <h5 class="small text-uppercase text-secondary mb-3" style="letter-spacing:1px;">Adresse de livraison <span class="text-secondary" style="font-weight:normal;">(optionnel)</span></h5>
-      <p class="small text-secondary mb-3">Renseigne <strong>complètement</strong> ton adresse pour l'éviter à chaque commande. Tu pourras l'ajouter ou en modifier une autre plus tard.</p>
+      <h5 class="small text-uppercase text-secondary mb-3" style="letter-spacing:1px;"><?= t('register.adresse_livraison') ?></h5>
+      <p class="small text-secondary mb-3"><?= t('register.adresse_complete') ?></p>
 
-      <label class="form-label">Adresse <span class="text-danger">*</span> <span class="text-secondary" style="font-weight:normal;">(pour sauvegarder)</span></label>
-      <input type="text" name="address" id="register-address-input" class="form-control mb-3" value="<?= e($_POST['address'] ?? '') ?>" placeholder="Rue, avenue...">
+      <label class="form-label"><?= t('register.label_adresse') ?> <span class="text-danger">*</span></label>
+      <input type="text" name="address" id="register-address-input" class="form-control mb-3" value="<?= e($_POST['address'] ?? '') ?>" placeholder="<?= e(t('placeholder.adresse')) ?>">
 
       <div class="row g-2 mb-3">
         <div class="col-6">
-          <label class="form-label">Pays <span class="text-secondary">(optionnel)</span></label>
-          <input type="text" name="country" class="form-control" value="<?= e($_POST['country'] ?? 'France') ?>" placeholder="France">
+          <label class="form-label"><?= t('register.label_pays') ?> </label>
+          <input type="text" name="country" class="form-control" value="<?= e($_POST['country'] ?? 'France') ?>" placeholder="<?= e(t('placeholder.pays')) ?>">
         </div>
         <div class="col-6">
-          <label class="form-label">Ville <span class="text-danger">*</span> <span class="text-secondary" style="font-weight:normal;">(pour sauvegarder)</span></label>
-          <input type="text" name="city" class="form-control" value="<?= e($_POST['city'] ?? '') ?>" placeholder="Paris">
+          <label class="form-label"><?= t('register.label_ville') ?> <span class="text-danger">*</span></label>
+          <input type="text" name="city" class="form-control" value="<?= e($_POST['city'] ?? '') ?>" placeholder="<?= e(t('placeholder.ville')) ?>">
         </div>
       </div>
 
-      <label class="form-label">Code postal <span class="text-danger">*</span> <span class="text-secondary" style="font-weight:normal;">(pour sauvegarder)</span></label>
-      <input type="text" name="postal_code" class="form-control mb-4" value="<?= e($_POST['postal_code'] ?? '') ?>" placeholder="75001">
+      <label class="form-label"><?= t('register.label_code_postal') ?> <span class="text-danger">*</span></label>
+      <input type="text" name="postal_code" class="form-control mb-4" value="<?= e($_POST['postal_code'] ?? '') ?>" placeholder="<?= e(t('placeholder.code_postal')) ?>">
 
-      <button type="submit" class="btn btn-brand w-100">Créer mon compte</button>
+      <button type="submit" class="btn btn-brand w-100"><?= t('register.btn_creer_compte') ?></button>
     </form>
-    <p class="mt-3 small">Déjà un compte ? <a href="<?= BASE_URL ?>/account/login.php" class="text-decoration-none" style="color:var(--zm-orange);">Se connecter</a></p>
+    <p class="mt-3 small"><?= t('register.deja_compte') ?> <a href="<?= BASE_URL ?>/account/login.php" class="text-decoration-none" style="color:var(--zm-orange);"><?= t('register.lien_se_connecter') ?></a></p>
   </div>
 </div>
 

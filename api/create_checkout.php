@@ -186,7 +186,7 @@ try {
         'subtotal' => $subtotal,
         'shipping_fee' => $shipping,
         'shipping_carrier' => $pickup ? 'Retrait en main propre' : ($freeShipping ? 'Gratuit d’office' : $shippingQuote['carrier']),
-        'shipping_service' => $pickup ? 'Retrait en main propre' : ($freeShipping ? 'Livraison 0,00 €' : $shippingQuote['service']),
+        'shipping_service' => $pickup ? 'Retrait en main propre' : ($freeShipping ? 'Livraison 0,00 <i class="bi bi-currency-euro"></i>' : $shippingQuote['service']),
         'shipping_rate_id' => $freeShipping ? null : (string) $shippingQuote['rate_id'],
         'shipping_currency' => $freeShipping ? 'EUR' : $shippingQuote['currency'],
         'discount_amount' => $discount,

@@ -62,7 +62,7 @@ if ($message === '') {
     $message = zm_build_instagram_message($order, $items);
 }
 
-$titre_page = 'Commande envoyée — ' . SITE_NOM;
+$titre_page = t('commande.validee.titre') . ' — ' . SITE_NOM;
 $shop = get_setting('shop_name', SITE_NOM);
 $username = zm_instagram_username();
 // Lien de DM Instagram : ig.me/m/<compte> ouvre directement la conversation
@@ -95,11 +95,11 @@ require __DIR__ . '/includes/site-header.php';
 
       <div class="zm-panel-card text-center" data-aos="zoom-in">
         <div class="display-3 text-success mb-3"><i class="bi bi-check-circle"></i></div>
-        <h1 class="h3 mb-2">Merci <?= e($order['full_name']) ?> !</h1>
-        <p class="text-secondary">Ta commande a bien été <strong>envoyée</strong> à la boutique.</p>
+        <h1 class="h3 mb-2"><?= sprintf(t('commande.validee.merci'), e($order['full_name'])) ?></h1>
+        <p class="text-secondary"><?= t('commande.validee.envoyee') ?></p>
         <p class="zm-price fs-3"><?= e($order['order_number']) ?></p>
 
-        <p class="text-secondary">Veuillez copier le message ci-dessous et l'envoyez sur Instagram à <strong>Zeroh Mova.</strong></p>
+        <p class="text-secondary"><?= sprintf(t('commande.validee.copier_message'), 'Zeroh Mova') ?></p>
 
         <!-- Pas de récapitulatif ici (nom, adresse, paiement, montant) : toutes
              ces informations sont déjà reprises mot pour mot dans le message
@@ -111,9 +111,9 @@ require __DIR__ . '/includes/site-header.php';
              puisse le copier même si le lien Instagram ne s'ouvre pas. -->
         <div class="zm-msg-box text-start">
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <strong class="small"><i class="bi bi-chat-left-text me-1"></i> Ton message</strong>
+            <strong class="small"><i class="bi bi-chat-left-text me-1"></i> <?= t('commande.validee.label_message') ?></strong>
             <button type="button" class="btn btn-sm btn-outline-brand" id="copy-message">
-              <i class="bi bi-clipboard me-1"></i>Copier le message
+              <i class="bi bi-clipboard me-1"></i> <?= t('commande.validee.btn_copier') ?>
             </button>
           </div>
           <pre class="zm-msg-content" id="order-message"><?= e($message) ?></pre>
@@ -121,7 +121,7 @@ require __DIR__ . '/includes/site-header.php';
 
         <div class="d-grid gap-2 mt-3">
           <a href="<?= e($dmLien) ?>" target="_blank" rel="noopener noreferrer" class="zm-btn-instagram" id="dm-btn">
-            <i class="bi bi-instagram"></i>Ouvrir la messagerie Instagram
+            <i class="bi bi-instagram"></i> <?= t('commande.validee.btn_instagram') ?>
           </a>
 
           <!-- Suivi de la commande. La destination est calculée côté serveur
@@ -129,7 +129,7 @@ require __DIR__ . '/includes/site-header.php';
                invité sur la page de suivi publique. Les deux lisent `?order=`
                et affichent la carte de suivi immédiatement. -->
           <a href="<?= e($lienSuivi) ?>" class="btn btn-outline-brand btn-lg">
-            <i class="bi bi-box-seam me-2"></i>Suivre ma commande
+            <i class="bi bi-box-seam me-2"></i> <?= t('commande.validee.btn_suivre') ?>
           </a>
         </div>
       </div>
@@ -169,7 +169,7 @@ document.addEventListener('DOMContentLoaded', function () {
     copyBtn.addEventListener('click', function () {
       copyToClipboard().then(function () {
         var initial = copyBtn.innerHTML;
-        copyBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Copié !';
+        copyBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i> ' . t('commande.validee.copie_ok') . '';
         setTimeout(function () { copyBtn.innerHTML = initial; }, 2500);
       });
     });

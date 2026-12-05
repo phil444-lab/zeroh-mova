@@ -13,7 +13,7 @@ $is_panier    = in_array($page_courante, ['panier.php']);
 $is_compte    = in_array($page_courante, ['dashboard.php', 'login.php', 'register.php']);
 ?>
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<?= e(zm_langue()) ?>">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -81,19 +81,28 @@ $seoPage['path'] = $seoPage['path'] ?? (parse_url($_SERVER['REQUEST_URI'] ?? '/'
     </button>
     <div class="collapse navbar-collapse" id="zmNav">
       <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
-        <li class="nav-item"><a class="nav-link<?= $is_accueil ? ' active' : '' ?>"<?= $is_accueil ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php">Accueil</a></li>
-        <li class="nav-item"><a class="nav-link<?= $is_boutique ? ' active' : '' ?>"<?= $is_boutique ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/boutique.php">Timeless Store</a></li>
-        <li class="nav-item"><a class="nav-link<?= $is_contact ? ' active' : '' ?>"<?= $is_contact ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/contact.php">Contact</a></li>
+        <li class="nav-item"><a class="nav-link<?= $is_accueil ? ' active' : '' ?>"<?= $is_accueil ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php"><?= t('nav.home') ?></a></li>
+        <li class="nav-item"><a class="nav-link<?= $is_boutique ? ' active' : '' ?>"<?= $is_boutique ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/boutique.php"><?= t('nav.boutique') ?></a></li>
+        <li class="nav-item"><a class="nav-link<?= $is_contact ? ' active' : '' ?>"<?= $is_contact ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/contact.php"><?= t('nav.contact') ?></a></li>
         <?php if ($customer): ?>
-          <li class="nav-item"><a class="nav-link<?= $is_compte ? ' active' : '' ?>"<?= $is_compte ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/account/dashboard.php"><i class="bi bi-person"></i> Mon compte</a></li>
+          <li class="nav-item"><a class="nav-link<?= $is_compte ? ' active' : '' ?>"<?= $is_compte ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/account/dashboard.php"><i class="bi bi-person"></i> <?= t('nav.mon_compte') ?></a></li>
         <?php else: ?>
-          <li class="nav-item"><a class="nav-link<?= $is_compte ? ' active' : '' ?>"<?= $is_compte ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/account/login.php"><i class="bi bi-person"></i> Se connecter</a></li>
+          <li class="nav-item"><a class="nav-link<?= $is_compte ? ' active' : '' ?>"<?= $is_compte ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/account/login.php"><i class="bi bi-person"></i> <?= t('nav.se_connecter') ?></a></li>
         <?php endif; ?>
         <li class="nav-item">
           <a class="nav-link zm-cart-link<?= $is_panier ? ' active' : '' ?>"<?= $is_panier ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/panier.php">
-            <i class="bi bi-bag"></i> Panier
+            <i class="bi bi-bag"></i> <?= t('nav.panier') ?>
             <span class="badge zm-cart-badge<?= $cartCount > 0 ? '' : ' d-none' ?>" id="cart-count"><?= $cartCount ?></span>
           </a>
+        <!-- Sélecteur de langue -->
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" id="zmLangDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-globe"></i> <?= strtoupper(zm_langue()) ?>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="zmLangDropdown">
+            <li><a class="dropdown-item<?= zm_langue() === 'fr' ? ' fw-bold text-primary' : '' ?>" href="<?= e(zm_url_lang('fr')) ?>">Français</a></li>
+            <li><a class="dropdown-item<?= zm_langue() === 'en' ? ' fw-bold text-primary' : '' ?>" href="<?= e(zm_url_lang('en')) ?>">English</a></li>
+          </ul>
         </li>
       </ul>
     </div>

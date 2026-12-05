@@ -8,7 +8,7 @@
         <p class="zm-footer-brand">ZEROH MOVA</p>
       </div>
       <div class="col-md-4 text-center">
-        <p class="zm-footer-tagline">"Il n'existe aucun monde, aucune galaxie,<br>où tu es destiné à échouer."</p>
+        <p class="zm-footer-tagline"><?= t('footer.tagline') ?></p>
       </div>
       <div class="col-md-4">
         <div class="d-flex justify-content-center">
@@ -21,13 +21,13 @@
     <hr class="zm-footer-divider">
     <!-- Liens légaux : mentions-legales.php, conditions-generales.php, confidentialite.php -->
     <p class="zm-footer-legal text-center mb-3">
-      <a href="<?= BASE_URL ?>/mentions-legales.php">Mentions légales</a>
+      <a href="<?= BASE_URL ?>/mentions-legales.php"><?= t('footer.mentions_legales') ?></a>
       <span aria-hidden="true">·</span>
-      <a href="<?= BASE_URL ?>/conditions-generales.php">CGU / CGV</a>
+      <a href="<?= BASE_URL ?>/conditions-generales.php"><?= t('footer.cgu_cgv') ?></a>
       <span aria-hidden="true">·</span>
-      <a href="<?= BASE_URL ?>/confidentialite.php">Confidentialité</a>
+      <a href="<?= BASE_URL ?>/confidentialite.php"><?= t('footer.confidentialite') ?></a>
     </p>
-    <p class="zm-footer-copy text-center mb-0">&copy; <?= date('Y') ?> ZEROH MOVA. Tous droits réservés.</p>
+    <p class="zm-footer-copy text-center mb-0"><?= sprintf(t('footer.copyright'), date('Y')) ?></p>
   </div>
 </footer>
 

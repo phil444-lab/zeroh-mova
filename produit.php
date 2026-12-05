@@ -8,7 +8,7 @@ if (!$product) {
     http_response_code(404);
     $titre_page = 'Produit introuvable — ' . SITE_NOM;
     require __DIR__ . '/includes/site-header.php';
-    echo '<div class="container zm-section text-center"><p>Ce produit n\'existe pas ou n\'est plus disponible.</p><a href="' . BASE_URL . '/boutique.php" class="btn btn-brand">Retour à la boutique</a></div>';
+    echo '<div class="container zm-section text-center"><p>' . t('produit.ce_produit_n_existe_pas') . '</p><a href="' . BASE_URL . '/boutique.php" class="btn btn-brand">' . t('btn.retour_boutique') . '</a></div>';
     require __DIR__ . '/includes/site-footer.php';
     exit;
 }
@@ -39,8 +39,8 @@ $firstImage = $images[0]['path'] ?? null;
 $seoImage = $firstImage ? image_url($firstImage) : (BASE_URL . '/assets/images/logo.jpeg');
 
 $breadcrumbItems = [
-    ['name' => 'Accueil', 'url' => zm_seo_canonical('index.php')],
-    ['name' => 'Boutique', 'url' => zm_seo_canonical('boutique.php')],
+    ['name' => t('breadcrumb.accueil'), 'url' => zm_seo_canonical('index.php')],
+    ['name' => t('breadcrumb.boutique'), 'url' => zm_seo_canonical('boutique.php')],
     ['name' => e($product['name']), 'url' => zm_seo_canonical('produit.php?slug=' . urlencode((string) $product['slug']))],
 ];
 
@@ -77,9 +77,9 @@ require __DIR__ . '/includes/site-header.php';
   </div>
   <?php endif; ?>
   <p class="zm-breadcrumb">
-    <a href="<?= BASE_URL ?>/index.php">Accueil</a>
+    <a href="<?= BASE_URL ?>/index.php"><?= t('breadcrumb.accueil') ?></a>
     <span class="sep">/</span>
-    <a href="<?= BASE_URL ?>/boutique.php">Boutique</a>
+    <a href="<?= BASE_URL ?>/boutique.php"><?= t('breadcrumb.boutique') ?></a>
     <span class="sep">/</span>
     <span class="current"><?= e($product['name']) ?></span>
   </p>
@@ -184,7 +184,7 @@ require __DIR__ . '/includes/site-header.php';
     <div class="col-lg-6" data-aos="fade-left" data-add-to-cart data-product-id="<?= (int) $product['id'] ?>" data-pdp-details <?= $isMovaCap ? 'data-is-movcap="1"' : '' ?>>
       <h1 class="display-5"><?= e($product['name']) ?></h1>
       <span class="zm-price fs-3 d-block mb-3" data-pdp-base-price="<?= (float) $product['price'] ?>"><?= format_prix((float) $product['price']) ?></span>
-<span class="zm-pdp-surcharge text-muted small d-none mt-1">+ 5,00 € (dégradé)</span>
+<span class="zm-pdp-surcharge text-muted small d-none mt-1"><?= t('produit.surcharge_degrade') ?></span>
       <p class="text-secondary"><?= nl2br(e($product['description'])) ?></p>
 
       <!-- Taille et Quantité sur la même ligne -->
@@ -213,7 +213,7 @@ require __DIR__ . '/includes/site-header.php';
         ?>
         <?php if (!$isMovaCap): ?>
         <div class="pdp-option-col">
-          <label class="form-label">Taille</label>
+          <label class="form-label"><?= t('produit.taille') ?></label>
           <div class="size-row">
             <?php foreach ($sizes as $s): ?>
               <button type="button" class="size-btn" data-size="<?= e($s['size']) ?>" <?= $isSleeve ? 'data-long-sleeve="1"' : '' ?> <?= in_array($s['size'], $lateDecemberSizes) ? 'data-late-december="1"' : '' ?> <?= $s['stock'] <= 0 ? 'disabled' : '' ?>><?= e($s['size']) ?></button>
@@ -222,11 +222,11 @@ require __DIR__ . '/includes/site-header.php';
         </div>
         <?php endif; ?>
         <div class="pdp-option-col">
-          <label class="form-label">Quantité</label>
+          <label class="form-label"><?= t('produit.quantite') ?></label>
           <div class="zm-pdp-qty" data-pdp-qty>
-            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="-1" aria-label="Diminuer la quantité"><i class="bi bi-dash"></i></button>
+            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="-1" aria-label="<?= t('produit.diminuer_quantite') ?>"><i class="bi bi-dash"></i></button>
             <span class="zm-qty-value fw-bold" data-pdp-qty-value>1</span>
-            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="1" aria-label="Augmenter la quantité"><i class="bi bi-plus"></i></button>
+            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-pdp-step="1" aria-label="<?= t('produit.augmenter_quantite') ?>"><i class="bi bi-plus"></i></button>
           </div>
 
         </div>
@@ -246,12 +246,10 @@ require __DIR__ . '/includes/site-header.php';
       if ($hasSvgImage || $requiertNoms): ?>
         <?php if ($requiertNoms): ?>
           <!-- Champ obligatoire : un nom par exemplaire commandé (article "I FEEL THE ZEROH"). -->
-          <label class="form-label mt-4">Noms à personnaliser <span class="text-danger">*</span></label>
-          <p class="form-text small mb-2">Saisis un nom par ligne. </p>
+          <label class="form-label mt-4"><?= t('produit.noms_personnaliser_obligatoire') ?></label>
+          <p class="form-text small mb-2"><?= t('produit.noms_aide') ?></p>
           <textarea class="form-control" name="personnalisation_noms" id="personnalisation-noms" rows="3" required
-                    placeholder="Ex.&#160;: Jean&#160;;
-Marie&#160;;
-Sophie"></textarea>
+                    placeholder="<?= e(t('produit.noms_placeholder')) ?>"></textarea>
           <div class="mt-2 small text-secondary" id="noms-compte"></div>
         <?php endif; ?>
         <?php if ($hasSvgImage): ?>
@@ -270,16 +268,16 @@ Sophie"></textarea>
         ?>
         <!-- Sélecteur de couleur du motif du vêtement (côté client, sans framework).
              mb-4 : espace garanti avant le bouton « Ajouter au panier ». -->
-        <label class="form-label mt-4">Couleur du motif</label>
+        <label class="form-label mt-4"><?= t('produit.couleur_motif') ?></label>
         <div class="zm-pdp-colors mb-4" data-pdp-colors>
           <div class="zm-color-mode" role="group" aria-label="Mode de couleur du motif">
-            <button type="button" class="zm-mode-btn active" data-mode="solid">Unie</button>
-            <button type="button" class="zm-mode-btn" data-mode="gradient">Dégradé</button>
+            <button type="button" class="zm-mode-btn active" data-mode="solid"><?= t('produit.mode_unie') ?></button>
+            <button type="button" class="zm-mode-btn" data-mode="gradient"><?= t('produit.mode_degrade') ?></button>
           </div>
 
           <!-- ========== Couleurs unies ========== -->
           <div class="zm-color-panel zm-panel-solid">
-            <p class="zm-sub-title">Couleurs</p>
+            <p class="zm-sub-title"><?= t('produit.couleurs') ?></p>
             <div class="zm-swatches" aria-label="Couleurs unies du motif">
               <?php
               $solidColors = [
@@ -295,28 +293,28 @@ Sophie"></textarea>
               <?php endforeach; ?>
             </div>
 
-            <p class="zm-sub-title">Ta propre couleur</p>
+            <p class="zm-sub-title"><?= t('produit.ta_propre_couleur') ?></p>
             <div class="zm-own-color">
-              <label class="zm-chip zm-chip-picker" title="Choisir une couleur">
-                <input type="color" value="#ee156c" data-zm-picker aria-label="Choisir une couleur">
+              <label class="zm-chip zm-chip-picker" title="<?= t('produit.choisir_couleur') ?>">
+                <input type="color" value="#ee156c" data-zm-picker aria-label="<?= t('produit.choisir_couleur') ?>">
               </label>
               <input type="text" class="zm-hex" value="#EE156C" maxlength="7"
                      spellcheck="false" autocomplete="off" data-zm-hex
-                     aria-label="Code couleur hexadécimal">
+                     aria-label="<?= t('produit.code_couleur') ?>">
             </div>
 
-            <button type="button" class="zm-btn-reset" data-zm-reset>Réinitialiser</button>
+            <button type="button" class="zm-btn-reset" data-zm-reset><?= t('produit.reinitialiser') ?></button>
           </div>
 
           <!-- ========== Dégradés ========== -->
           <div class="zm-color-panel zm-panel-gradient" hidden>
-            <p class="zm-sub-title">Direction du dégradé</p>
+            <p class="zm-sub-title"><?= t('produit.direction_degrade') ?></p>
             <div class="zm-angle-slider">
-              <span class="zm-angle-label">Angle : <b data-zm-angle-text>45</b>°</span>
+              <span class="zm-angle-label"><?= t('produit.angle_degrade') ?>: <b data-zm-angle-text>45</b>°</span>
               <input type="range" min="0" max="360" step="5" value="45" data-zm-angle>
             </div>
 
-            <p class="zm-sub-title">Dégradés &amp; mélanges</p>
+            <p class="zm-sub-title"><?= t('produit.degrades_preddefinis') ?></p>
             <div class="zm-presets" role="group" aria-label="Dégradés prédéfinis">
               <?php foreach ($gradPresets as $p): ?>
                 <button type="button" class="zm-chip"
@@ -328,16 +326,16 @@ Sophie"></textarea>
               <?php endforeach; ?>
             </div>
 
-            <p class="zm-sub-title">Ton propre dégradé</p>
+            <p class="zm-sub-title"><?= t('produit.ton_propre_degrade') ?></p>
             <div class="zm-own-grad">
-              <label class="zm-chip zm-chip-picker" title="Couleur de début">
-                <input type="color" value="#ee156c" data-zm-grad-color1 aria-label="Couleur de début">
+              <label class="zm-chip zm-chip-picker" title="<?= t('produit.couleur_debut') ?>">
+                <input type="color" value="#ee156c" data-zm-grad-color1 aria-label="<?= t('produit.couleur_debut') ?>">
               </label>
-              <label class="zm-chip zm-chip-picker" title="Couleur du milieu">
-                <input type="color" value="#f44441" data-zm-grad-color-mid aria-label="Couleur du milieu">
+              <label class="zm-chip zm-chip-picker" title="<?= t('produit.couleur_milieu') ?>">
+                <input type="color" value="#f44441" data-zm-grad-color-mid aria-label="<?= t('produit.couleur_milieu') ?>">
               </label>
-              <label class="zm-chip zm-chip-picker" title="Couleur de fin">
-                <input type="color" value="#f97316" data-zm-grad-color2 aria-label="Couleur de fin">
+              <label class="zm-chip zm-chip-picker" title="<?= t('produit.couleur_fin') ?>">
+                <input type="color" value="#f97316" data-zm-grad-color2 aria-label="<?= t('produit.couleur_fin') ?>">
               </label>
             </div>
           </div>
@@ -351,7 +349,7 @@ Sophie"></textarea>
         <div class="accordion-item border-0 shadow-sm">
           <h2 class="accordion-header" id="headingGuideTailles">
             <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseGuideTailles" aria-expanded="false" aria-controls="collapseGuideTailles" style="background: var(--zm-orange); color: #0a0a0a; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border: none; box-shadow: none;">
-              <i class="bi bi-rulers me-2"></i>Guide des tailles
+              <i class="bi bi-rulers me-2"></i><?= t('produit.guide_tailles') ?>
             </button>
           </h2>
           <div id="collapseGuideTailles" class="accordion-collapse collapse" aria-labelledby="headingGuideTailles" data-bs-parent="#accordionGuideTailles">
@@ -410,10 +408,10 @@ Sophie"></textarea>
       <?php endif; ?>
 
       <!-- Espace entre le guide des tailles et le bouton d'ajout au panier -->
-      <button type="button" class="btn btn-brand btn-lg w-100 mt-4" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>>Ajouter au panier</button>
+      <button type="button" class="btn btn-brand btn-lg w-100 mt-4" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>><?= t('btn.ajouter_au_panier') ?></button>
 
       <p class="mt-4 d-lg-none">
-        <a href="<?= BASE_URL ?>/panier.php" class="btn btn-brand-outline">Voir mon panier <i class="bi bi-arrow-right ms-1"></i></a>
+        <a href="<?= BASE_URL ?>/panier.php" class="btn btn-brand-outline"><?= t('btn.voir_mon_panier') ?> <i class="bi bi-arrow-right ms-1"></i></a>
       </p>
     </div>
   </div>

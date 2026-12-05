@@ -122,9 +122,9 @@ require __DIR__ . '/../includes/site-header.php';
         <form method="post" id="suivi-manual-form">
           <?= csrf_field() ?>
           <label class="form-label">Numéro de commande</label>
-          <input type="text" name="order_number" class="form-control mb-3" placeholder="ZM-260727-0001" required value="<?= e($order['order_number'] ?? $_POST['order_number'] ?? '') ?>">
+          <input type="text" name="order_number" class="form-control mb-3" placeholder="<?= e(t('placeholder.numero_commande')) ?>" required value="<?= e($order['order_number'] ?? $_POST['order_number'] ?? '') ?>">
           <label class="form-label">Email utilisé lors de la commande (optionnel)</label>
-          <input type="email" name="email" class="form-control mb-4" placeholder="Uniquement pour une commande invité" value="<?= e($_POST['email'] ?? '') ?>">
+          <input type="email" name="email" class="form-control mb-4" placeholder="<?= e(t('placeholder.email_invite')) ?>" value="<?= e($_POST['email'] ?? '') ?>">
           <button type="submit" class="btn btn-brand">Rechercher</button>
         </form>
         <?php if ($error): ?><div data-zm-flash="<?= e($error) ?>" data-zm-flash-type="error" hidden></div><?php endif; ?>

@@ -114,7 +114,7 @@ require __DIR__ . '/includes/layout-header.php';
           <label class="form-label">Description</label>
           <input type="text" name="description" id="e_description" class="form-control mb-3">
           <div class="row g-2 mb-3">
-            <div class="col"><label class="form-label">Montant (€)</label><input type="text" name="amount" id="e_amount" class="form-control" required></div>
+            <div class="col"><label class="form-label">Montant <i class="bi bi-currency-euro"></i></label><input type="text" name="amount" id="e_amount" class="form-control" required></div>
             <div class="col"><label class="form-label">Date</label><input type="date" name="expense_date" id="e_date" class="form-control" value="<?= date('Y-m-d') ?>"></div>
           </div>
         </div>

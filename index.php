@@ -20,7 +20,7 @@ unset($_SESSION['register_warning']);
   <div class="zm-hero-overlay"></div>
   <div class="container position-relative" data-aos="fade-up">
     <h1>ZEROH <span class="gradient-text">MOVA</span></h1>
-    <p class="lead">Zéro excuse, zéro doute, juste du mouvement vers l'avant.</p>
+    <p class="lead"><?= t('index.hero_sous_titre') ?></p>
     <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand btn-l">Timeless Store</a>
   </div>
 </section>
@@ -29,17 +29,14 @@ unset($_SESSION['register_warning']);
   <div class="container">
     <div class="row justify-content-center">
       <div class="col-lg-8">
-        <p class="zm-eyebrow" data-aos="fade-up">◆ Le manifeste</p>
-        <blockquote data-aos="fade-up" data-aos-delay="50">
-          "Il n'existe aucun monde, aucune galaxie,<br>
-          où tu es destiné à échouer."
-        </blockquote>
+        <p class="zm-eyebrow" data-aos="fade-up"><?= t('index.manifeste_titre') ?></p>
+        <blockquote data-aos="fade-up" data-aos-delay="50"><?= t('index.manifeste_citation') ?></blockquote>
 
-        <p data-aos="fade-up" data-aos-delay="100">ZEROH MOVA n'est pas né dans un bureau. C'est né d'une conviction simple : rien n'est impossible à celui qui y croit. Le nom de la marque le dit tout seul — zéro excuse, zéro doute, juste du mouvement vers l'avant.</p>
+        <p data-aos="fade-up" data-aos-delay="100"><?= t('index.manifeste_paragraphe1') ?></p>
 
-        <p data-aos="fade-up" data-aos-delay="150">"U gotta be dump to not believe that" — il faut être bête pour ne pas y croire. Si tu ne crois pas en toi-même, personne d'autre ne le fera à ta place. Ce n'est pas un slogan, c'est une règle de vie : ne jamais douter de soi, toujours avancer.</p>
+        <p data-aos="fade-up" data-aos-delay="150"><?= t('index.manifeste_paragraphe2') ?></p>
 
-        <p data-aos="fade-up" data-aos-delay="200">Chaque pièce ZEROH MOVA porte cette mentalité avant de porter un style. La beauté du vêtement vient en second plan — ce qui compte d'abord, c'est ce qu'il représente. Une mentalité universelle, pensée pour Paris comme pour Londres, New York, Cotonou ou Pékin. Une seule règle, pour tout le monde : jamais douter de soi-même.</p>
+        <p data-aos="fade-up" data-aos-delay="200"><?= t('index.manifeste_paragraphe3') ?></p>
 
         <p class="zm-signature" data-aos="fade-up" data-aos-delay="250">— ZEROH MOVA</p>
       </div>
@@ -53,24 +50,24 @@ unset($_SESSION['register_warning']);
       <div class="col-md-4" data-aos="fade-up">
         <div class="zm-pillar">
           <i class="bi bi-globe-americas"></i>
-          <h3 class="h5">Mouvement<br>universel</h3>
-          <p>Paris, Londres, New York, Cotonou, Pékin — une seule mentalité, pensée pour tout le monde.</p>
+          <h3 class="h5"><?= t('index.pillars_titre1') ?></h3>
+          <p><?= t('index.pillars_texte1') ?></p>
         </div>
       </div>
       
       <div class="col-md-4" data-aos="fade-up" data-aos-delay="100">
         <div class="zm-pillar">
           <i class="bi bi-shield-check"></i>
-          <h3 class="h5">Zéro doute</h3>
-          <p>Ne jamais douter de soi-même. Ce n'est pas une option, c'est la seule règle qui compte.</p>
+          <h3 class="h5"><?= t('index.pillars_titre2') ?></h3>
+          <p><?= t('index.pillars_texte2') ?></p>
         </div>
       </div>
       
       <div class="col-md-4" data-aos="fade-up" data-aos-delay="200">
         <div class="zm-pillar">
           <i class="bi bi-lightning-charge-fill"></i>
-          <h3 class="h5">Zéro excuse</h3>
-          <p>Une mentalité avant un style. Chaque pièce rappelle qu'aucune excuse ne tient face à la conviction.</p>
+          <h3 class="h5"><?= t('index.pillars_titre3') ?></h3>
+          <p><?= t('index.pillars_texte3') ?></p>
         </div>
       </div>
     </div>
@@ -91,9 +88,9 @@ foreach ($galerie_order as $f) {
 <section class="zm-section zm-bento" id="editorial-grid">
   <div class="container">
     <div class="d-flex justify-content-between align-items-end mb-5 flex-wrap gap-3">
-      <h2 class="zm-section-title text-start mb-0" data-aos="fade-up">Éditorial</h2>
+      <h2 class="zm-section-title text-start mb-0" data-aos="fade-up"><?= t('index.editorial_titre') ?></h2>
       <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand-outline d-none d-md-inline-block" data-aos="fade-up">
-        Voir plus<i class="bi bi-arrow-right ms-1"></i>
+        <?= t('btn.voir_plus') ?><i class="bi bi-arrow-right ms-1"></i>
       </a>
     </div>
 

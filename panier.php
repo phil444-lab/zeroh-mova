@@ -86,7 +86,7 @@ if ($pendingOrder !== null) {
     unset($_SESSION['pending_order']);
 }
 
-$titre_page = 'Panier — ' . SITE_NOM;
+$titre_page = t('panier.titre') . ' — ' . SITE_NOM;
 $lines = cart_lines();
 $subtotal = cart_subtotal();
 
@@ -142,11 +142,11 @@ require __DIR__ . '/includes/site-header.php';
 
 <div class="container zm-section" style="padding-top:60px;">
   <p class="zm-breadcrumb">
-    <a href="<?= BASE_URL ?>/index.php">Accueil</a>
+    <a href="<?= BASE_URL ?>/index.php"><?= t('breadcrumb.accueil') ?></a>
     <span class="sep">/</span>
-    <span class="current">Mon panier</span>
+    <span class="current"><?= t('panier.mon_panier') ?></span>
   </p>
-  <h1 class="zm-section-title" data-aos="fade-up">Mon panier</h1>
+  <h1 class="zm-section-title" data-aos="fade-up"><?= t('panier.mon_panier') ?></h1>
 
   <?php if ($hasLateDecemberSleeve): ?>
     <div class="d-flex justify-content-between align-items-center mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
@@ -162,8 +162,8 @@ require __DIR__ . '/includes/site-header.php';
 
   <?php if (empty($lines)): ?>
     <div class="zm-empty">
-      <p>Ton panier est vide.</p>
-      <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand">Découvrir la boutique</a>
+      <p><?= t('panier.panier_vide') ?></p>
+      <a href="<?= BASE_URL ?>/boutique.php" class="btn btn-brand"><?= t('panier.decouvrir_boutique') ?></a>
     </div>
   <?php else: ?>
   <div class="row g-5">
@@ -177,7 +177,7 @@ require __DIR__ . '/includes/site-header.php';
           <div class="flex-grow-1">
             <strong><?= e($line['name']) ?></strong>
             <div class="small text-secondary">
-              Taille <?= e($line['size']) ?>
+              <?= t('panier.taille') ?> <?= e($line['size']) ?>
               <?= $line['color_mode'] ? ' · ' . e(zm_format_couleur_motif($line, true)) : '' ?>
               · <?= format_prix($line['price']) ?>
             </div>
@@ -185,9 +185,9 @@ require __DIR__ . '/includes/site-header.php';
           <form method="post" action="<?= BASE_URL ?>/api/cart_update.php" class="zm-qty-form d-flex align-items-center gap-2">
             <?= csrf_field() ?>
             <input type="hidden" name="key" value="<?= e($line['key']) ?>">
-            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-step="-1" aria-label="Diminuer la quantité"><i class="bi bi-dash"></i></button>
+            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-step="-1" aria-label="<?= t('panier.diminuer_quantite') ?>"><i class="bi bi-dash"></i></button>
             <span class="zm-qty-value fw-bold"><?= (int) $line['qty'] ?></span>
-            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-step="1" aria-label="Augmenter la quantité"><i class="bi bi-plus"></i></button>
+            <button type="button" class="btn btn-brand-outline btn-sm zm-qty-btn" data-step="1" aria-label="<?= t('panier.augmenter_quantite') ?>"><i class="bi bi-plus"></i></button>
           </form>
           <div class="zm-cart-foot">
             <div class="ms-3 fw-bold" style="width:90px; text-align:right;" id="line-subtotal-<?= e($line['key']) ?>"><?= format_prix($line['subtotal']) ?></div>
@@ -197,7 +197,7 @@ require __DIR__ . '/includes/site-header.php';
               <!-- Bouton icône seul : pas d'anneau de chargement, il déformerait
                    le rond. La suppression est de toute façon immédiate. -->
               <button type="submit" class="btn btn-outline-danger btn-sm" data-zm-no-loading
-                      aria-label="Retirer cet article"><i class="bi bi-trash"></i></button>
+                      aria-label="<?= t('panier.retirer_article') ?>"><i class="bi bi-trash"></i></button>
             </form>
           </div>
         </div>
@@ -216,30 +216,30 @@ require __DIR__ . '/includes/site-header.php';
               <?= csrf_field() ?>
               <!-- Bouton lien « Retirer » (code promo) : pas d'anneau, un anneau
                    sur un lien-souligné romprait le style. -->
-              <button type="submit" class="btn btn-sm btn-link text-danger p-0" data-zm-no-loading>Retirer</button>
+              <button type="submit" class="btn btn-sm btn-link text-danger p-0" data-zm-no-loading><?= t('panier.coupon_retirer') ?></button>
             </form>
           </div>
         <?php else: ?>
           <form method="post" action="<?= BASE_URL ?>/api/apply_coupon.php" class="d-flex gap-2 mb-3">
             <?= csrf_field() ?>
-            <input type="text" name="code" class="form-control form-control-sm" placeholder="Code promo">
-            <button type="submit" class="btn btn-brand-outline btn-sm text-nowrap">Appliquer</button>
+            <input type="text" name="code" class="form-control form-control-sm" placeholder="<?= e(t('panier.coupon_placeholder')) ?>">
+            <button type="submit" class="btn btn-brand-outline btn-sm text-nowrap"><?= t('panier.coupon_appliquer') ?></button>
           </form>
         <?php endif; ?>
 
         <div class="zm-summary">
-        <div class="row-line"><span>Sous-total</span><span id="sum-subtotal"><?= format_prix($subtotal) ?></span></div>
-        <div class="row-line text-success" id="sum-discount" style="<?= $discount > 0 ? '' : 'display:none;' ?>"><span>Réduction</span><span id="sum-discount-val">&minus;<?= format_prix($discount) ?></span></div>
-        <div class="row-line" id="sum-shipping-row"><span>Livraison <small class="text-secondary" id="sum-shipping-detail"></small></span><span id="sum-shipping"><?= format_prix($initialShippingPrice) ?></span></div>
-        <div class="row-line total"><span>Total</span><span id="sum-total"><?= format_prix($total) ?></span></div>
+        <div class="row-line"><span><?= t('panier.sous_total') ?></span><span id="sum-subtotal"><?= format_prix($subtotal) ?></span></div>
+        <div class="row-line text-success" id="sum-discount" style="<?= $discount > 0 ? '' : 'display:none;' ?>"><span><?= t('panier.reduction') ?></span><span id="sum-discount-val">&minus;<?= format_prix($discount) ?></span></div>
+        <div class="row-line" id="sum-shipping-row"><span><?= t('panier.livraison') ?> <small class="text-secondary" id="sum-shipping-detail"></small></span><span id="sum-shipping"><?= format_prix($initialShippingPrice) ?></span></div>
+        <div class="row-line total"><span><?= t('panier.total') ?></span><span id="sum-total"><?= format_prix($total) ?></span></div>
         <p class="small text-secondary mb-3" id="shipping-estimate-message"><?= $initialQuote ? e($initialQuote['carrier'] . ' — ' . number_format((float) $initialQuote['gross_weight_kg'], 3, ',', ' ') . ' kg avec emballage') : 'Sélectionnez une destination pour calculer la livraison.' ?></p>
 
         <div class="mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
           <div class="d-flex align-items-center mb-1">
             <i class="bi bi-exclamation-triangle me-2"></i>
-            <span class="small fw-semibold">Aucun remboursement après livraison :</span>
+            <span class="small fw-semibold"><?= t('panier.aucun_remboursement_titre') ?></span>
           </div>
-          <div class="small">Aucun article ne sera remboursé après la livraison de votre commande. Merci de bien vérifier votre panier avant de valider.</div>
+          <div class="small"><?= t('panier.aucun_remboursement_texte') ?></div>
         </div>
 
         <form method="post" action="<?= BASE_URL ?>/api/create_checkout.php" class="mt-4">
@@ -247,17 +247,14 @@ require __DIR__ . '/includes/site-header.php';
 
           <div class="form-check mb-3">
             <input class="form-check-input pickup-checkbox" type="checkbox" name="pickup" id="pickup" value="1">
-            <label class="form-check-label" for="pickup">Retrait en main propre ( Uniquement en ile de France )</label>
-            <p class="form-text mt-1 mb-0">
-              Récupérez votre commande directement : aucune adresse de livraison n'est demandée,
-              les frais de livraison sont à 0,00 €. Le lieu et l'horaire vous sont communiqués sur la messagerie Instagram.
-            </p>
+            <label class="form-check-label" for="pickup"><?= t('panier.retrait_main_propre') ?></label>
+            <p class="form-text mt-1 mb-0"><?= t('panier.retrait_detail') ?></p>
           </div>
 
           <!-- Sélection du type de livraison -->
           <?php if (!empty($addresses)): ?>
             <div class="mb-4" id="address-delivery-section">
-              <label class="form-label fw-bold mb-3">Adresse de livraison</label>
+              <label class="form-label fw-bold mb-3"><?= t('panier.adresse_livraison_label') ?></label>
               <!-- `.zm-choice-pair` : deux boutons radio côte à côte, ESPACÉS
                    (et non collés comme le ferait `.btn-group`) et SANS
                    bordure colorée — la sélection se lit au texte et au fond,
@@ -265,19 +262,19 @@ require __DIR__ . '/includes/site-header.php';
               <div class="zm-choice-pair" role="group" aria-label="Choix de l'adresse de livraison">
                 <input type="radio" class="btn-check" name="address_choice" id="use-saved" value="saved" checked>
                 <label class="zm-choice-btn" for="use-saved">
-                  <i class="bi bi-check-circle"></i>Adresse sauvegardée
+                  <i class="bi bi-check-circle"></i><?= t('panier.adresse_sauvegardee') ?>
                 </label>
 
                 <input type="radio" class="btn-check" name="address_choice" id="use-other" value="other">
                 <label class="zm-choice-btn" for="use-other">
-                  <i class="bi bi-pencil"></i>Autre adresse
+                  <i class="bi bi-pencil"></i><?= t('panier.autre_adresse') ?>
                 </label>
               </div>
 
               <!-- Sélecteur d'adresse enregistrée ; le serveur recharge la
                    ligne correspondante et vérifie qu'elle appartient au client. -->
               <div id="saved-address-fields">
-                <label class="form-label" for="address_id">Adresse enregistrée</label>
+                <label class="form-label" for="address_id"><?= t('panier.adresse_enregistree_label') ?></label>
                 <select class="form-select mb-3" name="address_id" id="address_id">
                 <?php foreach ($addresses as $index => $addr): ?>
                   <option value="<?= (int) $addr['id'] ?>" <?= $index === 0 ? 'selected' : '' ?>><?= e($addr['label']) ?> — <?= e($addr['city']) ?>, <?= e($addr['country']) ?></option>
@@ -301,13 +298,13 @@ require __DIR__ . '/includes/site-header.php';
                compte sans adresse) — c'est le même formulaire que révèle le
                bouton d'adresse alternative chez les clients équipés. -->
           <div id="address-form" <?= empty($addresses) ? '' : 'style="display: none;"' ?>>
-            <label class="form-label">Nom complet du destinataire <span class="text-danger">*</span></label>
+            <label class="form-label"><?= t('panier.nom_complet_label') ?> <span class="text-danger">*</span></label>
             <input type="text" name="full_name" id="full-name-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['name'] ?? '') ?>">
 
-            <label class="form-label">Email <span class="text-danger">*</span></label>
+            <label class="form-label"><?= t('panier.email_label') ?> <span class="text-danger">*</span></label>
             <input type="email" name="email" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['email'] ?? '') ?>">
 
-            <label class="form-label">Téléphone <span class="text-danger">*</span></label>
+            <label class="form-label"><?= t('panier.telephone_label') ?> <span class="text-danger">*</span></label>
             <input type="tel" name="phone" id="phone-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?> value="<?= e($customer['phone'] ?? '') ?>">
 
             <!-- Champs de LIVRAISON uniquement. Enveloppés dans #delivery-fields
@@ -329,26 +326,25 @@ require __DIR__ . '/includes/site-header.php';
                    sens (voir updatePickupFieldRequirements plus bas). -->
               <p class="small text-secondary mb-3 is-hidden" id="pickup-notice">
                 <i class="bi bi-bag-check me-1"></i>
-                Retrait en main propre sélectionné : aucune adresse n'est nécessaire.
-                Le lieu et l'horaire de retrait te seront communiqués sur la messagerie Instagram.
+                <?= t('panier.pickup_notice') ?>
               </p>
 
               <div id="delivery-fields">
-                <label class="form-label">Adresse de livraison <span class="text-danger">*</span></label>
+                <label class="form-label"><?= t('panier.adresse_livraison_label') ?> <span class="text-danger">*</span></label>
                 <input type="text" name="address" id="address-input" class="form-control mb-3" <?= empty($addresses) ? 'required' : '' ?>>
 
                 <div class="row g-2 mb-3">
                   <div class="col-6">
                     <label class="form-label">Pays <span class="text-danger">*</span></label>
                     <select name="country" id="ship-country" class="form-select" required data-shipping-country>
-                      <option value="">Choisir un pays</option>
+                      <option value=""><?= t('panier.pays_choisir') ?></option>
                       <?php foreach ($supportedCountries as $supportedCountry): ?>
                         <option value="<?= e($supportedCountry) ?>"<?= ($defaultCountry === $supportedCountry ? ' selected' : '') ?>><?= e($supportedCountry) ?></option>
                       <?php endforeach; ?>
                     </select>
                   </div>
                   <div class="col-6">
-                    <label class="form-label">Ville <span class="text-danger">*</span></label>
+                    <label class="form-label"><?= t('panier.ville_label') ?> <span class="text-danger">*</span></label>
                     <input type="text" name="city" id="ship-city" class="form-control" <?= empty($addresses) ? 'required' : '' ?>>
                   </div>
                 </div>
@@ -356,7 +352,7 @@ require __DIR__ . '/includes/site-header.php';
                 <!-- Code postal : utilisé pour l'adresse de livraison. -->
                 <div class="row g-2 mb-3">
                   <div class="col-6">
-                    <label class="form-label" for="ship-postal">Code postal <span class="text-danger">*</span></label>
+                    <label class="form-label" for="ship-postal"><?= t('panier.code_postal_label') ?> <span class="text-danger">*</span></label>
                     <input type="text" name="postal_code" id="ship-postal" class="form-control" required>
                   </div>
                 </div>
@@ -367,9 +363,9 @@ require __DIR__ . '/includes/site-header.php';
                bouton « Payer maintenant » qui redirigeait vers une page de
                choix de modality (payment-method.php). -->
           <div class="mb-4">
-            <label class="form-label fw-bold" for="payment_method">Mode de paiement</label>
+            <label class="form-label fw-bold" for="payment_method"><?= t('panier.mode_paiement_label') ?></label>
             <select name="payment_method" id="payment_method" class="form-select zm-payment-select" required>
-              <option value="">Choisis ton mode de paiement…</option>
+              <option value=""><?= t('panier.mode_paiement_choisir') ?></option>
               <?php foreach (zm_payment_methods() as $slug => $method): ?>
                 <option value="<?= e($slug) ?>"<?= ($_SESSION['payment_method'] ?? '') === $slug ? ' selected' : '' ?>>
                   <?= e($method['label']) ?>
@@ -378,14 +374,13 @@ require __DIR__ . '/includes/site-header.php';
             </select>
             <p class="small text-secondary mt-2 mb-0">
               <i class="bi bi-info-circle"></i>
-              Ta commande est enregistrée dès que tu valides le récapitulatif, puis tu la finalises
-              avec nous sur la messagerie Instagram du site.
+              <?= t('panier.paiement_info') ?>
             </p>
           </div>
 
           <div id="checkout-actions" style="display: block !important; visibility: visible !important; opacity: 1 !important;">
-            <button type="submit" id="checkout-btn" class="btn btn-brand w-100 btn-lg" style="display: block !important; visibility: visible !important; opacity: 1 !important;">Passer commande</button>
-            <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> Tu valides un récapitulatif avant l'envoi définitif de la commande.</p>
+            <button type="submit" id="checkout-btn" class="btn btn-brand w-100 btn-lg" style="display: block !important; visibility: visible !important; opacity: 1 !important;"><?= t('panier.passer_commande') ?></button>
+            <p class="small text-secondary mt-2 mb-0 text-center"><i class="bi bi-shield-lock"></i> <?= t('panier.paiement_securise') ?></p>
           </div>
         </form>
 
@@ -401,7 +396,7 @@ require __DIR__ . '/includes/site-header.php';
           row.style.display = 'none';
           document.getElementById('sum-total').textContent = <?= json_encode(format_prix(max(0, $subtotal - $discount))) ?>;
           if (!country && !pickup) {
-            message.textContent = 'Sélectionnez une destination pour calculer la livraison.';
+            message.textContent = <?= json_encode(t('panier.livraison_selectionner')) ?>;
             return;
           }
 
@@ -410,13 +405,13 @@ require __DIR__ . '/includes/site-header.php';
           // vide, les champs d'adresse étant facultatifs en retrait).
           if (pickup) {
             row.style.display = '';
-            document.getElementById('sum-shipping').textContent = '0,00 €';
+            document.getElementById('sum-shipping').textContent = <?= json_encode(t('panier.prix_zero')) ?>;
             document.getElementById('sum-total').textContent = <?= json_encode(format_prix(max(0, $subtotal - $discount))) ?>;
-            message.textContent = 'Retrait en main propre — 0,00 € (tu récupères ta commande au retrait)';
+            message.textContent = <?= json_encode(t('panier.livraison_retrait')) ?>;
             return;
           }
 
-          message.textContent = 'Calcul de la livraison…';
+          message.textContent = <?= json_encode(t('panier.livraison_calcul')) ?>;
           const body = new URLSearchParams({
             csrf_token: <?= json_encode(csrf_token()) ?>,
             country,
@@ -430,11 +425,11 @@ require __DIR__ . '/includes/site-header.php';
           })
             .then(response => response.json())
             .then(data => {
-              if (!data.ok) throw new Error(data.error || 'Calcul indisponible.');
+              if (!data.ok) throw new Error(data.error || <?= json_encode(t('panier.livraison_indisponible')) ?>);
               document.getElementById('sum-shipping').textContent = data.formatted_price;
               document.getElementById('sum-total').textContent = data.formatted_total;
               row.style.display = '';
-              message.textContent = data.service + (data.gross_weight_kg ? ' — ' + data.gross_weight_kg.toFixed(3).replace('.', ',') + ' kg avec emballage' : '');
+              message.textContent = data.service + (data.gross_weight_kg ? ' — ' + data.gross_weight_kg.toFixed(3).replace('.', ',') + <?= json_encode(t('panier.kg_emballage')) ?> : '');
             })
             .catch(error => {
               message.textContent = error.message;
@@ -448,7 +443,7 @@ require __DIR__ . '/includes/site-header.php';
 
           const autocomplete = new google.maps.places.Autocomplete(input, {
             types: ['geocode'],
-            language: 'fr'
+            language: '<?= e(zm_langue()) ?>'
           });
 
           autocomplete.addListener('place_changed', () => {

@@ -67,7 +67,7 @@ require __DIR__ . '/../includes/site-header.php';
         <label class="form-label">Numéro de téléphone Mobile Money</label>
         <input type="tel" name="phone" id="phone" class="form-control"
                value="<?= htmlspecialchars($defaultPhone, ENT_QUOTES) ?>"
-               placeholder="<?= $isSandbox ? '0166000001' : '+229 01 66 00 00 01' ?>" required>
+               placeholder="<?= $isSandbox ? t('placeholder.telephone_fedapay_sandbox') : t('placeholder.telephone_fedapay') ?>" required>
         <small class="text-secondary d-block mt-1">Format local (ex : 0166000001) ou international (+229 0166000001).</small>
       </div>
 

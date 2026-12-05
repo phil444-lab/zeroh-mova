@@ -104,5 +104,8 @@ error_reporting(E_ALL);
 ini_set('display_errors', APP_ENV === 'production' ? '0' : '1');
 ini_set('log_errors', '1');
 ini_set('html_errors', '0');
+ini_set('default_charset', 'UTF-8');
+
+header('Content-Type: text/html; charset=UTF-8');
 
 date_default_timezone_set('Europe/Paris');

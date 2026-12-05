@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
-$titre_page = 'Contact — ' . SITE_NOM;
+$titre_page = t('contact.titre', [SITE_NOM]);
 
 $error = null;
 
@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     // Bornes calées sur les colonnes de contact_messages (VARCHAR 120/190,
     // TEXT) + plafond raisonnable pour le message.
     if (count($envois) >= ZM_CONTACT_FLOOD_MAX) {
-        $error = 'Vous avez déjà envoyé plusieurs messages récemment. Merci de réessayer dans quelques minutes.';
+        $error = t('contact.error_flood');
     } elseif ($robot) {
         // On repousse la base de temps : un robot en boucle restera « trop rapide ».
         $_SESSION['contact_form_ts'] = time();
@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
         || !$sujetsValides
         || $message === '' || mb_strlen($message) > 5000
     ) {
-        $error = 'Merci de remplir tous les champs correctement.';
+        $error = t('contact.error_champs');
     } else {
         db()->prepare('INSERT INTO contact_messages (name, email, subject, message) VALUES (:name, :email, :subject, :message)')
             ->execute(['name' => $name, 'email' => $email, 'subject' => $subject, 'message' => $message]);
@@ -68,13 +68,13 @@ require __DIR__ . '/includes/site-header.php';
 
 <section class="zm-section" style="padding-top:60px;">
   <div class="container" style="max-width:680px;">
-    <h1 class="zm-section-title" data-aos="fade-up">Nous contacter</h1>
+    <h1 class="zm-section-title" data-aos="fade-up"><?= t('contact.h1') ?></h1>
     <p class="text-center text-secondary mb-5" data-aos="fade-up">
-      Une question sur votre commande ou nos produits ? Écrivez-nous, nous vous répondons sous 24h à 48h.
+      <?= t('contact.intro') ?>
     </p>
 
     <?php if (!empty($_GET['sent'])): ?>
-      <div data-zm-flash="Message envoyé ! Nous te répondons sous 24h à 48h." data-zm-flash-type="success" hidden></div>
+      <div data-zm-flash="<?= t('contact.flash_success') ?>" data-zm-flash-type="success" hidden></div>
     <?php endif; ?>
     <?php if ($error): ?>
       <div data-zm-flash="<?= e($error) ?>" data-zm-flash-type="error" hidden></div>
@@ -92,26 +92,26 @@ require __DIR__ . '/includes/site-header.php';
           <input type="text" id="website" name="website" value="" tabindex="-1" autocomplete="off">
         </div>
         <div class="mb-3">
-          <label class="form-label">Nom complet</label>
-          <input type="text" name="name" class="form-control" required maxlength="120" placeholder="Nom Prénoms" value="<?= e($_POST['name'] ?? '') ?>">
+          <label class="form-label"><?= t('contact.label_nom') ?></label>
+          <input type="text" name="name" class="form-control" required maxlength="120" placeholder="<?= e(t('contact.placeholder_nom')) ?>" value="<?= e($_POST['name'] ?? '') ?>">
         </div>
         <div class="mb-3">
-          <label class="form-label">Adresse e-mail</label>
-          <input type="email" name="email" class="form-control" required maxlength="190" placeholder="exemple@mail.com" value="<?= e($_POST['email'] ?? '') ?>">
+          <label class="form-label"><?= t('contact.label_email') ?></label>
+          <input type="email" name="email" class="form-control" required maxlength="190" placeholder="<?= e(t('contact.placeholder_email')) ?>" value="<?= e($_POST['email'] ?? '') ?>">
         </div>
         <div class="mb-3">
-          <label class="form-label">Sujet</label>
+          <label class="form-label"><?= t('contact.label_sujet') ?></label>
           <select name="subject" class="form-select" required>
-            <?php foreach (['commande' => 'Question sur une commande', 'info' => "Demande d'information", 'autre' => 'Autre'] as $value => $label): ?>
+            <?php foreach (['commande' => t('contact.sujet.commande'), 'info' => t('contact.sujet.info'), 'autre' => t('contact.sujet.autre')] as $value => $label): ?>
               <option value="<?= $value ?>"<?= ($_POST['subject'] ?? '') === $value ? ' selected' : '' ?>><?= $label ?></option>
             <?php endforeach; ?>
           </select>
         </div>
         <div class="mb-4">
-          <label class="form-label">Message</label>
-          <textarea name="message" class="form-control" rows="6" required maxlength="5000" placeholder="Décris ta demande…"><?= e($_POST['message'] ?? '') ?></textarea>
+          <label class="form-label"><?= t('contact.label_message') ?></label>
+          <textarea name="message" class="form-control" rows="6" required maxlength="5000" placeholder="<?= e(t('contact.placeholder_message')) ?>"><?= e($_POST['message'] ?? '') ?></textarea>
         </div>
-        <button type="submit" class="btn btn-brand w-100">Envoyer le message</button>
+        <button type="submit" class="btn btn-brand w-100"><?= t('contact.btn_envoyer') ?></button>
       </form>
     </div>
   </div>

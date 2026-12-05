@@ -1,5 +1,4 @@
 <?php
-use Pdo\Mysql;
 // ---------------------------------------------------------------------
 // Bootstrap : la configuration locale (includes/config.php) n'est pas
 // versionnée, car elle contient des secrets. On vérifie sa présence AVANT
@@ -111,11 +110,11 @@ function db(): PDO
             }
 
             if (is_file($sslCert)) {
-                $options[Mysql::ATTR_SSL_CA] = $sslCert;
+                $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCert;
             } else {
                 error_log('[ZEROH MOVA][DB] Aucun certificat CA disponible pour la connexion TiDB TLS');
             }
-            $options[Mysql::ATTR_SSL_VERIFY_SERVER_CERT] = false;
+            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
         }
 
         try {

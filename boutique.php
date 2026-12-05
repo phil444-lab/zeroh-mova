@@ -42,12 +42,13 @@ require __DIR__ . '/includes/site-header.php';
 ?>
 
 <?php if ($showPreorderBanner): ?>
+    <?php $textePrecommande = t('boutique.precommande_banniere'); ?>
   <div class="zm-preorder-marquee">
     <div class="zm-marquee-track">
-      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
-      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
-      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
-      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i><?= $textePrecommande ?></span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i><?= $textePrecommande ?></span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i><?= $textePrecommande ?></span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i><?= $textePrecommande ?></span>
     </div>
   </div>
 <?php endif; ?>
@@ -63,7 +64,7 @@ require __DIR__ . '/includes/site-header.php';
     <?php endif; ?>
 
     <?php if (empty($products)): ?>
-      <p class="text-center text-secondary">Aucun produit<?= $currentCategory ? ' dans cette catégorie' : '' ?> pour le moment.</p>
+      <p class="text-center text-secondary"><?= sprintf(t('boutique.aucun_produit'), $currentCategory ? t('boutique.aucun_produit_categorie') : '') ?></p>
     <?php endif; ?>
 
     <div class="row g-5 justify-content-center">
@@ -128,7 +129,7 @@ require __DIR__ . '/includes/site-header.php';
                 <?php endforeach; ?>
               </div>
               <?php endif; ?>
-              <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>>Ajouter au panier</button>
+              <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>><?= t('boutique.ajouter_au_panier') ?></button>
             </div>
           </div>
         </div>

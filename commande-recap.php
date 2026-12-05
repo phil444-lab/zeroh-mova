@@ -65,7 +65,7 @@ require __DIR__ . '/includes/site-header.php';
     <span class="sep">/</span>
     <span class="current">Récapitulatif</span>
   </p>
-  <h1 class="zm-section-title" data-aos="fade-up">Récapitulatif de ta commande</h1>
+  <h1 class="zm-section-title" data-aos="fade-up"><?= t('commande.recap.titre') ?></h1>
 
   <?php if ($erreur): ?>
     <div data-zm-flash="<?= e($erreur) ?>" data-zm-flash-type="error" hidden></div>
@@ -78,21 +78,21 @@ require __DIR__ . '/includes/site-header.php';
       <div class="zm-panel-card zm-recap-card" data-aos="zoom-in">
         <div class="text-center mb-4">
           <div class="display-4 text-warning mb-2"><i class="bi bi-clipboard-check"></i></div>
-          <h2 class="h4 mb-1">Vérifie avant de valider</h2>
+          <h2 class="h4 mb-1"><?= t('commande.recap.verifier') ?></h2>
           <p class="text-secondary small mb-0">Commande <strong><?= e($order['order_number']) ?></strong></p>
         </div>
 
         <div class="zm-recap-block">
           <div class="zm-recap-row">
-            <span class="zm-recap-label"><i class="bi bi-person"></i> Nom complet</span>
+            <span class="zm-recap-label"><i class="bi bi-person"></i> <?= t('commande.recap.label_nom') ?></span>
             <span class="zm-recap-value"><?= e($order['full_name']) ?></span>
           </div>
           <div class="zm-recap-row">
-            <span class="zm-recap-label"><i class="bi bi-telephone"></i> Téléphone</span>
+            <span class="zm-recap-label"><i class="bi bi-telephone"></i> <?= t('commande.recap.label_telephone') ?></span>
             <span class="zm-recap-value"><?= e($order['phone']) ?></span>
           </div>
           <div class="zm-recap-row">
-            <span class="zm-recap-label"><i class="bi bi-envelope"></i> Email</span>
+            <span class="zm-recap-label"><i class="bi bi-envelope"></i> <?= t('commande.recap.label_email') ?></span>
             <span class="zm-recap-value"><?= e($order['email']) ?></span>
           </div>
         </div>

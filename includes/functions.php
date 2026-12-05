@@ -2078,3 +2078,76 @@ function count_new_contact_messages(): int
     }
 }
 
+// ---------------------------------------------------------------------
+// Multilingue (FR / EN)
+// ---------------------------------------------------------------------
+
+/**
+ * Détermine la langue active.
+ * Priorité : paramètre URL ?lang=fr|en > $_SESSION['lang'] > défaut 'fr'.
+ * La langue est stockée en session pour persister sur les pages suivantes.
+ *
+ * @return string 'fr' ou 'en'
+ */
+function zm_langue(): string
+{
+    $demandee = $_GET['lang'] ?? null;
+    if ($demandee === 'fr' || $demandee === 'en') {
+        $_SESSION['lang'] = $demandee;
+        return $demandee;
+    }
+    return $_SESSION['lang'] ?? 'fr';
+}
+
+/**
+ * Vérifie si une langue est valide.
+ */
+function zm_langue_valide(string $lang): bool
+{
+    return in_array($lang, ['fr', 'en'], true);
+}
+
+/**
+ * Retourne l'URL courante avec le paramètre lang modifié (pour le sélecteur).
+ * Conserve les autres paramètres de l'URL.
+ */
+function zm_url_lang(string $lang): string
+{
+    $params = $_GET ?? [];
+    $params['lang'] = $lang;
+    $query = http_build_query($params);
+    $path = $_SERVER['PHP_SELF'] ?? '/';
+    return $path . ($query ? '?' . $query : '');
+}
+
+/**
+ * Traduit une clé de langue.
+ *
+ * @param string $cle     Clé de traduction (ex. 'nav.home', 'btn.ajouter_au_panier')
+ * @param array  $params  Paramètres pour sprintf() (ex. ['%s' => 'valeur'])
+ * @return string Chaîne traduite, ou la clé elle-même si introuvable.
+ */
+function t(string $cle, array $params = []): string
+{
+    $lang = zm_langue();
+    $fichier = __DIR__ . '/lang/' . $lang . '.php';
+
+    static $traductions = [];
+    if (!isset($traductions[$lang])) {
+        if (file_exists($fichier)) {
+            $traductions[$lang] = include $fichier;
+        } else {
+            $traductions[$lang] = [];
+        }
+    }
+
+    $tableau = $traductions[$lang];
+    $valeur = $tableau[$cle] ?? $cle;
+
+    if ($params !== []) {
+        $valeur = vsprintf($valeur, array_values($params));
+    }
+
+    return $valeur;
+}
+

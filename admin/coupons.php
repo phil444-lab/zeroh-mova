@@ -101,7 +101,7 @@ require __DIR__ . '/includes/layout-header.php';
               <label class="form-label">Type</label>
               <select name="type" id="c_type" class="form-select">
                 <option value="percent">Pourcentage (%)</option>
-                <option value="fixed">Montant fixe (€)</option>
+                <option value="fixed">Montant fixe <i class="bi bi-currency-euro"></i></option>
               </select>
             </div>
             <div class="col">

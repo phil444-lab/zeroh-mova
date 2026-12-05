@@ -187,11 +187,11 @@ require __DIR__ . '/includes/layout-header.php';
 
   <div class="row g-3 mb-3">
     <div class="col-md-3">
-      <label class="form-label">Prix de vente (€)</label>
+      <label class="form-label">Prix de vente <i class="bi bi-currency-euro"></i></label>
       <input type="text" name="price" class="form-control" required value="<?= e((string) ($product['price'] ?? '')) ?>">
     </div>
     <div class="col-md-3">
-      <label class="form-label">Coût de revient (€)</label>
+      <label class="form-label">Coût de revient <i class="bi bi-currency-euro"></i></label>
       <input type="text" name="cost_price" class="form-control" value="<?= e((string) ($product['cost_price'] ?? '0')) ?>">
     </div>
     <div class="col-md-3">
