@@ -61,12 +61,13 @@ require __DIR__ . '/includes/site-header.php';
 ?>
 
 <?php if ($showPreorderBanner): ?>
+  <?php $textePrecommande = t('boutique.precommande_banniere'); ?>
   <div class="zm-preorder-marquee">
     <div class="zm-marquee-track">
-      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
-      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
-      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
-      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i>Précommande disponible jusqu'au 13 décembre à 23:59.</span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i><?= e($textePrecommande) ?></span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i><?= e($textePrecommande) ?></span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i><?= e($textePrecommande) ?></span>
+      <span class="zm-marquee-content"><i class="bi bi-bell-fill me-2"></i><?= e($textePrecommande) ?></span>
     </div>
   </div>
 <?php endif; ?>
