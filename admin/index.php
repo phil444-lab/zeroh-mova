@@ -178,7 +178,7 @@ function zmVar(name) {
 function zmEuro(v) {
   return Number(v).toLocaleString('fr-FR', {
     minimumFractionDigits: 2, maximumFractionDigits: 2
-  }) + ' <i class="bi bi-currency-euro"></i>';
+  }) + ' &nbsp;&nbsp;€';
 }
 
 function zmInitCharts() {
@@ -208,7 +208,7 @@ function zmInitCharts() {
     data: {
       labels: <?= json_encode($revenueChart['labels']) ?>,
       datasets: [{
-        label: 'CA <i class="bi bi-currency-euro"></i>',
+        label: 'CA €',
         data: <?= json_encode($revenueChart['values']) ?>,
         borderColor: zmOrange,
         backgroundColor: 'rgba(255,106,0,0.12)',
