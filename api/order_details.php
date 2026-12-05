@@ -13,14 +13,14 @@ function respond(array $payload, int $code = 200): void
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify($_POST['csrf_token'] ?? null)) {
-    respond(['ok' => false, 'error' => 'Requête invalide.'], 403);
+    respond(['ok' => false, 'error' => t('account.erreur_requete')], 403);
 }
 
 $orderNumber = trim($_POST['order_number'] ?? '');
 $email = trim($_POST['email'] ?? '');
 
 if ($orderNumber === '') {
-    respond(['ok' => false, 'error' => 'Numéro de commande manquant.'], 422);
+    respond(['ok' => false, 'error' => t('account.erreur_numero_manquant')], 422);
 }
 
 // Même règle d'accès que suivi.php et account/dashboard.php, via la fonction

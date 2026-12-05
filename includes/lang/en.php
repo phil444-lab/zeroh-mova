@@ -134,6 +134,7 @@ return [
     'timeline.couleur_motif' => 'Pattern color',
     'timeline.qte' => 'Qty',
     'timeline.sous_total' => 'Subtotal',
+    'timeline.noms' => 'Names:',
 
     'produit.couleurs' => 'Colors',
     'produit.ta_propre_couleur' => 'Your own color',
@@ -539,6 +540,32 @@ return [
     'suivi.carte_ici' => 'Your order tracking card will appear here.',
     'suivi.compte_avantage' => 'With an account, you can find all your orders in a blink of an eye.',
     'suivi.lien_creer_compte' => 'Create an account',
+
+    // -------------------------------------------------------------------------
+    // Customer area (dashboard)
+    // -------------------------------------------------------------------------
+    'account.titre' => 'My account — %s',
+    'account.bonjour' => 'Hello %s',
+    'account.deconnexion' => 'Sign out',
+    'account.mes_commandes' => 'My orders',
+    'account.aucune_commande' => 'You have no orders yet.',
+    'account.voir_boutique' => 'View the store',
+    'account.col_commande' => 'Order',
+    'account.col_date' => 'Date and time',
+    'account.col_email' => 'Email',
+    'account.col_action' => 'Action',
+    'account.btn_suivre' => 'Track',
+    'account.pagination' => 'Orders pagination',
+    'account.page_precedente' => 'Previous page',
+    'account.page_suivante' => 'Next page',
+    'account.date_format' => 'd/m/Y H:i',
+    'account.rechercher_autre' => 'Search for another order',
+    'account.label_email_optionnel' => 'Email used for the order (optional)',
+    'account.selectionner_commande' => 'Select an order on the left to display its tracking here.',
+    'account.erreur_email_requis' => 'Enter the email used for the order to view an order placed without an account.',
+    'account.erreur_introuvable' => 'No order found with this number and email.',
+    'account.erreur_requete' => 'Invalid request.',
+    'account.erreur_numero_manquant' => 'Order number missing.',
 
     // -------------------------------------------------------------------------
     // Payment (toasts)

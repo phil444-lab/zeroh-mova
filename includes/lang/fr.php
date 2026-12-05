@@ -134,6 +134,7 @@ return [
     'timeline.couleur_motif' => 'Couleur motif',
     'timeline.qte' => 'Qté',
     'timeline.sous_total' => 'Sous-total',
+    'timeline.noms' => 'Noms :',
 
     'produit.couleurs' => 'Couleurs',
     'produit.ta_propre_couleur' => 'Ta propre couleur',
@@ -539,6 +540,32 @@ return [
     'suivi.carte_ici' => 'La carte de suivi de ta commande s\'affichera ici.',
     'suivi.compte_avantage' => 'Avec un compte, tu retrouves toutes tes commandes en un clin d\'œil.',
     'suivi.lien_creer_compte' => 'Créer un compte',
+
+    // -------------------------------------------------------------------------
+    // Espace client (tableau de bord)
+    // -------------------------------------------------------------------------
+    'account.titre' => 'Mon compte — %s',
+    'account.bonjour' => 'Bonjour %s',
+    'account.deconnexion' => 'Se déconnecter',
+    'account.mes_commandes' => 'Mes commandes',
+    'account.aucune_commande' => 'Tu n\'as pas encore de commande.',
+    'account.voir_boutique' => 'Voir la boutique',
+    'account.col_commande' => 'Commande',
+    'account.col_date' => 'Date et heure',
+    'account.col_email' => 'Email',
+    'account.col_action' => 'Action',
+    'account.btn_suivre' => 'Suivre',
+    'account.pagination' => 'Pagination des commandes',
+    'account.page_precedente' => 'Page précédente',
+    'account.page_suivante' => 'Page suivante',
+    'account.date_format' => 'd/m/Y à H:i',
+    'account.rechercher_autre' => 'Rechercher une autre commande',
+    'account.label_email_optionnel' => 'Email utilisé lors de la commande (optionnel)',
+    'account.selectionner_commande' => 'Sélectionne une commande à gauche pour afficher son suivi ici.',
+    'account.erreur_email_requis' => 'Renseigne l\'email utilisé lors de la commande pour consulter une commande passée sans compte.',
+    'account.erreur_introuvable' => 'Aucune commande trouvée avec ce numéro et cet email.',
+    'account.erreur_requete' => 'Requête invalide.',
+    'account.erreur_numero_manquant' => 'Numéro de commande manquant.',
 
     // -------------------------------------------------------------------------
     // Paiement (toasts)

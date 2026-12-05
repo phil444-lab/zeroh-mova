@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
-$titre_page = 'Mon compte — ' . SITE_NOM;
+$titre_page = t('account.titre', [SITE_NOM]);
 
 if (!is_customer_logged_in()) {
     redirect(BASE_URL . '/account/login.php');
@@ -62,11 +62,11 @@ require __DIR__ . '/../includes/site-header.php';
 ?>
 
 <div class="container zm-section" style="padding-top:60px;">
-  <h1 class="zm-section-title" data-aos="fade-up">Bonjour <?= e($customer['name']) ?></h1>
+  <h1 class="zm-section-title" data-aos="fade-up"><?= e(t('account.bonjour', [$customer['name']])) ?></h1>
 
   <!-- Bouton Se déconnecter, juste en dessous du bonjour -->
   <div class="text-center mb-5" data-aos="fade-up">
-    <a href="<?= BASE_URL ?>/account/logout.php" class="btn btn-brand-outline">Se déconnecter</a>
+    <a href="<?= BASE_URL ?>/account/logout.php" class="btn btn-brand-outline"><?= t('account.deconnexion') ?></a>
   </div>
 
   <!-- Contenu de la page Suivi de commande -->
@@ -74,22 +74,22 @@ require __DIR__ . '/../includes/site-header.php';
     <!-- Colonne gauche : mes commandes + recherche manuelle -->
     <div class="col-lg-7" data-aos="fade-up">
       <div class="zm-panel-card mb-4">
-        <h3 class="h5 mb-3">Mes commandes <span class="text-secondary small">(<?= count($myOrders) ?>)</span></h3>
+        <h3 class="h5 mb-3"><?= t('account.mes_commandes') ?> <span class="text-secondary small">(<?= count($myOrders) ?>)</span></h3>
         <?php if (empty($myOrders)): ?>
-          <p class="text-secondary mb-0">Tu n'as pas encore de commande. <a href="<?= BASE_URL ?>/boutique.php" style="color:var(--zm-orange);">Voir la boutique</a></p>
+          <p class="text-secondary mb-0"><?= t('account.aucune_commande') ?> <a href="<?= BASE_URL ?>/boutique.php" style="color:var(--zm-orange);"><?= t('account.voir_boutique') ?></a></p>
         <?php else: ?>
           <div class="table-responsive">
             <table class="table zm-table align-middle">
-              <thead><tr><th>Commande</th><th>Date et heure</th><th>Email</th><th>Action</th></tr></thead>
+              <thead><tr><th><?= t('account.col_commande') ?></th><th><?= t('account.col_date') ?></th><th><?= t('account.col_email') ?></th><th><?= t('account.col_action') ?></th></tr></thead>
               <tbody>
                 <?php foreach ($myOrders as $o): ?>
                   <tr>
                     <td><?= e($o['order_number']) ?></td>
-                    <td><?= date('d/m/Y à H:i', strtotime($o['created_at'])) ?></td>
+                    <td><?= date(t('account.date_format'), strtotime($o['created_at'])) ?></td>
                     <td class="text-break small"><?= e($o['email']) ?></td>
                     <td class="text-end">
                       <button type="button" class="btn btn-brand-outline btn-sm js-track-btn"
-                              data-order="<?= e($o['order_number']) ?>" data-email="<?= e($o['email']) ?>">Suivre</button>
+                              data-order="<?= e($o['order_number']) ?>" data-email="<?= e($o['email']) ?>"><?= t('account.btn_suivre') ?></button>
                     </td>
                   </tr>
                 <?php endforeach; ?>
@@ -98,10 +98,10 @@ require __DIR__ . '/../includes/site-header.php';
           </div>
 
           <?php if ($totalPages > 1): ?>
-            <nav class="mt-3" aria-label="Pagination des commandes">
+            <nav class="mt-3" aria-label="<?= e(t('account.pagination')) ?>">
               <ul class="zm-pagination">
                 <li class="<?= $page <= 1 ? 'disabled' : '' ?>">
-                  <a href="<?= e(BASE_URL . '/account/dashboard.php?page=' . max(1, $page - 1)) ?>" aria-label="Page précédente">&laquo;</a>
+                  <a href="<?= e(BASE_URL . '/account/dashboard.php?page=' . max(1, $page - 1)) ?>" aria-label="<?= e(t('account.page_precedente')) ?>">&laquo;</a>
                 </li>
                 <?php for ($p = 1; $p <= $totalPages; $p++): ?>
                   <li class="<?= $p === $page ? 'active' : '' ?>">
@@ -109,7 +109,7 @@ require __DIR__ . '/../includes/site-header.php';
                   </li>
                 <?php endfor; ?>
                 <li class="<?= $page >= $totalPages ? 'disabled' : '' ?>">
-                  <a href="<?= e(BASE_URL . '/account/dashboard.php?page=' . min($totalPages, $page + 1)) ?>" aria-label="Page suivante">&raquo;</a>
+                  <a href="<?= e(BASE_URL . '/account/dashboard.php?page=' . min($totalPages, $page + 1)) ?>" aria-label="<?= e(t('account.page_suivante')) ?>">&raquo;</a>
                 </li>
               </ul>
             </nav>
@@ -118,14 +118,14 @@ require __DIR__ . '/../includes/site-header.php';
       </div>
 
       <div class="zm-panel-card">
-        <h3 class="h5 mb-3">Rechercher une autre commande</h3>
+        <h3 class="h5 mb-3"><?= t('account.rechercher_autre') ?></h3>
         <form method="post" id="suivi-manual-form">
           <?= csrf_field() ?>
-          <label class="form-label">Numéro de commande</label>
+          <label class="form-label"><?= t('suivi.label_numero') ?></label>
           <input type="text" name="order_number" class="form-control mb-3" placeholder="<?= e(t('placeholder.numero_commande')) ?>" required value="<?= e($order['order_number'] ?? $_POST['order_number'] ?? '') ?>">
-          <label class="form-label">Email utilisé lors de la commande (optionnel)</label>
+          <label class="form-label"><?= t('account.label_email_optionnel') ?></label>
           <input type="email" name="email" class="form-control mb-4" placeholder="<?= e(t('placeholder.email_invite')) ?>" value="<?= e($_POST['email'] ?? '') ?>">
-          <button type="submit" class="btn btn-brand">Rechercher</button>
+          <button type="submit" class="btn btn-brand"><?= t('suivi.btn_rechercher') ?></button>
         </form>
         <?php if ($error): ?><div data-zm-flash="<?= e($error) ?>" data-zm-flash-type="error" hidden></div><?php endif; ?>
       </div>
@@ -138,7 +138,7 @@ require __DIR__ . '/../includes/site-header.php';
           <?= zm_render_tracking_card($order, $items) ?>
         <?php else: ?>
           <div class="zm-panel-card text-center">
-            <p class="text-secondary mb-0">Sélectionne une commande à gauche pour afficher son suivi ici.</p>
+            <p class="text-secondary mb-0"><?= t('account.selectionner_commande') ?></p>
           </div>
         <?php endif; ?>
       </div>

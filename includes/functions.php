@@ -542,16 +542,10 @@ function current_customer(): ?array
  */
 function libelle_statut(string $statut): string
 {
-    return match ($statut) {
-        'pending_payment' => 'En attente de validation',
-        'pending_confirmation' => 'En attente de paiement',
-        'paid' => 'Payée',
-        'processing' => 'En préparation',
-        'shipped' => 'Expédiée',
-        'delivered' => 'Livrée',
-        'cancelled' => 'Annulée',
-        default => $statut,
-    };
+    // Libellés traduits (clés `statut.*`) ; repli sur le slug si la clé manque.
+    $cle = 'statut.' . $statut;
+    $libelle = t($cle);
+    return $libelle !== $cle ? $libelle : $statut;
 }
 
 function badge_couleur_statut(string $statut): string
@@ -695,8 +689,8 @@ function zm_load_order_for_tracking(string $orderNumber, string $email, ?string 
         // Aucune preuve d'accès. Message adapté au cas : un client invité
         // sans email doit savoir QUOI faire, pas seulement que ça échoue.
         $error = ($email === '')
-            ? "Renseigne l'email utilisé lors de la commande pour consulter une commande passée sans compte."
-            : "Aucune commande trouvée avec ce numéro et cet email.";
+            ? t('account.erreur_email_requis')
+            : t('account.erreur_introuvable');
         return null;
     }
 
@@ -713,7 +707,7 @@ function zm_load_order_for_tracking(string $orderNumber, string $email, ?string 
  */
 function zm_render_tracking_card(array $order, array $items): string
 {
-    $steps = ['Payée', 'Préparation', 'Expédiée', 'Livrée'];
+    $steps = [t('timeline.paye'), t('timeline.preparation'), t('timeline.expediee'), t('timeline.livree')];
     $current = statut_ordre($order['status']);
 
     $timeline = '';
@@ -733,7 +727,7 @@ function zm_render_tracking_card(array $order, array $items): string
     foreach ($items as $item) {
         $noms = zm_format_personnalisation_noms($item);
         $nomsHtml = $noms !== ''
-            ? '<br><span style="color:#666;font-size:11px;"><strong>Noms :</strong> ' . $noms . '</span>'
+            ? '<br><span style="color:#666;font-size:11px;"><strong>' . t('timeline.noms') . '</strong> ' . $noms . '</span>'
             : '';
         $rows .= '<tr>'
             . '<td>' . e($item['product_name']) . $nomsHtml . '</td>'
@@ -746,17 +740,19 @@ function zm_render_tracking_card(array $order, array $items): string
 
     return '<div class="zm-panel-card">'
         . '<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">'
-        . '<h3 class="h5 mb-0">Commande ' . e($order['order_number']) . '</h3>'
+        . '<h3 class="h5 mb-0">' . e(t('timeline.commande', [$order['order_number']])) . '</h3>'
         . '<span class="badge-status ' . badge_couleur_statut($order['status']) . '">' . libelle_statut($order['status']) . '</span>'
         . '</div>'
         . $timeline
         . '<div class="table-responsive"><table class="table zm-table">'
-        . '<thead><tr><th>Article</th><th>Taille</th><th>Noms personnalisation</th><th>Couleur motif</th><th>Qté</th><th>Sous-total</th></tr></thead>'
+        . '<thead><tr><th>' . t('timeline.article') . '</th><th>' . t('timeline.taille') . '</th><th>' . t('timeline.noms_personnalisation') . '</th><th>' . t('timeline.couleur_motif') . '</th><th>' . t('timeline.qte') . '</th><th>' . t('timeline.sous_total') . '</th></tr></thead>'
         . '<tbody>' . $rows . '</tbody></table></div>'
-        . '<div class="zm-track-total"><span>Total</span><span>' . format_prix((float) $order['total']) . '</span></div>'
-        . '<p class="small text-secondary mt-3 mb-0">Livraison à : '
-        . e(trim(($order['address'] ?? '') . (!empty($order['district']) ? ', ' . $order['district'] : '')))
-        . ', ' . e($order['postal_code']) . ' ' . e($order['city']) . ', ' . e($order['country'])
+        . '<div class="zm-track-total"><span>' . t('timeline.total') . '</span><span>' . format_prix((float) $order['total']) . '</span></div>'
+        . '<p class="small text-secondary mt-3 mb-0">'
+        . e(t('timeline.livraison_a', [
+            trim(($order['address'] ?? '') . (!empty($order['district']) ? ', ' . $order['district'] : ''))
+            . ', ' . $order['postal_code'] . ' ' . $order['city'] . ', ' . $order['country'],
+        ]))
         . '</p></div>';
 }
 
