@@ -545,4 +545,49 @@ return [
     'payment.toast_erreur_paiement' => 'Payment error',
     'payment.toast_session_impossible' => 'Unable to create session',
 
+    // -------------------------------------------------------------------------
+    // Customer emails (bilingual FR / EN)
+    // -------------------------------------------------------------------------
+    // Order confirmation (Instagram flow — new item validated)
+    'email.new_order.subject' => 'ZERAH MOVA — Order %s received',
+    'email.new_order.hello' => 'Hello %s,',
+    'email.new_order.thank_you' => 'Thank you! Your order <strong>%s</strong> (%s) has been recorded.',
+    'email.new_order.next_step' => 'Next step: finalize payment with us via the site Instagram messaging (see the confirmation page). This email is your order proof.',
+    'email.new_order.total' => 'Total: %s — Payment method: %s',
+    'email.new_order.track_link' => 'Track my order',
+    'email.new_order.footer' => 'Automated email, do not reply directly — use the site Contact page.',
+
+    // Payment confirmation (admin confirms payment)
+    'email.paid.subject' => 'ZERAH MOVA — Payment confirmed: order %s',
+    'email.paid.hello' => 'Hello %s,',
+    'email.paid.confirmed' => 'Good news: your payment for order <strong>%s</strong> has been confirmed. Your order is now being processed.',
+    'email.paid.pickup' => '<p><strong>Pickup:</strong> in person — the location and time will be communicated via Instagram messaging.</p>',
+    'email.paid.delivery' => '<p><strong>Delivery address:</strong> %s</p>',
+    'email.paid.total' => 'Total: %s — Payment method: %s',
+
+    // Order receipt (online payment)
+    'email.receipt.html_lang' => 'en',
+    'email.receipt.subject' => 'ZERAH MOVA — Receipt of your order %s',
+    'email.receipt.receipt_title' => 'ORDER RECEIPT',
+    'email.receipt.hello' => 'Hello %s,',
+    'email.receipt.intro' => 'We have received your payment. Your order <strong>%s</strong>, placed on %s, is confirmed. Here is its summary.',
+    'email.receipt.articles' => 'ITEMS',
+    'email.receipt.delivery' => 'DELIVERY',
+    'email.receipt.payment_online' => 'Payment settled online.',
+    'email.receipt.subtotal' => 'Subtotal',
+    'email.receipt.discount' => 'Discount',
+    'email.receipt.shipping' => 'Shipping',
+    'email.receipt.free' => 'Free',
+    'email.receipt.total_paid' => 'TOTAL PAID',
+    'email.receipt.track_button' => 'TRACK MY ORDER',
+    'email.receipt.keep_email' => 'Keep this email as proof of purchase. A question? Write to us from the site Contact page.',
+    'email.receipt.footer' => '© %s ZERAH MOVA — Automated email, do not reply.',
+    'email.receipt.title_doc' => 'Order receipt %s',
+    'email.receipt.item_fallback' => 'Item',
+    'email.receipt.size' => 'Size',
+    'email.receipt.color' => 'Colour',
+    'email.receipt.names' => 'Names',
+    'email.receipt.qty' => 'Qty',
+    'email.receipt.date_at' => 'at',
+
 ];

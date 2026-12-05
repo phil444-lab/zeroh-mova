@@ -437,11 +437,18 @@ function zm_build_brand_image(): ?array
  * $brandImage : tableau de zm_build_brand_image() (nom en image, vraie police
  * Gravitas One) ou null = nom en texte (repli Georgia si polices web bloquées).
  */
-function zm_build_receipt_html(array $order, array $items, string $logoSrc = '', ?array $brandImage = null): string
+function zm_build_receipt_html(array $order, array $items, string $logoSrc = '', ?array $brandImage = null, ?string $lang = null): string
 {
+    // Forcer la langue du client pour cet email (restaurée plus bas).
+    $langSaved = null;
+    if ($lang !== null) {
+        $langSaved = $_SESSION['lang'] ?? 'fr';
+        $_SESSION['lang'] = $lang;
+    }
     $num      = htmlspecialchars($order['order_number'] ?? '', ENT_QUOTES, 'UTF-8');
     $name     = htmlspecialchars($order['full_name'] ?? '', ENT_QUOTES, 'UTF-8');
-    $date     = !empty($order['created_at']) ? date('d/m/Y à H:i', strtotime($order['created_at'])) : date('d/m/Y à H:i');
+    $dateFmt  = 'd/m/Y ' . t('email.receipt.date_at') . ' H:i';
+    $date     = !empty($order['created_at']) ? date($dateFmt, strtotime($order['created_at'])) : date($dateFmt);
     // Adresse complète : chaque partie optionnelle n'est ajoutée que si renseignée.
     $addressParts = array_filter([
         trim((string) ($order['address'] ?? '')),
@@ -456,22 +463,22 @@ function zm_build_receipt_html(array $order, array $items, string $logoSrc = '',
         $couleur = zm_format_couleur_motif($it);
         $noms = zm_format_personnalisation_noms($it);
         $nomsHtml = $noms !== ''
-            ? '<br><span style="color:#ff9142;font-size:12px;"><strong>Noms :</strong> ' . $noms . '</span>'
+            ? '<br><span style="color:#ff9142;font-size:12px;"><strong>' . t('email.receipt.names') . ' :</strong> ' . $noms . '</span>'
             : '';
         $rows .= '<tr>'
             . '<td style="padding:10px 8px;border-bottom:1px solid #26262b;color:#f5f5f5;font-size:14px;">'
-            . htmlspecialchars($it['product_name'] ?? 'Article', ENT_QUOTES, 'UTF-8')
-            . '<br><span style="color:#9a9aa3;font-size:12px;">Taille '
+            . htmlspecialchars($it['product_name'] ?? t('email.receipt.item_fallback'), ENT_QUOTES, 'UTF-8')
+            . '<br><span style="color:#9a9aa3;font-size:12px;">' . t('email.receipt.size') . ' '
             . htmlspecialchars((string) $it['size'], ENT_QUOTES, 'UTF-8')
-            . ($couleur !== '' ? ' &middot; Couleur ' . $couleur : '')
+            . ($couleur !== '' ? ' &middot; ' . t('email.receipt.color') . ' ' . $couleur : '')
             . $nomsHtml
-            . ' &middot; Qt&eacute; ' . (int) $it['quantity'] . '</span></td>'
+            . ' &middot; ' . t('email.receipt.qty') . ' ' . (int) $it['quantity'] . '</span></td>'
             . '<td style="padding:10px 8px;border-bottom:1px solid #26262b;color:#f5f5f5;font-size:14px;text-align:right;white-space:nowrap;">'
             . zm_money((float) $it['subtotal']) . '</td>'
             . '</tr>';
     }
 
-    $shippingLabel = (float) ($order['shipping_fee'] ?? 0) > 0 ? zm_money((float) $order['shipping_fee']) : 'Offerte';
+    $shippingLabel = (float) ($order['shipping_fee'] ?? 0) > 0 ? zm_money((float) $order['shipping_fee']) : t('email.receipt.free');
 
     // Cellule logo (affichée seulement si une source d'image est fournie).
     $logoCell = $logoSrc !== ''
@@ -488,18 +495,28 @@ function zm_build_receipt_html(array $order, array $items, string $logoSrc = '',
     $discountRow = '';
     if ((float) ($order['discount_amount'] ?? 0) > 0) {
         $discountRow = '<tr>'
-            . '<td style="padding:6px 8px;color:#9a9aa3;font-size:13px;">R&eacute;duction'
+            . '<td style="padding:6px 8px;color:#9a9aa3;font-size:13px;">' . t('email.receipt.discount')
             . (!empty($order['coupon_code']) ? ' (' . htmlspecialchars($order['coupon_code'], ENT_QUOTES, 'UTF-8') . ')' : '')
             . '</td>'
             . '<td style="padding:6px 8px;color:#7ddb8a;font-size:13px;text-align:right;white-space:nowrap;">&minus; '
             . zm_money((float) $order['discount_amount']) . '</td></tr>';
     }
 
-    return '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    $htmlLang = t('email.receipt.html_lang');
+    $receiptTitle = t('email.receipt.receipt_title');
+    $receiptSubject = sprintf(t('email.receipt.subject'), $num);
+    $docTitle = htmlspecialchars(sprintf(t('email.receipt.title_doc'), $num), ENT_QUOTES, 'UTF-8');
+    $introHtml = sprintf(
+        str_replace('<strong>', '<strong style="color:#ff9142;">', t('email.receipt.intro')),
+        $num,
+        $date
+    );
+    $helloHtml = sprintf(t('email.receipt.hello'), $name);
+    return '<!DOCTYPE html><html lang="' . htmlspecialchars($htmlLang, ENT_QUOTES, 'UTF-8') . '"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         . '<link href="https://fonts.googleapis.com/css2?family=Gravitas+One&amp;display=swap" rel="stylesheet">'
         . '<style type="text/css">@import url("https://fonts.googleapis.com/css2?family=Gravitas+One&amp;display=swap");</style>'
-        . '<title>Reçu de commande ' . $num . '</title></head>'
+        . '<title>' . $docTitle . '</title></head>'
         . '<body style="margin:0;padding:0;background:#0e0e10;font-family:Arial,Helvetica,sans-serif;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0e0e10;padding:24px 12px;"><tr><td align="center">'
         . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#1a1a1d;border:1px solid #26262b;border-radius:14px;overflow:hidden;">'
@@ -510,20 +527,20 @@ function zm_build_receipt_html(array $order, array $items, string $logoSrc = '',
         . $logoCell
         . '<td style="vertical-align:middle;text-align:' . $brandAlign . ';">'
         . $brandCell
-        . '<div style="font-family:Arial,Helvetica,sans-serif;color:#9a9aa3;font-size:12px;letter-spacing:2px;margin-top:6px;">RE&Ccedil;U DE COMMANDE</div>'
+        . '<div style="font-family:Arial,Helvetica,sans-serif;color:#9a9aa3;font-size:12px;letter-spacing:2px;margin-top:6px;">' . $receiptTitle . '</div>'
         . '</td></tr></table>'
         . '</td></tr>'
 
         // Intro
         . '<tr><td style="padding:26px 28px 8px 28px;">'
-        . '<p style="margin:0 0 12px 0;color:#f5f5f5;font-size:16px;">Bonjour ' . $name . ',</p>'
-        . '<p style="margin:0;color:#c9c9d1;font-size:14px;line-height:1.6;">Nous avons bien re&ccedil;u ton paiement. Ta commande <strong style="color:#ff9142;">' . $num . '</strong>, pass&eacute;e le ' . $date . ', est confirm&eacute;e. Voici son r&eacute;capitulatif.</p>'
+        . '<p style="margin:0 0 12px 0;color:#f5f5f5;font-size:16px;">' . $helloHtml . '</p>'
+        . '<p style="margin:0;color:#c9c9d1;font-size:14px;line-height:1.6;">' . $introHtml . '</p>'
         . '</td></tr>'
 
         // Articles
         . '<tr><td style="padding:18px 28px 4px 28px;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #26262b;border-radius:10px;">'
-        . '<tr><td colspan="2" style="padding:10px 8px;background:#111114;color:#9a9aa3;font-size:11px;letter-spacing:2px;">ARTICLES</td></tr>'
+        . '<tr><td colspan="2" style="padding:10px 8px;background:#111114;color:#9a9aa3;font-size:11px;letter-spacing:2px;">' . t('email.receipt.articles') . '</td></tr>'
         . $rows
         . '</table>'
         . '</td></tr>'
@@ -531,12 +548,12 @@ function zm_build_receipt_html(array $order, array $items, string $logoSrc = '',
         // Totaux
         . '<tr><td style="padding:14px 28px 0 28px;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
-        . '<tr><td style="padding:6px 8px;color:#9a9aa3;font-size:13px;">Sous-total</td>'
+        . '<tr><td style="padding:6px 8px;color:#9a9aa3;font-size:13px;">' . t('email.receipt.subtotal') . '</td>'
         . '<td style="padding:6px 8px;color:#c9c9d1;font-size:13px;text-align:right;white-space:nowrap;">' . zm_money((float) ($order['subtotal'] ?? 0)) . '</td></tr>'
         . $discountRow
-        . '<tr><td style="padding:6px 8px;color:#9a9aa3;font-size:13px;">Livraison</td>'
+        . '<tr><td style="padding:6px 8px;color:#9a9aa3;font-size:13px;">' . t('email.receipt.shipping') . '</td>'
         . '<td style="padding:6px 8px;color:#9a9aa3;font-size:13px;text-align:right;white-space:nowrap;">' . $shippingLabel . '</td></tr>'
-        . '<tr><td style="padding:12px 8px;border-top:2px solid #ff6a00;color:#f5f5f5;font-size:15px;font-weight:bold;">TOTAL PAY&Eacute;</td>'
+        . '<tr><td style="padding:12px 8px;border-top:2px solid #ff6a00;color:#f5f5f5;font-size:15px;font-weight:bold;">' . t('email.receipt.total_paid') . '</td>'
         . '<td style="padding:12px 8px;border-top:2px solid #ff6a00;color:#ff6a00;font-size:18px;font-weight:bold;text-align:right;white-space:nowrap;">' . zm_money((float) ($order['total'] ?? 0)) . '</td></tr>'
         . '</table>'
         . '</td></tr>'
@@ -544,19 +561,19 @@ function zm_build_receipt_html(array $order, array $items, string $logoSrc = '',
         // Livraison
         . '<tr><td style="padding:14px 28px 0 28px;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #26262b;border-radius:10px;">'
-        . '<tr><td style="padding:10px 8px;background:#111114;color:#9a9aa3;font-size:11px;letter-spacing:2px;">LIVRAISON</td></tr>'
-        . '<tr><td style="padding:10px 8px;color:#c9c9d1;font-size:13px;line-height:1.6;">' . $address . '<br>Paiement r&eacute;gl&eacute; en ligne.</td></tr></table>'
+        . '<tr><td style="padding:10px 8px;background:#111114;color:#9a9aa3;font-size:11px;letter-spacing:2px;">' . t('email.receipt.delivery') . '</td></tr>'
+        . '<tr><td style="padding:10px 8px;color:#c9c9d1;font-size:13px;line-height:1.6;">' . $address . '<br>' . t('email.receipt.payment_online') . '</td></tr></table>'
         . '</td></tr>'
 
         // CTA suivi (l'espace client affiche la timeline de la commande)
         . '<tr><td style="padding:24px 28px 6px 28px;text-align:center;">'
-        . '<a href="' . zm_site_url('account/dashboard.php') . '" style="display:inline-block;background:#ff6a00;color:#0e0e10;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 28px;border-radius:999px;letter-spacing:1px;">SUIVRE MA COMMANDE</a>'
-        . '<p style="margin:14px 0 0 0;color:#9a9aa3;font-size:12px;line-height:1.6;">Conserve cet email comme preuve d\'achat. Une question ? &Eacute;cris-nous depuis la page Contact du site.</p>'
+        . '<a href="' . zm_site_url('account/dashboard.php') . '" style="display:inline-block;background:#ff6a00;color:#0e0e10;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 28px;border-radius:999px;letter-spacing:1px;">' . t('email.receipt.track_button') . '</a>'
+        . '<p style="margin:14px 0 0 0;color:#9a9aa3;font-size:12px;line-height:1.6;">' . t('email.receipt.keep_email') . '</p>'
         . '</td></tr>'
 
         // Footer
         . '<tr><td style="padding:18px 28px 24px 28px;text-align:center;border-top:1px solid #26262b;">'
-        . '<div style="color:#6f6f78;font-size:11px;letter-spacing:2px;">&copy; ' . date('Y') . ' ZEROH MOVA &mdash; Email automatique, ne pas r&eacute;pondre.</div>'
+        . '<div style="color:#6f6f78;font-size:11px;letter-spacing:2px;">' . sprintf(t('email.receipt.footer'), date('Y')) . '</div>'
         . '</td></tr>'
 
         . '</table></td></tr></table></body></html>';
@@ -593,8 +610,13 @@ function zm_send_order_receipt(int $orderId): bool
         $itemsStmt->execute(['id' => $orderId]);
         $items = $itemsStmt->fetchAll();
 
+        // --- Langue du client : forcer la traduction pour cet email ---
+        $orderLang = $order['lang'] ?? 'fr';
+        $langSaved = $_SESSION['lang'] ?? 'fr';
+        $_SESSION['lang'] = $orderLang;
+
         $to      = $order['email'];
-        $subject = 'ZEROH MOVA — Reçu de ta commande ' . $order['order_number'];
+        $subject = sprintf(t('email.receipt.subject'), $order['order_number']);
 
         // Logo de marque embarqué dans le message (CID) : visible même si le
         // site est hors ligne. Si le fichier est absent/illisible → pas de logo.
@@ -633,8 +655,11 @@ function zm_send_order_receipt(int $orderId): bool
             ];
         }
 
-        $html = zm_build_receipt_html($order, $items, $logoSrc, $brandImage);
+        $html = zm_build_receipt_html($order, $items, $logoSrc, $brandImage, $orderLang);
         $sent = zm_send_mail_html($to, $subject, $html, $inlineImages);
+
+        // Restaurer la langue de la session.
+        $_SESSION['lang'] = $langSaved;
 
         if ($sent && $hasColumn) {
             $pdo->prepare('UPDATE orders SET receipt_sent_at = NOW() WHERE id = :id')->execute(['id' => $orderId]);

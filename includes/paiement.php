@@ -287,9 +287,14 @@ function zm_notify_customer_new_order(int $orderId): bool
         $itemsStmt->execute(['id' => $orderId]);
         $items = $itemsStmt->fetchAll();
 
+        // --- Langue du client : forcer la traduction pour cet email ---
+        $orderLang = $order['lang'] ?? 'fr';
+        $langSaved = $_SESSION['lang'] ?? 'fr';
+        $_SESSION['lang'] = $orderLang;
+
         $shop = get_setting('shop_name', SITE_NOM);
         $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-        $subject = $shop . ' — Commande ' . $order['order_number'] . ' bien reçue';
+        $subject = sprintf(t('email.new_order.subject'), $order['order_number']);
 
         $rows = '';
         foreach ($items as $item) {
@@ -311,25 +316,24 @@ function zm_notify_customer_new_order(int $orderId): bool
             : ('suivi.php?order=' . urlencode((string) $order['order_number']));
 
         $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;">'
-            . '<p>Bonjour ' . $h($order['full_name']) . ',</p>'
-            . '<p>Merci ! Ta commande <strong>' . $h($order['order_number']) . '</strong>'
-            . ' (' . $h(format_prix((float) $order['total'])) . ') est bien enregistrée.</p>'
-            . '<p>Prochaine étape : finalise le règlement avec nous sur la messagerie Instagram'
-            . ' (voir la page de confirmation du site). Cet email est ta preuve de commande.</p>'
+            . '<p>' . sprintf(t('email.new_order.hello'), $h($order['full_name'])) . '</p>'
+            . '<p>' . sprintf(t('email.new_order.thank_you'), $h($order['order_number']), $h(format_prix((float) $order['total']))) . '</p>'
+            . '<p>' . t('email.new_order.next_step') . '</p>'
             . '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;margin:12px 0;">'
             . '<thead><tr style="background:#f5f5f5;">'
-            . '<th align="left" style="padding:8px 10px;">Article</th>'
-            . '<th align="left" style="padding:8px 10px;">Taille</th>'
-            . '<th align="left" style="padding:8px 10px;">Couleur motif</th>'
-            . '<th align="center" style="padding:8px 10px;">Qté</th>'
-            . '<th align="right" style="padding:8px 10px;">Sous-total</th>'
+            . '<th align="left" style="padding:8px 10px;">' . t('commande.recap.table_article') . '</th>'
+            . '<th align="left" style="padding:8px 10px;">' . t('commande.recap.table_taille') . '</th>'
+            . '<th align="left" style="padding:8px 10px;">' . t('commande.recap.table_couleur') . '</th>'
+            . '<th align="center" style="padding:8px 10px;">' . t('commande.recap.table_qte') . '</th>'
+            . '<th align="right" style="padding:8px 10px;">' . t('commande.recap.table_sous_total') . '</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table>'
-            . '<p style="font-size:16px;"><strong>Montant total : '
-            . $h(format_prix((float) $order['total'])) . '</strong>'
-            . ' — Mode choisi : ' . $h(zm_payment_method_label($order['payment_method'] ?? null)) . '</p>'
-            . '<p><a href="' . $h($suiviUrl) . '">Suivre ma commande</a></p>'
-            . '<p style="color:#666;font-size:12px;">Email automatique, ne pas répondre directement — utilise la page Contact du site.</p>'
+            . '<p style="font-size:16px;"><strong>' . sprintf(t('email.new_order.total'), $h(format_prix((float) $order['total'])), $h(zm_payment_method_label($order['payment_method'] ?? null))) . '</strong></p>'
+            . '<p><a href="' . $h($suiviUrl) . '">' . t('commande.validee.btn_suivre') . '</a></p>'
+            . '<p style="color:#666;font-size:12px;">' . t('email.new_order.footer') . '</p>'
             . '</div>';
+
+        // Restaurer la langue de la session.
+        $_SESSION['lang'] = $langSaved;
 
         return zm_send_mail_html($to, $subject, $html);
     } catch (Throwable $e) {
@@ -371,15 +375,20 @@ function zm_notify_customer_order_paid(int $orderId): bool
         $itemsStmt->execute(['id' => $orderId]);
         $items = $itemsStmt->fetchAll();
 
+        // --- Langue du client : forcer la traduction pour cet email ---
+        $orderLang = $order['lang'] ?? 'fr';
+        $langSaved = $_SESSION['lang'] ?? 'fr';
+        $_SESSION['lang'] = $orderLang;
+
         $shop = get_setting('shop_name', SITE_NOM);
         $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-        $subject = $shop . ' — Paiement confirmé : commande ' . $order['order_number'];
+        $subject = sprintf(t('email.paid.subject'), $order['order_number']);
 
         $rows = '';
         foreach ($items as $item) {
             $noms = zm_format_personnalisation_noms($item);
             $nomsHtml = $noms !== ''
-                ? '<br><span style="color:#666;font-size:12px;"><strong>Noms :</strong> ' . $noms . '</span>'
+                ? '<br><span style="color:#666;font-size:12px;"><strong>' . t('timeline.noms_personnalisation') . '</strong> : ' . $noms . '</span>'
                 : '';
             $rows .= '<tr>'
                 . '<td style="padding:6px 10px;border-bottom:1px solid #eee;">' . $h($item['product_name']) . '</td>'
@@ -396,26 +405,28 @@ function zm_notify_customer_order_paid(int $orderId): bool
 
         $pickup = zm_order_is_pickup($order);
         $livraisonHtml = $pickup
-            ? '<p><strong>Retrait :</strong> en main propre — le lieu et l’horaire vous sont communiqués sur la messagerie Instagram.</p>'
-            : '<p><strong>Adresse de livraison :</strong> ' . $h(trim($order['address'] . (!empty($order['district']) ? ', ' . $order['district'] : '') . ', ' . $order['postal_code'] . ' ' . $order['city'] . ', ' . $order['country'])) . '</p>';
+            ? t('email.paid.pickup')
+            : sprintf(t('email.paid.delivery'), $h(trim($order['address'] . (!empty($order['district']) ? ', ' . $order['district'] : '') . ', ' . $order['postal_code'] . ' ' . $order['city'] . ', ' . $order['country'])));
 
         $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;">'
-            . '<p>Bonjour ' . $h($order['full_name']) . ',</p>'
-            . '<p>Bonne nouvelle : votre paiement pour la commande <strong>' . $h($order['order_number']) . '</strong> a été confirmé. Votre commande est maintenant prise en charge.</p>'
+            . '<p>' . sprintf(t('email.paid.hello'), $h($order['full_name'])) . '</p>'
+            . '<p>' . sprintf(t('email.paid.confirmed'), $h($order['order_number'])) . '</p>'
             . $livraisonHtml
             . '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;margin:12px 0;">'
             . '<thead><tr style="background:#f5f5f5;">'
-            . '<th align="left" style="padding:8px 10px;">Article</th>'
-            . '<th align="left" style="padding:8px 10px;">Taille</th>'
-            . '<th align="left" style="padding:8px 10px;">Couleur motif</th>'
-            . '<th align="center" style="padding:8px 10px;">Qté</th>'
-            . '<th align="right" style="padding:8px 10px;">Sous-total</th>'
+            . '<th align="left" style="padding:8px 10px;">' . t('commande.recap.table_article') . '</th>'
+            . '<th align="left" style="padding:8px 10px;">' . t('commande.recap.table_taille') . '</th>'
+            . '<th align="left" style="padding:8px 10px;">' . t('commande.recap.table_couleur') . '</th>'
+            . '<th align="center" style="padding:8px 10px;">' . t('commande.recap.table_qte') . '</th>'
+            . '<th align="right" style="padding:8px 10px;">' . t('commande.recap.table_sous_total') . '</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table>'
-            . '<p style="font-size:16px;"><strong>Montant total : ' . $h(format_prix((float) $order['total'])) . '</strong>'
-            . ' — Mode de paiement : ' . $h(zm_payment_method_label($order['payment_method'] ?? null)) . '</p>'
-            . '<p><a href="' . $h($suiviUrl) . '">Suivre ma commande</a></p>'
-            . '<p style="color:#666;font-size:12px;">Email automatique, ne pas répondre directement — utilisez la page Contact du site.</p>'
+            . '<p style="font-size:16px;"><strong>' . sprintf(t('email.paid.total'), $h(format_prix((float) $order['total'])), $h(zm_payment_method_label($order['payment_method'] ?? null))) . '</strong></p>'
+            . '<p><a href="' . $h($suiviUrl) . '">' . t('commande.validee.btn_suivre') . '</a></p>'
+            . '<p style="color:#666;font-size:12px;">' . t('email.new_order.footer') . '</p>'
             . '</div>';
+
+        // Restaurer la langue de la session.
+        $_SESSION['lang'] = $langSaved;
 
         return zm_send_mail_html($to, $subject, $html);
     } catch (Throwable $e) {

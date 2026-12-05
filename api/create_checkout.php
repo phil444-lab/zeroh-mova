@@ -164,6 +164,23 @@ try {
         }
     }
 
+    // Langue du client au moment de la commande : sert à envoyer les emails
+    // clients (reçu, confirmation commande, confirmation paiement) dans la
+    // bonne langue. L'email admin reste en français.
+    $lang = zm_langue();
+
+    $optionalColumns = [];
+    foreach (['payment_method' => 'payment_method', 'pickup' => 'pickup', 'lang' => 'lang'] as $colonne => $param) {
+        $presente = (bool) $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'orders'
+                AND column_name = '$colonne'"
+        )->fetchColumn();
+        if ($presente) {
+            $optionalColumns[$colonne] = $param;
+        }
+    }
+
     $cols = 'order_number, customer_id, email, full_name, phone, address, district, city, postal_code, country, coupon_code, subtotal, shipping_fee, shipping_carrier, shipping_service, shipping_rate_id, shipping_currency, discount_amount, total, status, payment_status';
     $ph   = ':order_number, :customer_id, :email, :full_name, :phone, :address, :district, :city, :postal_code, :country, :coupon_code, :subtotal, :shipping_fee, :shipping_carrier, :shipping_service, :shipping_rate_id, :shipping_currency, :discount_amount, :total, "pending_payment", "pending"';
     foreach ($optionalColumns as $param) {
@@ -197,6 +214,9 @@ try {
     }
     if (isset($optionalColumns['pickup'])) {
         $params['pickup'] = $pickup ? 1 : 0;
+    }
+    if (isset($optionalColumns['lang'])) {
+        $params['lang'] = $lang;
     }
 
     $stmt = $pdo->prepare("INSERT INTO orders ($cols) VALUES ($ph)");
