@@ -431,6 +431,7 @@ return [
     'commande.recap.livraison_aucune' => 'Aucune — retrait en main propre',
     'commande.recap.label_adresse' => 'Adresse de livraison',
     'commande.recap.label_numero' => 'Numéro de commande',
+    'commande.recap.label_commande' => 'Commande',
     'commande.recap.label_paiement' => 'Mode de paiement',
     'commande.recap.label_montant' => 'Montant de la commande',
     'commande.recap.label_articles' => 'Articles',
@@ -546,6 +547,15 @@ return [
     'payment.toast_session_impossible' => 'Impossible de créer la session',
 
     // -------------------------------------------------------------------------
+    // Modes de paiement (libellés affichés au client)
+    // -------------------------------------------------------------------------
+    'paiement.non_precise' => 'Non précisé',
+    'paiement.methode.wero' => 'Wero',
+    'paiement.methode.mobile_money' => 'Mobile Money',
+    'paiement.methode.paypal' => 'PayPal',
+    'paiement.methode.virement' => 'Virement bancaire',
+
+    // -------------------------------------------------------------------------
     // Emails clients (bilingues FR / EN)
     // -------------------------------------------------------------------------
     // Confirmation de commande (parcours Instagram — nouvel article validé)
@@ -571,6 +581,7 @@ return [
     'email.receipt.receipt_title' => 'REÇU DE COMMANDE',
     'email.receipt.hello' => 'Bonjour %s,',
     'email.receipt.intro' => 'Nous avons bien reçu ton paiement. Ta commande <strong>%s</strong>, passée le %s, est confirmée. Voici son récapitulatif.',
+    'commande.recap.degrade_spec' => ' — dégradé linearGradient (userSpaceOnUse)',
     'email.receipt.articles' => 'ARTICLES',
     'email.receipt.delivery' => 'LIVRAISON',
     'email.receipt.payment_online' => 'Paiement réglé en ligne.',

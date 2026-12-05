@@ -431,6 +431,7 @@ return [
     'commande.recap.livraison_aucune' => 'None — in-store pickup',
     'commande.recap.label_adresse' => 'Delivery address',
     'commande.recap.label_numero' => 'Order number',
+    'commande.recap.label_commande' => 'Order',
     'commande.recap.label_paiement' => 'Payment method',
     'commande.recap.label_montant' => 'Order amount',
     'commande.recap.label_articles' => 'Items',
@@ -445,7 +446,7 @@ return [
     'commande.recap.resume_livraison' => 'Delivery',
     'commande.recap.resume_offerte' => 'Free',
     'commande.recap.resume_total' => 'Total',
-    'commande.recap.remboursement_titre' => 'No refunds after delivery :',
+    'commande.recap.remboursement_titre' => 'No refunds after delivery:',
     'commande.recap.remboursement_texte' => 'No item will be refunded after delivery of your order. Please check your order carefully before validating.',
     'commande.recap.btn_valider' => 'Validate my order',
     'commande.recap.btn_modifier' => 'Modify my order',
@@ -546,6 +547,15 @@ return [
     'payment.toast_session_impossible' => 'Unable to create session',
 
     // -------------------------------------------------------------------------
+    // Payment methods (labels shown to the customer)
+    // -------------------------------------------------------------------------
+    'paiement.non_precise' => 'Not specified',
+    'paiement.methode.wero' => 'Wero',
+    'paiement.methode.mobile_money' => 'Mobile Money',
+    'paiement.methode.paypal' => 'PayPal',
+    'paiement.methode.virement' => 'Bank transfer',
+
+    // -------------------------------------------------------------------------
     // Customer emails (bilingual FR / EN)
     // -------------------------------------------------------------------------
     // Order confirmation (Instagram flow — new item validated)
@@ -571,6 +581,7 @@ return [
     'email.receipt.receipt_title' => 'ORDER RECEIPT',
     'email.receipt.hello' => 'Hello %s,',
     'email.receipt.intro' => 'We have received your payment. Your order <strong>%s</strong>, placed on %s, is confirmed. Here is its summary.',
+    'commande.recap.degrade_spec' => ' — gradient linearGradient (userSpaceOnUse)',
     'email.receipt.articles' => 'ITEMS',
     'email.receipt.delivery' => 'DELIVERY',
     'email.receipt.payment_online' => 'Payment settled online.',

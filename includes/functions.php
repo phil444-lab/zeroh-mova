@@ -1401,7 +1401,7 @@ function zm_format_couleur_motif_recap(array $item): string
             $couleurs .= ' (' . (int) $angle . '°)';
         }
         // Spécification design du dégradé (reprise dans le fichier de production du motif).
-        $couleurs .= ' — dégradé linearGradient (userSpaceOnUse)';
+        $couleurs .= t('commande.recap.degrade_spec');
         return $couleurs;
     }
 
