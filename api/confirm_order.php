@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 if (!csrf_verify($_POST['csrf_token'] ?? null)) {
-    $_SESSION['recap_error'] = 'Session expirée, recommence ta commande.';
+    $_SESSION['recap_error'] = t('commande.recap.err_session');
     redirect(BASE_URL . '/panier.php');
 }
 
@@ -144,7 +144,7 @@ try {
 } catch (Throwable $e) {
     $pdo->rollBack();
     error_log('[ZEROH MOVA][CONFIRMATION] Echec : ' . $e->getMessage());
-    $_SESSION['recap_error'] = $e->getMessage();
+    $_SESSION['recap_error'] = t('commande.recap.err_echec');
     redirect(BASE_URL . '/commande-recap.php?order=' . urlencode($orderNumber));
 }
 

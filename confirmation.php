@@ -17,7 +17,7 @@ $error = null;
 $fedapayRetour = null;
 
 if (!$order) {
-    $error = "Commande introuvable.";
+    $error = t('confirmation.erreur_introuvable');
 } elseif ($order['payment_status'] === 'paid') {
     // Déjà confirmé côté serveur (ex. : webhook FedaPay/Stripe arrivé avant le
     // retour navigateur) : page de succès directement.
@@ -43,7 +43,7 @@ if (!$order) {
 
     if ($fedapayId !== (string) $order['fedapay_transaction_id']) {
         $fedapayRetour = 'mismatch';
-        $error = "Le paiement ne correspond pas à cette commande.";
+        $error = t('confirmation.erreur_paiement_mismatch');
     } else {
         $transaction = fedapay_retrieve_transaction($fedapayId);
 
@@ -98,13 +98,14 @@ if (!$order) {
             $order['status'] = 'paid';
             $order['payment_status'] = 'paid';
         } else {
-            $error = "Le paiement n'a pas encore été confirmé par Stripe.";
+            $error = t('confirmation.erreur_stripe_attente');
         }
     } catch (StripeException $e) {
-        $error = "Vérification du paiement impossible : " . $e->getMessage();
+        error_log('[CONFIRMATION][STRIPE] ' . $e->getMessage());
+        $error = t('confirmation.erreur_verif_impossible');
     }
 } else {
-    $error = "Impossible de vérifier ce paiement.";
+    $error = t('confirmation.erreur_verif_generique');
 }
 
 // Paiement confirmé (via cette page ou déjà marqué par le webhook) :

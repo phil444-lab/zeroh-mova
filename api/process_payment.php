@@ -5,7 +5,7 @@ require_once __DIR__ . '/../includes/stripe.php';
 header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    echo json_encode(['ok' => false, 'error' => 'Méthode non autorisée']);
+    echo json_encode(['ok' => false, 'error' => t('payment.erreur_methode')]);
     exit;
 }
 
@@ -13,7 +13,7 @@ $payment_method = $_POST['payment_method'] ?? '';
 $orderNumber = trim($_POST['order'] ?? '');
 
 if (!$orderNumber) {
-    echo json_encode(['ok' => false, 'error' => 'Commande manquante']);
+    echo json_encode(['ok' => false, 'error' => t('payment.erreur_commande_manquante')]);
     exit;
 }
 
@@ -23,7 +23,7 @@ $stmt->execute(['n' => $orderNumber]);
 $order = $stmt->fetch();
 
 if (!$order) {
-    echo json_encode(['ok' => false, 'error' => 'Commande introuvable']);
+    echo json_encode(['ok' => false, 'error' => t('payment.erreur_commande_introuvable')]);
     exit;
 }
 
@@ -33,11 +33,11 @@ try {
     } elseif ($payment_method === 'fedapay') {
         handle_fedapay_payment($orderNumber, $order);
     } else {
-        echo json_encode(['ok' => false, 'error' => 'Méthode de paiement invalide']);
+        echo json_encode(['ok' => false, 'error' => t('payment.erreur_methode_invalide')]);
     }
 } catch (Throwable $e) {
     error_log('[PAYMENT ERROR] ' . $e->getMessage());
-    echo json_encode(['ok' => false, 'error' => 'Erreur lors du paiement']);
+    echo json_encode(['ok' => false, 'error' => t('payment.erreur_generique')]);
 }
 
 function handle_stripe_payment($orderNumber, $order)
@@ -89,7 +89,7 @@ function handle_stripe_payment($orderNumber, $order)
         if (!isset($session['id'])) {
             echo json_encode([
                 'ok' => false,
-                'error' => 'Session Stripe invalide (pas d\'ID)',
+                'error' => t('payment.erreur_session_stripe'),
                 'debug' => $session
             ]);
             exit;
@@ -104,7 +104,8 @@ function handle_stripe_payment($orderNumber, $order)
             'session_url' => $session['url']
         ]);
     } catch (Throwable $e) {
-        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        error_log('[PAYMENT ERROR][STRIPE] ' . $e->getMessage());
+        echo json_encode(['ok' => false, 'error' => t('payment.erreur_generique')]);
     }
 }
 
@@ -113,12 +114,12 @@ function handle_fedapay_payment($orderNumber, $order)
     $phone = trim($_POST['phone'] ?? '');
 
     if (!$phone) {
-        echo json_encode(['ok' => false, 'error' => 'Numéro de téléphone requis']);
+        echo json_encode(['ok' => false, 'error' => t('payment.erreur_telephone_requis')]);
         exit;
     }
 
     if (!defined('FEDAPAY_SECRET_KEY')) {
-        echo json_encode(['ok' => false, 'error' => 'FedaPay non configuré']);
+        echo json_encode(['ok' => false, 'error' => t('payment.erreur_fedapay_config')]);
         exit;
     }
 
@@ -137,7 +138,7 @@ function handle_fedapay_payment($orderNumber, $order)
         $digits = '01' . $digits;
     }
     if (strlen($digits) !== 10) {
-        echo json_encode(['ok' => false, 'error' => 'Numéro invalide. Format attendu : 0166000001 (ou +229 0166000001).']);
+        echo json_encode(['ok' => false, 'error' => t('payment.erreur_numero_invalide')]);
         exit;
     }
 
@@ -265,11 +266,12 @@ function handle_fedapay_payment($orderNumber, $order)
         } else {
             echo json_encode([
                 'ok' => false,
-                'error' => 'Réponse FedaPay invalide',
+                'error' => t('payment.erreur_reponse_fedapay'),
                 'debug' => $data
             ]);
         }
     } catch (Throwable $e) {
-        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        error_log('[PAYMENT ERROR][FEDAPAY] ' . $e->getMessage());
+        echo json_encode(['ok' => false, 'error' => t('payment.erreur_generique')]);
     }
 }

@@ -666,7 +666,7 @@ function zm_load_order_for_tracking(string $orderNumber, string $email, ?string 
     $email = trim($email);
 
     if ($orderNumber === '') {
-        $error = 'Aucun numéro de commande fourni.';
+        $error = t('account.erreur_numero_absent');
         return null;
     }
 
@@ -675,7 +675,7 @@ function zm_load_order_for_tracking(string $orderNumber, string $email, ?string 
     $order = $stmt->fetch();
 
     if (!$order) {
-        $error = "Aucune commande trouvée avec ce numéro et cet email.";
+        $error = t('account.erreur_introuvable');
         return null;
     }
 

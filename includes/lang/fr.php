@@ -209,6 +209,10 @@ return [
     'panier.toast_erreur' => 'Erreur.',
     'panier.toast_reseau' => 'Erreur réseau.',
     'panier.toast_commande_introuvable' => 'Commande introuvable.',
+    'panier.err_session' => 'Session expirée. Recharge la page.',
+    'panier.err_requete' => 'Requête invalide.',
+    'panier.err_produit' => 'Produit introuvable.',
+    'panier.err_stock' => 'Stock insuffisant pour cette taille. La quantité demandée n\'est pas disponible.',
 
     // -------------------------------------------------------------------------
     // Coupons
@@ -452,6 +456,8 @@ return [
     'commande.recap.btn_valider' => 'Valider ma commande',
     'commande.recap.btn_modifier' => 'Modifier ma commande',
     'commande.recap.btn_payer' => 'Payer en ligne maintenant',
+    'commande.recap.err_session' => 'Session expirée, recommence ta commande.',
+    'commande.recap.err_echec' => 'Une erreur est survenue lors de la validation de la commande. Réessaie dans un instant.',
     'commande.recap.info_validation' => 'En validant, ta commande est enregistrée et envoyée à la boutique. Le règlement se finalise ensuite avec nous sur la messagerie Instagram du site.',
     'commande.validee.titre' => 'Commande envoyée',
     'commande.validee.merci' => 'Merci %s !',
@@ -566,12 +572,33 @@ return [
     'account.erreur_introuvable' => 'Aucune commande trouvée avec ce numéro et cet email.',
     'account.erreur_requete' => 'Requête invalide.',
     'account.erreur_numero_manquant' => 'Numéro de commande manquant.',
+    'account.erreur_numero_absent' => 'Aucun numéro de commande fourni.',
 
     // -------------------------------------------------------------------------
     // Paiement (toasts)
     // -------------------------------------------------------------------------
     'payment.toast_erreur_paiement' => 'Erreur de paiement',
     'payment.toast_session_impossible' => 'Impossible de créer la session',
+    'payment.toast_prefix_erreur' => 'Erreur :',
+    'payment.erreur_methode' => 'Méthode non autorisée',
+    'payment.erreur_commande_manquante' => 'Commande manquante',
+    'payment.erreur_commande_introuvable' => 'Commande introuvable',
+    'payment.erreur_methode_invalide' => 'Méthode de paiement invalide',
+    'payment.erreur_generique' => 'Erreur lors du paiement',
+    'payment.erreur_telephone_requis' => 'Numéro de téléphone requis',
+    'payment.erreur_fedapay_config' => 'FedaPay non configuré',
+    'payment.erreur_numero_invalide' => 'Numéro invalide. Format attendu : 0166000001 (ou +229 0166000001).',
+    'payment.erreur_session_stripe' => 'Session Stripe invalide (pas d\'ID)',
+    'payment.erreur_reponse_fedapay' => 'Réponse FedaPay invalide',
+
+    // -------------------------------------------------------------------------
+    // Confirmation de commande (messages en toast)
+    // -------------------------------------------------------------------------
+    'confirmation.erreur_introuvable' => 'Commande introuvable.',
+    'confirmation.erreur_paiement_mismatch' => 'Le paiement ne correspond pas à cette commande.',
+    'confirmation.erreur_stripe_attente' => 'Le paiement n\'a pas encore été confirmé par Stripe.',
+    'confirmation.erreur_verif_impossible' => 'Vérification du paiement impossible. Réessaie dans un instant ou contacte-nous.',
+    'confirmation.erreur_verif_generique' => 'Impossible de vérifier ce paiement.',
 
     // -------------------------------------------------------------------------
     // Modes de paiement (libellés affichés au client)

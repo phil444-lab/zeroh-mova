@@ -6,7 +6,7 @@ header('Content-Type: application/json');
 // donc pas de jeton implicite. Sans cette vérification, un site tiers pourrait
 // POSTer ici depuis le navigateur d'un visiteur et lui remplir son panier.
 if (!csrf_verify($_POST['csrf_token'] ?? null)) {
-    echo json_encode(['ok' => false, 'error' => 'Session expirée. Recharge la page.']);
+    echo json_encode(['ok' => false, 'error' => t('panier.err_session')]);
     exit;
 }
 
@@ -18,13 +18,13 @@ if ($qty > 20) { $qty = 20; }
 $validSizes = ['XS', 'S', 'M', 'L', 'XL', '2XL', 'TU'];
 
 if (!$productId || !in_array($size, $validSizes, true)) {
-    echo json_encode(['ok' => false, 'error' => 'Requête invalide.']);
+    echo json_encode(['ok' => false, 'error' => t('panier.err_requete')]);
     exit;
 }
 
 $product = get_product_by_id($productId);
 if (!$product || !$product['active']) {
-    echo json_encode(['ok' => false, 'error' => 'Produit introuvable.']);
+    echo json_encode(['ok' => false, 'error' => t('panier.err_produit')]);
     exit;
 }
 
@@ -51,7 +51,7 @@ $ajoute = cart_add($productId, $size, $qty, $colorMode, $colorValue, $colorAngle
 if (!$ajoute) {
     echo json_encode([
         'ok' => false,
-        'error' => 'Stock insuffisant pour cette taille. La quantité demandée n\'est pas disponible.'
+        'error' => t('panier.err_stock')
     ]);
     exit;
 }

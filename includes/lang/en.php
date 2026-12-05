@@ -51,7 +51,7 @@ return [
     'index.manifeste_titre' => '◆ The manifesto',
     'index.manifeste_citation' => '"There is no world, no galaxy,<br>where you are destined to fail."',
     'index.manifeste_paragraphe1' => 'ZEROH MOVA was not born in an office. It was born from a simple conviction: nothing is impossible for those who believe. The brand name says it all — zero excuse, zero doubt, just movement forward.',
-    'index.manifeste_paragraphe2' => '"U gotta be dump to not believe that" — you have to be dumb not to believe it. If you don\'t believe in yourself, no one else will do it for you. It\'s not a slogan, it\'s a rule of life: never doubt yourself, always move forward.',
+    'index.manifeste_paragraphe2' => '"U gotta be dump to not believe that" — you have to be dump not to believe it. If you don\'t believe in yourself, no one else will do it for you. It\'s not a slogan, it\'s a rule of life: never doubt yourself, always move forward.',
     'index.manifeste_paragraphe3' => 'Every ZEROH MOVA piece carries this mindset before it carries a style. The beauty of the garment comes second — what matters first is what it represents. A universal mindset, designed for Paris as much as for London, New York, Cotonou or Beijing. One rule, for everyone: never doubt yourself.',
     'index.pillars_titre1' => 'Universal<br>movement',
     'index.pillars_texte1' => 'Paris, London, New York, Cotonou, Beijing — one single mindset, designed for everyone.',
@@ -209,6 +209,10 @@ return [
     'panier.toast_erreur' => 'Error.',
     'panier.toast_reseau' => 'Network error.',
     'panier.toast_commande_introuvable' => 'Order not found.',
+    'panier.err_session' => 'Session expired. Please reload the page.',
+    'panier.err_requete' => 'Invalid request.',
+    'panier.err_produit' => 'Product not found.',
+    'panier.err_stock' => 'Insufficient stock for this size. The requested quantity is not available.',
 
     // -------------------------------------------------------------------------
     // Coupons
@@ -452,6 +456,8 @@ return [
     'commande.recap.btn_valider' => 'Validate my order',
     'commande.recap.btn_modifier' => 'Modify my order',
     'commande.recap.btn_payer' => 'Pay online now',
+    'commande.recap.err_session' => 'Session expired, please start your order again.',
+    'commande.recap.err_echec' => 'An error occurred while validating your order. Please try again in a moment.',
     'commande.recap.info_validation' => 'By validating, your order is recorded and sent to the store. Payment is then finalized with us on the site Instagram messaging.',
     'commande.validee.titre' => 'Order sent',
     'commande.validee.merci' => 'Thank you %s !',
@@ -566,12 +572,33 @@ return [
     'account.erreur_introuvable' => 'No order found with this number and email.',
     'account.erreur_requete' => 'Invalid request.',
     'account.erreur_numero_manquant' => 'Order number missing.',
+    'account.erreur_numero_absent' => 'No order number provided.',
 
     // -------------------------------------------------------------------------
     // Payment (toasts)
     // -------------------------------------------------------------------------
     'payment.toast_erreur_paiement' => 'Payment error',
     'payment.toast_session_impossible' => 'Unable to create session',
+    'payment.toast_prefix_erreur' => 'Error:',
+    'payment.erreur_methode' => 'Method not allowed',
+    'payment.erreur_commande_manquante' => 'Missing order',
+    'payment.erreur_commande_introuvable' => 'Order not found',
+    'payment.erreur_methode_invalide' => 'Invalid payment method',
+    'payment.erreur_generique' => 'Payment error',
+    'payment.erreur_telephone_requis' => 'Phone number required',
+    'payment.erreur_fedapay_config' => 'FedaPay is not configured',
+    'payment.erreur_numero_invalide' => 'Invalid number. Expected format: 0166000001 (or +229 0166000001).',
+    'payment.erreur_session_stripe' => 'Invalid Stripe session (no ID)',
+    'payment.erreur_reponse_fedapay' => 'Invalid FedaPay response',
+
+    // -------------------------------------------------------------------------
+    // Order confirmation (toast messages)
+    // -------------------------------------------------------------------------
+    'confirmation.erreur_introuvable' => 'Order not found.',
+    'confirmation.erreur_paiement_mismatch' => 'The payment does not match this order.',
+    'confirmation.erreur_stripe_attente' => 'The payment has not been confirmed by Stripe yet.',
+    'confirmation.erreur_verif_impossible' => 'Unable to verify the payment. Please try again in a moment or contact us.',
+    'confirmation.erreur_verif_generique' => 'Unable to verify this payment.',
 
     // -------------------------------------------------------------------------
     // Payment methods (labels shown to the customer)
