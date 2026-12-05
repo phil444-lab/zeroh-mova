@@ -151,8 +151,8 @@ require __DIR__ . '/includes/site-header.php';
   <?php if ($hasLateDecemberSleeve): ?>
     <div class="d-flex justify-content-between align-items-center mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
       <i class="bi bi-info-circle me-2"></i>
-      <span class="small fw-semibold">Disponible à partir du 20 décembre</span>
-      <span class="small">Certaines tailles de ce(s) article(s) (sleeves) seront disponibles à partir du 20 décembre.</span>
+      <span class="small fw-semibold"><?= e(t('panier.sleeve_disponible_titre')) ?></span>
+      <span class="small"><?= e(t('panier.sleeve_disponible_texte')) ?></span>
     </div>
   <?php endif; ?>
 

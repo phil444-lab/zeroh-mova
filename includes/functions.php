@@ -1182,20 +1182,20 @@ function validate_coupon(string $code): array
 {
     $code = strtoupper(trim($code));
     if ($code === '') {
-        return ['ok' => false, 'error' => 'Merci de saisir un code.'];
+        return ['ok' => false, 'error' => t('coupon.code_requis')];
     }
     $stmt = db()->prepare('SELECT * FROM coupons WHERE code = :code');
     $stmt->execute(['code' => $code]);
     $coupon = $stmt->fetch();
 
     if (!$coupon || !$coupon['active']) {
-        return ['ok' => false, 'error' => 'Code promo invalide.'];
+        return ['ok' => false, 'error' => t('coupon.code_invalide')];
     }
     if ($coupon['expires_at'] && strtotime($coupon['expires_at']) < strtotime('today')) {
-        return ['ok' => false, 'error' => 'Ce code promo a expiré.'];
+        return ['ok' => false, 'error' => t('coupon.code_expire')];
     }
     if ($coupon['usage_limit'] !== null && (int) $coupon['used_count'] >= (int) $coupon['usage_limit']) {
-        return ['ok' => false, 'error' => 'Ce code promo a atteint sa limite d\'utilisation.'];
+        return ['ok' => false, 'error' => t('coupon.limite_atteinte')];
     }
 
     return ['ok' => true, 'coupon' => $coupon];

@@ -160,6 +160,12 @@ return [
     'panier.passer_commande' => 'Passer commande',
 
     // -------------------------------------------------------------------------
+    // Disponibilité sleeves (fin décembre)
+    // -------------------------------------------------------------------------
+    'panier.sleeve_disponible_titre' => 'Disponible à partir du 20 décembre',
+    'panier.sleeve_disponible_texte' => 'Certaines tailles de ce(s) article(s) (sleeves) seront disponibles à partir du 20 décembre.',
+
+    // -------------------------------------------------------------------------
     // Panier — libellés de formulaire & messages
     // -------------------------------------------------------------------------
     'panier.coupon_placeholder' => 'Code promo',
@@ -191,6 +197,38 @@ return [
     'panier.livraison_retrait' => 'Retrait en main propre — 0,00 € (tu récupères ta commande au retrait)',
     'panier.kg_emballage' => ' kg avec emballage',
     'panier.prix_zero' => '0,00 €',
+
+    // -------------------------------------------------------------------------
+    // Toasts / messages flash (panier & commande)
+    // -------------------------------------------------------------------------
+    'panier.toast_choisir_taille' => 'Choisis une taille.',
+    'panier.toast_personnalisation_noms' => 'Attention : %s nom(s) saisi(s) pour %s article(s). Tu peux ajouter au panier quand même.',
+    'panier.toast_ajout_panier' => 'Ajouté au panier !',
+    'panier.toast_ajout_panier_multiple' => '%s articles ajoutés au panier !',
+    'panier.toast_erreur' => 'Erreur.',
+    'panier.toast_reseau' => 'Erreur réseau.',
+    'panier.toast_commande_introuvable' => 'Commande introuvable.',
+
+    // -------------------------------------------------------------------------
+    // Coupons
+    // -------------------------------------------------------------------------
+    'coupon.code_requis' => 'Merci de saisir un code.',
+    'coupon.code_invalide' => 'Code promo invalide.',
+    'coupon.code_expire' => 'Ce code promo a expiré.',
+    'coupon.limite_atteinte' => 'Ce code promo a atteint sa limite d\'utilisation.',
+
+    // -------------------------------------------------------------------------
+    // Checkout
+    // -------------------------------------------------------------------------
+    'checkout.paiement_requis' => 'Merci de choisir un mode de paiement pour ta commande.',
+    'checkout.adresse_introuvable' => 'Adresse enregistrée introuvable. Merci de renseigner une nouvelle adresse.',
+    'checkout.infos_incompletes' => 'Merci de compléter les informations nécessaires à votre commande.',
+    'checkout.pays_non_deserve_zone' => 'Aucun tarif automatique ne couvre ce colis pour cette destination. Contacte-nous pour un devis.',
+    'checkout.pays_non_deserve_pays' => 'Ce pays n’est pas encore desservi. Contacte-nous pour vérifier la livraison.',
+    'checkout.code_promo_invalide' => 'Code promo invalide.',
+    'checkout.code_promo_limite' => 'Ce code promo a atteint sa limite d\'utilisation.',
+    'checkout.stock_insuffisant' => 'Stock insuffisant pour « %s » (taille %s).',
+    'checkout.echec_creation' => 'Impossible de créer la commande. Réessaie.',
 
     // -------------------------------------------------------------------------
     // Placeholders génériques (formulaires)
@@ -500,5 +538,11 @@ return [
     'suivi.carte_ici' => 'La carte de suivi de ta commande s\'affichera ici.',
     'suivi.compte_avantage' => 'Avec un compte, tu retrouves toutes tes commandes en un clin d\'œil.',
     'suivi.lien_creer_compte' => 'Créer un compte',
+
+    // -------------------------------------------------------------------------
+    // Paiement (toasts)
+    // -------------------------------------------------------------------------
+    'payment.toast_erreur_paiement' => 'Erreur de paiement',
+    'payment.toast_session_impossible' => 'Impossible de créer la session',
 
 ];

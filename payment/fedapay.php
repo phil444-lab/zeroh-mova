@@ -126,7 +126,7 @@ document.getElementById('fedapay-form').addEventListener('submit', async (e) => 
   } else {
     // Erreur affichée en toast (showToast, main.js) plutôt qu'un bloc
     // d'alerte statique dans la page.
-    if (typeof showToast === 'function') showToast(result.error || 'Erreur de paiement', 'error');
+    if (typeof showToast === 'function') showToast(result.error || <?= json_encode(t('payment.toast_erreur_paiement')) ?>, 'error');
     submitBtn.disabled = false;
     spinner.style.display = 'none';
     buttonText.style.display = 'inline';

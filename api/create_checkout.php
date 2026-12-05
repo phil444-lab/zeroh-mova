@@ -26,7 +26,7 @@ if (empty($lines)) {
 // le navigateur n'a jamais le droit d'imposer un libellé arbitraire.
 $paymentMethod = trim($_POST['payment_method'] ?? '');
 if (!zm_payment_method_is_valid($paymentMethod)) {
-    $_SESSION['checkout_error'] = 'Merci de choisir un mode de paiement pour ta commande.';
+    $_SESSION['checkout_error'] = t('checkout.paiement_requis');
     unset($_SESSION['payment_method']);
     redirect(BASE_URL . '/panier.php');
 }
@@ -41,7 +41,7 @@ if ($customerId !== null && $addressChoice === 'saved') {
     $addressStmt->execute(['id' => (int) ($_POST['address_id'] ?? 0), 'customer_id' => $customerId]);
     $savedAddress = $addressStmt->fetch();
     if (!$savedAddress) {
-        $_SESSION['checkout_error'] = 'Adresse enregistrée introuvable. Merci de renseigner une nouvelle adresse.';
+        $_SESSION['checkout_error'] = t('checkout.adresse_introuvable');
         redirect(BASE_URL . '/panier.php');
     }
 
@@ -72,7 +72,7 @@ $pickup = !empty($_POST['pickup']);
 // lieu de retrait lui est communiqué sur la messagerie Instagram : il n'y a
 // donc aucune adresse d'entrepôt à rattacher à la commande.
 if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL) || !$phone || (!$pickup && (!$address || !$city || !$postalCode || !$country))) {
-    $_SESSION['checkout_error'] = 'Merci de compléter les informations nécessaires à votre commande.';
+    $_SESSION['checkout_error'] = t('checkout.infos_incompletes');
     redirect(BASE_URL . '/panier.php');
 }
 
@@ -92,8 +92,8 @@ $freeShipping = $pickup;
 if (!$shippingQuote && !$freeShipping) {
     $zone = shipping_zone_for_country($country);
     $_SESSION['checkout_error'] = $zone
-        ? 'Aucun tarif automatique ne couvre ce colis pour cette destination. Contacte-nous pour un devis.'
-        : 'Ce pays n’est pas encore desservi. Contacte-nous pour vérifier la livraison.';
+        ? t('checkout.pays_non_deserve_zone')
+        : t('checkout.pays_non_deserve_pays');
     redirect(BASE_URL . '/panier.php');
 }
 
@@ -110,11 +110,11 @@ if (!empty($couponCode)) {
     $couponCheck->execute(['code' => $couponCode]);
     $couponRow = $couponCheck->fetch();
     if (!$couponRow || !$couponRow['active']) {
-        $_SESSION['checkout_error'] = 'Code promo invalide.';
+        $_SESSION['checkout_error'] = t('checkout.code_promo_invalide');
         redirect(BASE_URL . '/panier.php');
     }
     if ($couponRow['usage_limit'] !== null && (int) $couponRow['used_count'] >= (int) $couponRow['usage_limit']) {
-        $_SESSION['checkout_error'] = 'Ce code promo a atteint sa limite d\'utilisation.';
+        $_SESSION['checkout_error'] = t('checkout.code_promo_limite');
         redirect(BASE_URL . '/panier.php');
     }
 }
@@ -129,7 +129,7 @@ foreach ($lines as $line) {
     }
     $stock = get_product_size_stock($line['product_id'], $line['size']);
     if ($stock === null || (int) $stock < (int) $line['qty']) {
-        $_SESSION['checkout_error'] = 'Stock insuffisant pour « ' . e($line['name']) . ' » (taille ' . e($line['size']) . ').';
+        $_SESSION['checkout_error'] = t('checkout.stock_insuffisant', [$line['name'], $line['size']]);
         redirect(BASE_URL . '/panier.php');
     }
 }
@@ -236,7 +236,7 @@ try {
     // Journaliser la raison EXACTE de l'échec (colonne manquante, contrainte...)
     // pour diagnostiquer vite, sans jamais exposer le détail technique au client.
     error_log('[ZEROH MOVA][COMMANDE] Echec création de commande : ' . $e->getMessage());
-    $_SESSION['checkout_error'] = 'Impossible de créer la commande. Réessaie.';
+    $_SESSION['checkout_error'] = t('checkout.echec_creation');
     redirect(BASE_URL . '/panier.php');
 }
 

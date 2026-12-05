@@ -91,7 +91,7 @@ fetch('<?= BASE_URL ?>/api/process_payment.php', {
   } else {
     // Toast au lieu d'un alert() natif ; redirection différée sinon le
     // toast disparaît instantanément à la navigation.
-    if (typeof showToast === 'function') showToast('Erreur : ' + (data.error || 'Impossible de créer la session'), 'error');
+    if (typeof showToast === 'function') showToast('Erreur : ' + (data.error || <?= json_encode(t('payment.toast_session_impossible')) ?>), 'error');
     setTimeout(function () {
       window.location.href = '<?= BASE_URL ?>/payment-method.php?order=<?= urlencode($orderNumber) ?>';
     }, 1800);

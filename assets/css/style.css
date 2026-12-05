@@ -230,6 +230,17 @@ a:active { opacity: 0.7; }
 .navbar-nav .nav-link:hover { color: var(--zm-white) !important; }
 .navbar-nav .nav-link:hover::after { transform: scaleX(1); }
 
+/* Language dropdown hover – évite l'arrière-plan blanc qui masque le texte */
+.dropdown-menu.dropdown-menu-end .dropdown-item:hover {
+  background-color: rgba(255,255,255,0.08) !important;
+  color: var(--zm-white) !important;
+}
+.dropdown-menu.dropdown-menu-end .dropdown-item:focus,
+.dropdown-menu.dropdown-menu-end .dropdown-item.active {
+  background-color: rgba(255,255,255,0.08) !important;
+  color: var(--zm-orange) !important;
+}
+
 .navbar-nav .nav-link.active { color: var(--zm-orange) !important; font-weight: 700; }
 .navbar-nav .nav-link.active::after { transform: scaleX(1); }
 

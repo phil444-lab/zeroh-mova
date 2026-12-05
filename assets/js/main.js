@@ -112,7 +112,7 @@ document.addEventListener('DOMContentLoaded', function () {
       btn.addEventListener('mouseenter', function () {
         if (isLongSleeve && isLateDecember && !btn.dataset.lsShown) {
           btn.dataset.lsShown = '1';
-          showToast('Disponible à partir du 20 décembre', 'info');
+          showToast(zmTr('toast.sleeve_disponible'), 'info');
         }
       });
 
@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Clic sur une taille long sleeve concernée : même message.
         if (isLongSleeve && isLateDecember) {
-          showToast('Disponible à partir du 20 décembre', 'info');
+          showToast(zmTr('toast.sleeve_disponible'), 'info');
         }
       });
     });
@@ -153,7 +153,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // Ce garde-fou rend l'ajout au panier fiable même si l'état n'a pas
         // encore été initialisé au moment du clic (cas observé sur iOS Safari).
         if (!selectedSize && sizeButtons.length > 0 && !isMovaCap) {
-          showToast('Choisis une taille.', 'warning');
+          showToast(zmTr('toast.choisir_taille'), 'warning');
           return;
         }
         if (!selectedSize) selectedSize = 'TU';
@@ -165,7 +165,7 @@ document.addEventListener('DOMContentLoaded', function () {
           var nomsBrut = nomsEl.value || '';
           var nomsTab = nomsBrut.split(/[\r\n]+/).map(function (n) { return n.trim(); }).filter(function (n) { return n !== ''; });
           if (nomsTab.length !== qty) {
-            showToast('Attention : ' + nomsTab.length + ' nom(s) saisi(s) pour ' + qty + ' article(s). Tu peux ajouter au panier quand même.', 'warning');
+            showToast(zmTr('toast.personnalisation_noms', [nomsTab.length, qty]), 'warning');
           }
           personnalisationNoms = nomsTab;
         }
@@ -238,15 +238,15 @@ document.addEventListener('DOMContentLoaded', function () {
           .then(function (data) {
             addBtn.disabled = false;
             if (data.ok) {
-              showToast(qty > 1 ? qty + ' articles ajout\u00E9s au panier !' : 'Ajout\u00E9 au panier !', 'success');
+              showToast(qty > 1 ? zmTr('toast.ajout_panier_multiple', [qty]) : zmTr('toast.ajout_panier'), 'success');
               updateCartCount(data.count);
             } else {
-              showToast(data.error || 'Erreur.', 'error');
+              showToast(data.error || zmTr('toast.erreur'), 'error');
             }
           })
           .catch(function () {
             addBtn.disabled = false;
-            showToast('Erreur réseau.', 'error');
+            showToast(zmTr('toast.reseau'), 'error');
           });
       });
 
@@ -423,6 +423,21 @@ function updateSummary(res) {
   }
 }
 
+// Traduction côté client : s'appuie sur window.ZM_TR injecté par
+// site-footer.php (clé → libellé traduit ; placeholders %s remplacés
+// dans l'ordre par params). Retourne la clé elle-même si introuvable.
+function zmTr(key, params) {
+  var msg = (window.ZM_TR && window.ZM_TR[key] !== undefined)
+    ? window.ZM_TR[key]
+    : key;
+  if (params && params.length) {
+    params.forEach(function (p) {
+      msg = msg.replace('%s', p);
+    });
+  }
+  return msg;
+}
+
 function showToast(message, type) {
   var container = document.getElementById('zm-toast-container');
   if (!container) {
@@ -504,10 +519,10 @@ document.addEventListener('DOMContentLoaded', function () {
         zone.innerHTML = data.html;
         if (typeof AOS !== 'undefined' && AOS.refreshHard) AOS.refreshHard();
       } else {
-        showToast(data.error || 'Commande introuvable.', 'error');
+        showToast(data.error || zmTr('toast.commande_introuvable'), 'error');
       }
     } catch (err) {
-      showToast('Erreur réseau.', 'error');
+      showToast(zmTr('toast.reseau'), 'error');
     } finally {
       if (btn) { btn.disabled = false; btn.innerHTML = original; }
     }

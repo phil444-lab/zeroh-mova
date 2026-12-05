@@ -160,6 +160,12 @@ return [
     'panier.passer_commande' => 'Place order',
 
     // -------------------------------------------------------------------------
+    // Sleeve availability (late December)
+    // -------------------------------------------------------------------------
+    'panier.sleeve_disponible_titre' => 'Available from December 20',
+    'panier.sleeve_disponible_texte' => 'Some sizes of this item(s) (sleeves) will be available from December 20.',
+
+    // -------------------------------------------------------------------------
     // Cart — form labels & messages
     // -------------------------------------------------------------------------
     'panier.coupon_placeholder' => 'Promo code',
@@ -191,6 +197,38 @@ return [
     'panier.livraison_retrait' => 'In-store pickup — 0,00 € (you collect your order at the pickup point)',
     'panier.kg_emballage' => ' kg with packaging',
     'panier.prix_zero' => '0,00 €',
+
+    // -------------------------------------------------------------------------
+    // Toasts / flash messages (cart & order)
+    // -------------------------------------------------------------------------
+    'panier.toast_choisir_taille' => 'Choose a size.',
+    'panier.toast_personnalisation_noms' => 'Heads-up: %s name(s) entered for %s item(s). You can still add to cart.',
+    'panier.toast_ajout_panier' => 'Added to cart!',
+    'panier.toast_ajout_panier_multiple' => '%s items added to cart!',
+    'panier.toast_erreur' => 'Error.',
+    'panier.toast_reseau' => 'Network error.',
+    'panier.toast_commande_introuvable' => 'Order not found.',
+
+    // -------------------------------------------------------------------------
+    // Coupons
+    // -------------------------------------------------------------------------
+    'coupon.code_requis' => 'Please enter a code.',
+    'coupon.code_invalide' => 'Invalid promo code.',
+    'coupon.code_expire' => 'This promo code has expired.',
+    'coupon.limite_atteinte' => 'This promo code has reached its usage limit.',
+
+    // -------------------------------------------------------------------------
+    // Checkout
+    // -------------------------------------------------------------------------
+    'checkout.paiement_requis' => 'Please choose a payment method for your order.',
+    'checkout.adresse_introuvable' => 'Saved address not found. Please enter a new address.',
+    'checkout.infos_incompletes' => 'Please complete the information required for your order.',
+    'checkout.pays_non_deserve_zone' => 'No automatic rate covers this package for this destination. Contact us for a quote.',
+    'checkout.pays_non_deserve_pays' => 'This country is not yet served. Contact us to check delivery.',
+    'checkout.code_promo_invalide' => 'Invalid promo code.',
+    'checkout.code_promo_limite' => 'This promo code has reached its usage limit.',
+    'checkout.stock_insuffisant' => 'Insufficient stock for « %s » (size %s).',
+    'checkout.echec_creation' => 'Unable to create order. Try again.',
 
     // -------------------------------------------------------------------------
     // Generic placeholders (forms)
@@ -500,5 +538,11 @@ return [
     'suivi.carte_ici' => 'Your order tracking card will appear here.',
     'suivi.compte_avantage' => 'With an account, you can find all your orders in a blink of an eye.',
     'suivi.lien_creer_compte' => 'Create an account',
+
+    // -------------------------------------------------------------------------
+    // Payment (toasts)
+    // -------------------------------------------------------------------------
+    'payment.toast_erreur_paiement' => 'Payment error',
+    'payment.toast_session_impossible' => 'Unable to create session',
 
 ];

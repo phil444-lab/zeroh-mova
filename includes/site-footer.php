@@ -64,6 +64,21 @@
      d'un visiteur sans son consentement. */
   window.ZM_CSRF = <?= json_encode(csrf_token()) ?>;
 </script>
+<script>
+  window.ZM_LANG = <?= json_encode(zm_langue()) ?>;
+  /* Libellés exposés au JS pour les toasts et messages côté client.
+     Clés traduites côté serveur selon la langue active (zm_langue()). */
+  window.ZM_TR = <?= json_encode([
+      'toast.sleeve_disponible' => t('panier.sleeve_disponible_titre'),
+      'toast.choisir_taille' => t('panier.toast_choisir_taille'),
+      'toast.personnalisation_noms' => t('panier.toast_personnalisation_noms'),
+      'toast.ajout_panier' => t('panier.toast_ajout_panier'),
+      'toast.ajout_panier_multiple' => t('panier.toast_ajout_panier_multiple'),
+      'toast.erreur' => t('panier.toast_erreur'),
+      'toast.reseau' => t('panier.toast_reseau'),
+      'toast.commande_introuvable' => t('panier.toast_commande_introuvable'),
+  ]) ?>;
+</script>
 <script src="<?= BASE_URL ?>/assets/js/main.js?v=<?= filemtime(__DIR__ . '/../assets/js/main.js') ?>"></script>
 </body>
 </html>
