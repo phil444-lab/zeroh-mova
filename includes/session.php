@@ -128,7 +128,7 @@ function zm_session_start(): void
         return;
     }
 
-    $lifetime = (int) (getenv('SESSION_LIFETIME') ?: ini_get('session.gc_maxlifetime'));
+    $lifetime = (int) (defined('SESSION_LIFETIME') ? SESSION_LIFETIME : (getenv('SESSION_LIFETIME') ?: ini_get('session.gc_maxlifetime')));
     $dbReady  = false;
 
     if (function_exists('db')) {

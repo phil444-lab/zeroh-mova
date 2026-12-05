@@ -93,6 +93,9 @@ define('BREVO_TIMEOUT',  getenv('BREVO_TIMEOUT')  ?: 30);
 // -----------------------------------------------------------------------------
 // Sessions stockées dans TiDB (requis sur Vercel serverless)
 // -----------------------------------------------------------------------------
+// Durée de vie de la session en secondes (défaut : 86400 = 24h)
+// Peut être remplacé par la variable d'environnement SESSION_LIFETIME
+define('SESSION_LIFETIME', getenv('SESSION_LIFETIME') ?: 86400);
 define('SESSION_DB_TABLE', 'sessions');
 
 // -----------------------------------------------------------------------------
