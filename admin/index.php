@@ -178,7 +178,7 @@ function zmVar(name) {
 function zmEuro(v) {
   return Number(v).toLocaleString('fr-FR', {
     minimumFractionDigits: 2, maximumFractionDigits: 2
-  }) + ' &nbsp;&nbsp;€';
+  }) + ' €';
 }
 
 function zmInitCharts() {
