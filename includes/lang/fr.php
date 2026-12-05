@@ -84,7 +84,7 @@ return [
     'produit.mode_degrade' => 'Dégradé',
     'produit.noms_personnaliser' => 'Noms à personnaliser',
     'produit.noms_personnaliser_obligatoire' => 'Noms à personnaliser <span class="text-danger">*</span>',
-    'produit.noms_placeholder' => 'Ex.&#160;: Jean&#160;;\nMarie&#160;;\nSophie',
+    'produit.noms_placeholder' => "Ex.\u{00A0}: Jean\u{00A0};\nMarie\u{00A0};\nSophie",
     'produit.noms_aide' => 'Saisis un nom par ligne.',
     'produit.noms_compte' => '',
     'produit.guide_tailles' => 'Guide des tailles',
