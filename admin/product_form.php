@@ -30,6 +30,7 @@ $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ?? null)) {
     $name = trim($_POST['name'] ?? '');
     $description = trim($_POST['description'] ?? '');
+    $descriptionEn = trim($_POST['description_en'] ?? '');
     $price = (float) str_replace(',', '.', $_POST['price'] ?? '0');
     $costPrice = (float) str_replace(',', '.', $_POST['cost_price'] ?? '0');
     // Poids OBLIGATOIRE (kg) : plus de repli silencieux sur une valeur par
@@ -56,12 +57,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
         }
 
         if ($product) {
-            $stmt = $pdo->prepare('UPDATE products SET name=:name, slug=:slug, description=:description, price=:price, cost_price=:cost_price, weight_kg=:weight_kg, active=:active WHERE id=:id');
-            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'cost_price' => $costPrice, 'weight_kg' => $weightKg, 'active' => $active, 'id' => $product['id']]);
+            $stmt = $pdo->prepare('UPDATE products SET name=:name, slug=:slug, description=:description, description_en=:description_en, price=:price, cost_price=:cost_price, weight_kg=:weight_kg, active=:active WHERE id=:id');
+            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'description_en' => $descriptionEn, 'price' => $price, 'cost_price' => $costPrice, 'weight_kg' => $weightKg, 'active' => $active, 'id' => $product['id']]);
             $productId = $product['id'];
         } else {
-            $stmt = $pdo->prepare('INSERT INTO products (name, slug, description, price, cost_price, weight_kg, active) VALUES (:name, :slug, :description, :price, :cost_price, :weight_kg, :active)');
-            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'price' => $price, 'cost_price' => $costPrice, 'weight_kg' => $weightKg, 'active' => $active]);
+            $stmt = $pdo->prepare('INSERT INTO products (name, slug, description, description_en, price, cost_price, weight_kg, active) VALUES (:name, :slug, :description, :description_en, :price, :cost_price, :weight_kg, :active)');
+            $stmt->execute(['name' => $name, 'slug' => $slug, 'description' => $description, 'description_en' => $descriptionEn, 'price' => $price, 'cost_price' => $costPrice, 'weight_kg' => $weightKg, 'active' => $active]);
             $productId = (int) $pdo->lastInsertId();
         }
 
@@ -169,6 +170,10 @@ require __DIR__ . '/includes/layout-header.php';
 
   <label class="form-label">Description</label>
   <textarea name="description" class="form-control mb-3" rows="4"><?= e($product['description'] ?? $_POST['description'] ?? '') ?></textarea>
+
+  <label class="form-label">Description (anglais)</label>
+  <textarea name="description_en" class="form-control mb-1" rows="4"><?= e($product['description_en'] ?? $_POST['description_en'] ?? '') ?></textarea>
+  <div class="form-text mb-3">Affichée quand le client consulte le site en anglais. Laissée vide, la description française est utilisée.</div>
 
   <label class="form-label">Catégories <span class="text-secondary">(plusieurs choix possibles)</span></label>
   <?php if ($allCategories): ?>

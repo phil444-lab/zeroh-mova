@@ -58,6 +58,8 @@ CREATE TABLE products (
     name VARCHAR(150) NOT NULL,
     slug VARCHAR(180) NOT NULL UNIQUE,
     description TEXT NULL,
+    -- Description anglaise (facultative) : servie quand le site est en anglais
+    description_en TEXT NULL,
     price DECIMAL(10,2) NOT NULL,
     cost_price DECIMAL(10,2) NOT NULL DEFAULT 0,
     -- Poids de l'article en kg, OBLIGATOIRE sur la fiche produit

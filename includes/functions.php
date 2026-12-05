@@ -820,6 +820,23 @@ function get_product_by_id(int $id): ?array
     return $stmt->fetch() ?: null;
 }
 
+/**
+ * Description d'un produit dans la langue active du site.
+ * En anglais, la description anglaise est servie dès qu'elle est renseignée ;
+ * sinon (ou en français) on retombe sur la description française.
+ */
+function zm_product_description(array $product): string
+{
+    $fr = (string) ($product['description'] ?? '');
+    $en = trim((string) ($product['description_en'] ?? ''));
+
+    if (zm_langue() === 'en' && $en !== '') {
+        return $en;
+    }
+
+    return $fr;
+}
+
 function get_product_images(int $productId): array
 {
     $stmt = db()->prepare('SELECT * FROM product_images WHERE product_id = :id ORDER BY sort_order ASC');

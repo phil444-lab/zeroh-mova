@@ -98,7 +98,7 @@ require __DIR__ . '/includes/site-header.php';
             </a>
             <div class="card-body">
               <h3 class="zm-card-title"><a href="<?= BASE_URL ?>/produit.php?slug=<?= urlencode($product['slug']) ?>" class="text-white text-decoration-none"><?= e($product['name']) ?></a></h3>
-              <p class="zm-card-desc"><?= e($product['description']) ?></p>
+              <p class="zm-card-desc"><?= e(zm_product_description($product)) ?></p>
               <span class="zm-price"><?= format_prix((float) $product['price']) ?></span>
               <?php
               $isSleeve = str_contains((string)($product['slug'] ?? ''), 'sleeve');

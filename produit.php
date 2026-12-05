@@ -18,6 +18,8 @@ $images = get_product_images($product['id']);
 $sizes = get_product_sizes($product['id']);
 $isMovaCap = str_contains((string)($product['slug'] ?? ''), 'mova-cap');
 $productCategories = get_product_categories($product['id']);
+// Description dans la langue active (anglaise si renseignée en admin).
+$descriptionAffichee = zm_product_description($product);
 
 // Détection catégorie Pretty Mova : le guide des tailles n'est affiché
 // que pour les produits de cette catégorie.
@@ -46,13 +48,13 @@ $breadcrumbItems = [
 
 $GLOBALS['seo'] = [
     'title' => e($product['name']) . ' — ' . SITE_NOM,
-    'description' => (string) strip_tags(substr($product['description'] ?? '', 0, 160)) . ' — ' . e(get_setting('shop_name', SITE_NOM)),
+    'description' => (string) strip_tags(substr($descriptionAffichee, 0, 160)) . ' — ' . e(get_setting('shop_name', SITE_NOM)),
     'image' => $seoImage,
     'canonical' => zm_seo_canonical('produit.php?slug=' . urlencode((string) $product['slug'])),
     'robots' => 'index, follow',
 ];
 
-$GLOBALS['seo_json_ld'] = zm_json_ld_product($product, $images)
+$GLOBALS['seo_json_ld'] = zm_json_ld_product(array_merge($product, ['description' => $descriptionAffichee]), $images)
     . zm_json_ld_breadcrumb($breadcrumbItems);
 
 require __DIR__ . '/includes/site-header.php';
@@ -185,7 +187,7 @@ require __DIR__ . '/includes/site-header.php';
       <h1 class="display-5"><?= e($product['name']) ?></h1>
       <span class="zm-price fs-3 d-block mb-3" data-pdp-base-price="<?= (float) $product['price'] ?>"><?= format_prix((float) $product['price']) ?></span>
 <span class="zm-pdp-surcharge text-muted small d-none mt-1"><?= t('produit.surcharge_degrade') ?></span>
-      <p class="text-secondary"><?= nl2br(e($product['description'])) ?></p>
+      <p class="text-secondary"><?= nl2br(e($descriptionAffichee)) ?></p>
 
       <!-- Taille et Quantité sur la même ligne -->
       <div class="pdp-options-row">
