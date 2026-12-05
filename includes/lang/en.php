@@ -169,6 +169,8 @@ return [
     // -------------------------------------------------------------------------
     // Cart — form labels & messages
     // -------------------------------------------------------------------------
+    'panier.coupon_applique' => 'Code %s applied',
+    'panier.coupon_categorie' => 'Category: %s',
     'panier.coupon_placeholder' => 'Promo code',
     'panier.coupon_appliquer' => 'Apply',
     'panier.coupon_retirer' => 'Remove',

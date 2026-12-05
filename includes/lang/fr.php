@@ -169,6 +169,8 @@ return [
     // -------------------------------------------------------------------------
     // Panier — libellés de formulaire & messages
     // -------------------------------------------------------------------------
+    'panier.coupon_applique' => 'Code %s appliqué',
+    'panier.coupon_categorie' => 'Catégorie : %s',
     'panier.coupon_placeholder' => 'Code promo',
     'panier.coupon_appliquer' => 'Appliquer',
     'panier.coupon_retirer' => 'Retirer',

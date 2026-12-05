@@ -211,7 +211,7 @@ require __DIR__ . '/includes/site-header.php';
 
         <?php if ($coupon): ?>
           <div class="d-flex justify-content-between align-items-center mb-3 p-2" style="background:rgba(46,160,67,0.1); border-radius:6px;">
-            <span class="small"><i class="bi bi-tag-fill text-success me-1"></i> Code <strong><?= e($coupon['code']) ?></strong> appliqué<?= !empty($coupon['category_id']) ? ' · <strong>Catégorie : ' . e(nom_categorie_par_id((int) $coupon['category_id'])) . '</strong>' : '' ?></span>
+            <span class="small"><i class="bi bi-tag-fill text-success me-1"></i> <?= t('panier.coupon_applique', ['<strong>' . e($coupon['code']) . '</strong>']) ?><?= !empty($coupon['category_id']) ? ' · <strong>' . t('panier.coupon_categorie', [e(nom_categorie_par_id((int) $coupon['category_id']))]) . '</strong>' : '' ?></span>
             <form method="post" action="<?= BASE_URL ?>/api/remove_coupon.php">
               <?= csrf_field() ?>
               <!-- Bouton lien « Retirer » (code promo) : pas d'anneau, un anneau
