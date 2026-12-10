@@ -4,14 +4,27 @@
 // Aucune vraie clé n'est écrite en dur ici.
 
 // -----------------------------------------------------------------------------
-// Base de données TiDB Cloud (MySQL-compatible, SSL requis)
+// Réglages locaux facultatifs : includes/config.local.php (ignoré par Git).
+// Ce fichier renvoie un tableau (MAIL_REDIRECT, SMTP_ENABLED, SMTP_USER...)
+// pour adapter les tests sans modifier la production.
 // -----------------------------------------------------------------------------
-define('DB_HOST',     getenv('DB_HOST')     ?: 'gateway01.eu-central-1.prod.aws.tidbcloud.com');
-define('DB_PORT',     getenv('DB_PORT')     ?: 4000);
-define('DB_NAME',     getenv('DB_NAME')     ?: 'zerohmova');
-define('DB_USER',     getenv('DB_USER')     ?: '');
+$zm_local = is_file(__DIR__ . '/config.local.php') ? (require __DIR__ . '/config.local.php') : [];
+
+// -----------------------------------------------------------------------------
+// Base de données
+// -----------------------------------------------------------------------------
+// DÉVELOPPEMENT LOCAL : par défaut, le projet utilise le MySQL du PC (WAMP,
+// 127.0.0.1:3306, base zeroh_mova_db). Aucune donnée de production n'est
+// touchée pendant les tests.
+// PRODUCTION (Vercel / Docker) : les variables d'environnement DB_* sont
+// prioritaires (getenv) et remplacent ces valeurs. Le SSL est activé
+// automatiquement dès que l'hôte contient « tidbcloud.com » (voir db.php).
+define('DB_HOST',     getenv('DB_HOST')     ?: '127.0.0.1');
+define('DB_PORT',     getenv('DB_PORT')     ?: 3306);
+define('DB_NAME',     getenv('DB_NAME')     ?: 'zeroh_mova_db');
+define('DB_USER',     getenv('DB_USER')     ?: 'root');
 define('DB_PASS',     getenv('DB_PASS')     ?: '');
-define('DB_SSL',      getenv('DB_SSL')      ?: true);
+define('DB_SSL',      getenv('DB_SSL')      ?: false);
 define('DB_SSL_CERT', getenv('DB_SSL_CERT') ?: __DIR__ . '/../certs/tidb-ca.pem');
 
 // -----------------------------------------------------------------------------
@@ -50,9 +63,13 @@ define('FEDAPAY_EUR_TO_XOF',    getenv('FEDAPAY_EUR_TO_XOF')    ?: 655.957);
 // -----------------------------------------------------------------------------
 // E-mail (reçus de commande)
 // -----------------------------------------------------------------------------
+// MAIL_REDIRECT : en développement local, tous les messages partent vers
+// cette adresse au lieu du vrai destinataire (client ou admin). Vide en
+// production : aucune redirection.
+define('MAIL_REDIRECT',  getenv('MAIL_REDIRECT')  ?: ($zm_local['MAIL_REDIRECT'] ?? ''));
 define('MAIL_FROM',      getenv('MAIL_FROM')      ?: 'contact@zerohmova.com');
 define('MAIL_FROM_NAME', getenv('MAIL_FROM_NAME') ?: 'ZEROH MOVA');
-define('MAIL_ADMIN',     getenv('MAIL_ADMIN')     ?: 'u7844251795@gmail.com');
+define('MAIL_ADMIN',     getenv('MAIL_ADMIN')     ?: ($zm_local['MAIL_ADMIN'] ?? 'u7844251795@gmail.com'));
 define('MAIL_LOGO_PATH', __DIR__ . '/../assets/images/logo.jpeg');
 define('MAIL_BRAND_FONT',__DIR__ . '/../assets/fonts/GravitasOne-Regular.ttf');
 
@@ -74,12 +91,12 @@ function zm_env_bool(string $key, bool $default = false): bool
 // -----------------------------------------------------------------------------
 // SMTP (envoi réel des reçus)
 // -----------------------------------------------------------------------------
-define('SMTP_ENABLED',  zm_env_bool('SMTP_ENABLED', false));
-define('SMTP_HOST',    getenv('SMTP_HOST')    ?: 'smtp.gmail.com');
-define('SMTP_PORT',    getenv('SMTP_PORT')    ?: 587);
-define('SMTP_USER',    getenv('SMTP_USER')    ?: '');
-define('SMTP_PASS',    getenv('SMTP_PASS')    ?: '');
-define('SMTP_SECURE',  getenv('SMTP_SECURE')  ?: 'tls');
+define('SMTP_ENABLED',  zm_env_bool('SMTP_ENABLED', (bool) ($zm_local['SMTP_ENABLED'] ?? false)));
+define('SMTP_HOST',    getenv('SMTP_HOST')    ?: ($zm_local['SMTP_HOST'] ?? 'smtp.gmail.com'));
+define('SMTP_PORT',    getenv('SMTP_PORT')    ?: ($zm_local['SMTP_PORT'] ?? 587));
+define('SMTP_USER',    getenv('SMTP_USER')    ?: ($zm_local['SMTP_USER'] ?? ''));
+define('SMTP_PASS',    getenv('SMTP_PASS')    ?: ($zm_local['SMTP_PASS'] ?? ''));
+define('SMTP_SECURE',  getenv('SMTP_SECURE')  ?: ($zm_local['SMTP_SECURE'] ?? 'tls'));
 define('SMTP_TIMEOUT', getenv('SMTP_TIMEOUT') ?: 10);
 
 // -----------------------------------------------------------------------------

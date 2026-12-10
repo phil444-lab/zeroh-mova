@@ -17,6 +17,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     // cochée = on ré-affiche « Payer en ligne maintenant » au récapitulatif.
     set_setting('online_payments_enabled', !empty($_POST['online_payments_enabled']) ? '1' : '0');
 
+    // Coordonnées de paiement : envoyées au client dans l'email de validation
+    // de sa commande, selon le mode de paiement qu'il a choisi.
+    foreach ([
+        'pay_mobile_money_number', 'pay_mobile_money_name',
+        'pay_wero_number', 'pay_wero_name',
+        'pay_virement_iban', 'pay_virement_bic', 'pay_virement_name',
+        'pay_paypal_email',
+    ] as $clePaiement) {
+        // Seulement si le champ est présent : le formulaire 2FA poste aussi
+        // sur cette page et ne doit pas vider les coordonnées.
+        if (array_key_exists($clePaiement, $_POST)) {
+            set_setting($clePaiement, trim((string) $_POST[$clePaiement]));
+        }
+    }
+
     $saved = true;
 }
 
@@ -123,6 +138,59 @@ require __DIR__ . '/includes/layout-header.php';
           À cocher, le bouton « Payer en ligne maintenant » réapparaît dans le récapitulatif (carte Stripe,
           Mobile Money FedaPay).
         </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Coordonnées de paiement : le client les reçoit dans l'email de
+       validation de sa commande, selon le mode de paiement choisi.
+       Un champ vide n'est pas affiché dans l'email. -->
+  <div class="row g-4 mt-1">
+    <div class="col-12">
+      <div class="panel">
+        <h3 class="h6">Coordonnées de paiement</h3>
+        <p class="text-secondary small mb-3">
+          Ces informations sont envoyées au client dans l'email de validation de sa commande,
+          selon le mode de paiement qu'il a choisi. Un champ laissé vide n'est pas affiché.
+        </p>
+
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <h4 class="h6">Mobile Money</h4>
+            <label class="form-label">Numéro</label>
+            <input type="text" name="pay_mobile_money_number" class="form-control mb-3" placeholder="+229 01 96 47 50 14" value="<?= e(get_setting('pay_mobile_money_number')) ?>">
+            <label class="form-label">Nom du bénéficiaire</label>
+            <input type="text" name="pay_mobile_money_name" class="form-control mb-0" placeholder="Rivaldo LOUPEDA" value="<?= e(get_setting('pay_mobile_money_name')) ?>">
+          </div>
+
+          <div class="col-lg-6">
+            <h4 class="h6">Wero</h4>
+            <label class="form-label">Numéro</label>
+            <input type="text" name="pay_wero_number" class="form-control mb-3" placeholder="0669194425" value="<?= e(get_setting('pay_wero_number')) ?>">
+            <label class="form-label">Nom du bénéficiaire</label>
+            <input type="text" name="pay_wero_name" class="form-control mb-0" placeholder="Marek Peters" value="<?= e(get_setting('pay_wero_name')) ?>">
+          </div>
+
+          <div class="col-lg-6">
+            <h4 class="h6">Virement bancaire</h4>
+            <label class="form-label">IBAN</label>
+            <input type="text" name="pay_virement_iban" class="form-control mb-3" placeholder="FR76 1451 8292 6709 6392 0604 107" value="<?= e(get_setting('pay_virement_iban')) ?>">
+            <label class="form-label">BIC</label>
+            <input type="text" name="pay_virement_bic" class="form-control mb-3" placeholder="FTNOFRP1XXX" value="<?= e(get_setting('pay_virement_bic')) ?>">
+            <label class="form-label">Nom du bénéficiaire</label>
+            <input type="text" name="pay_virement_name" class="form-control mb-0" placeholder="Cyrus Peters" value="<?= e(get_setting('pay_virement_name')) ?>">
+          </div>
+
+          <div class="col-lg-6">
+            <h4 class="h6">PayPal</h4>
+            <label class="form-label">Email PayPal</label>
+            <input type="email" name="pay_paypal_email" class="form-control mb-3" placeholder="gillesmoyengoua21@gmail.com" value="<?= e(get_setting('pay_paypal_email')) ?>">
+            <p class="form-text mb-0">
+              Le client ne reçoit pas d'adresse de paiement : l'email l'invite à vous contacter
+              à cette adresse pour recevoir la demande de paiement PayPal.
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   </div>

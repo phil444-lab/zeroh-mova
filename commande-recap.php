@@ -185,7 +185,7 @@ require __DIR__ . '/includes/site-header.php';
           <div class="row-line total"><span><?= t('commande.recap.resume_total') ?></span><span><?= e(format_prix((float) $order['total'])) ?></span></div>
         </div>
 
-        <div class="d-flex align-items-center mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
+        <div class="d-flex align-items-center mt-3 mb-3 p-3" style="background:rgba(255,193,7,0.12); border:1px solid rgba(255,193,7,0.45); border-radius:8px; color:#7a5a00;">
           <i class="bi bi-exclamation-triangle me-2"></i>
           <span class="small fw-semibold"><?= t('commande.recap.remboursement_titre') ?></span>
           <span class="small"><?= t('commande.recap.remboursement_texte') ?></span>

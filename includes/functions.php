@@ -307,6 +307,14 @@ function require_admin_login(): void
  */
 function zm_force_https(): void
 {
+    // Développement local : le serveur PHP intégré ou WAMP sert du HTTP pur.
+    // Rediriger vers https://127.0.0.1 casserait l'accès à l'admin.
+    $hote = strtolower((string) (explode(':', (string) ($_SERVER['HTTP_HOST'] ?? ''))[0]));
+    if ($hote === '127.0.0.1' || $hote === 'localhost' || $hote === '::1'
+        || $hote === '[::1]' || str_ends_with($hote, '.test') || str_ends_with($hote, '.local')) {
+        return;
+    }
+
     $https = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
     $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO']
         ?? $_SERVER['HTTP_X_FORWARDED_PROTOCOL'] ?? ''));

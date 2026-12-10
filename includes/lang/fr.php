@@ -470,6 +470,7 @@ return [
     'commande.validee.btn_instagram' => 'Ouvrir la messagerie Instagram',
     'commande.validee.btn_suivre' => 'Suivre ma commande',
     'commande.validee.copie_ok' => 'Copié !',
+    'commande.validee.paiement_email' => 'Les coordonnées de paiement correspondant à ton mode de paiement te sont envoyées dans l\'email de validation de ta commande. Vérifie ta boîte de réception et tes spams.',
 
     // -------------------------------------------------------------------------
     // Contact
@@ -618,10 +619,19 @@ return [
     'email.new_order.subject' => 'ZERAH MOVA — Commande %s bien reçue',
     'email.new_order.hello' => 'Bonjour %s,',
     'email.new_order.thank_you' => 'Merci ! Ta commande <strong>%s</strong> (%s) est bien enregistrée.',
-    'email.new_order.next_step' => 'Prochaine étape : finalise le règlement avec nous sur la messagerie Instagram (voir la page de confirmation du site). Cet email est ta preuve de commande.',
+    'email.new_order.next_step' => 'Prochaine étape : règle ta commande avec les coordonnées de paiement ci-dessous. Cet email est ta preuve de commande.',
     'email.new_order.total' => 'Montant total : %s — Mode choisi : %s',
     'email.new_order.track_link' => 'Suivre ma commande',
     'email.new_order.footer' => 'Email automatique, ne pas répondre directement — utilise la page Contact du site.',
+    'email.new_order.pay_title' => 'Coordonnées de paiement',
+    'email.new_order.pay_intro' => 'Règle ta commande avec ces coordonnées :',
+    'email.new_order.pay_paypal' => 'Pour payer par PayPal, contacte-nous à %s : nous t\'enverrons la demande de paiement.',
+
+    // Libellés des coordonnées de paiement (Paramètres admin)
+    'pay.field_numero' => 'Numéro',
+    'pay.field_nom' => 'Nom du bénéficiaire',
+    'pay.field_iban' => 'IBAN',
+    'pay.field_bic' => 'BIC',
 
     // Confirmation de paiement (admin confirme le règlement)
     'email.paid.subject' => 'ZERAH MOVA — Paiement confirmé : commande %s',

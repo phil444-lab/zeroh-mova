@@ -94,6 +94,83 @@ function zm_payment_method_label(?string $slug): string
 }
 
 /**
+ * Coordonnées de paiement à communiquer au client, selon le mode qu'il a
+ * choisi. Les valeurs sont saisies par l'admin (Paramètres → Coordonnées de
+ * paiement) : rien n'est écrit en dur dans le code.
+ *
+ * Retourne :
+ *   ['type' => 'details', 'lines' => [['label' => ..., 'value' => ...]], 'value' => '']
+ *   ['type' => 'paypal',  'lines' => [],                                    'value' => email]
+ *   ['type' => '',        'lines' => [],                                    'value' => ''] (rien à afficher)
+ */
+function zm_payment_details(?string $slug): array
+{
+    $slug = trim((string) $slug);
+    $lignes = [];
+    $ajouter = static function (string $cleLibelle, string $cleReglage) use (&$lignes): void {
+        $valeur = trim(get_setting($cleReglage, ''));
+        if ($valeur !== '') {
+            $lignes[] = ['label' => t($cleLibelle), 'value' => $valeur];
+        }
+    };
+
+    if ($slug === 'mobile_money') {
+        $ajouter('pay.field_numero', 'pay_mobile_money_number');
+        $ajouter('pay.field_nom', 'pay_mobile_money_name');
+    } elseif ($slug === 'wero') {
+        $ajouter('pay.field_numero', 'pay_wero_number');
+        $ajouter('pay.field_nom', 'pay_wero_name');
+    } elseif ($slug === 'virement') {
+        $ajouter('pay.field_iban', 'pay_virement_iban');
+        $ajouter('pay.field_bic', 'pay_virement_bic');
+        $ajouter('pay.field_nom', 'pay_virement_name');
+    } elseif ($slug === 'paypal') {
+        $email = trim(get_setting('pay_paypal_email', ''));
+        return ['type' => $email !== '' ? 'paypal' : '', 'lines' => [], 'value' => $email];
+    }
+
+    return ['type' => $lignes !== [] ? 'details' : '', 'lines' => $lignes, 'value' => ''];
+}
+
+/**
+ * Bloc HTML « coordonnées de paiement » inséré dans l'email de validation
+ * de commande. Retourne une chaîne vide quand rien n'est configuré.
+ * PayPal : pas de coordonnées à payer, le client est invité à écrire à
+ * l'adresse configurée pour recevoir la demande de paiement.
+ */
+function zm_payment_details_email_html(?string $slug): string
+{
+    $details = zm_payment_details($slug);
+    if ($details['type'] === '') {
+        return '';
+    }
+    $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+
+    $open = '<div style="border:1px solid #ffcb9a;border-left:4px solid #ff9142;border-radius:8px;padding:12px 14px;margin:18px 0;background:#fff9f3;">'
+        . '<p style="margin:0 0 8px 0;font-weight:bold;font-size:15px;">' . $h(t('email.new_order.pay_title')) . '</p>';
+
+    if ($details['type'] === 'paypal') {
+        return $open
+            . '<p style="margin:0;line-height:1.6;">'
+            . sprintf(t('email.new_order.pay_paypal'), '<strong>' . $h($details['value']) . '</strong>')
+            . '</p></div>';
+    }
+
+    $rows = '';
+    foreach ($details['lines'] as $ligne) {
+        $rows .= '<tr>'
+            . '<td style="padding:3px 12px 3px 0;color:#666;font-size:13px;white-space:nowrap;">' . $h($ligne['label']) . '</td>'
+            . '<td style="padding:3px 0;font-weight:bold;font-size:14px;">' . $h($ligne['value']) . '</td>'
+            . '</tr>';
+    }
+
+    return $open
+        . '<p style="margin:0 0 8px 0;line-height:1.6;">' . $h(t('email.new_order.pay_intro')) . '</p>'
+        . '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;">' . $rows . '</table>'
+        . '</div>';
+}
+
+/**
  * La commande est-elle un retrait en main propre (et non une livraison) ?
  *
  * Source de vérité : la colonne orders.pickup. Les deux libellés de
@@ -315,6 +392,10 @@ function zm_notify_customer_new_order(int $orderId): bool
             ? zm_site_url('suivi.php?order=' . urlencode((string) $order['order_number']))
             : ('suivi.php?order=' . urlencode((string) $order['order_number']));
 
+        // Coordonnées de paiement du mode choisi (saisies dans les paramètres
+        // admin). Vide si le mode n'a pas encore de coordonnées.
+        $payHtml = zm_payment_details_email_html($order['payment_method'] ?? null);
+
         $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;">'
             . '<p>' . sprintf(t('email.new_order.hello'), $h($order['full_name'])) . '</p>'
             . '<p>' . sprintf(t('email.new_order.thank_you'), $h($order['order_number']), $h(format_prix((float) $order['total']))) . '</p>'
@@ -328,6 +409,7 @@ function zm_notify_customer_new_order(int $orderId): bool
             . '<th align="right" style="padding:8px 10px;">' . t('commande.recap.table_sous_total') . '</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table>'
             . '<p style="font-size:16px;"><strong>' . sprintf(t('email.new_order.total'), $h(format_prix((float) $order['total'])), $h(zm_payment_method_label($order['payment_method'] ?? null))) . '</strong></p>'
+            . $payHtml
             . '<p><a href="' . $h($suiviUrl) . '">' . t('commande.validee.btn_suivre') . '</a></p>'
             . '<p style="color:#666;font-size:12px;">' . t('email.new_order.footer') . '</p>'
             . '</div>';

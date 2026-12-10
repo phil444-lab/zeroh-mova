@@ -99,7 +99,12 @@ require __DIR__ . '/includes/site-header.php';
         <p class="text-secondary"><?= t('commande.validee.envoyee') ?></p>
         <p class="zm-price fs-3"><?= e($order['order_number']) ?></p>
 
-        <p class="text-secondary"><?= sprintf(t('commande.validee.copier_message'), 'Zeroh Mova') ?></p>
+        <!-- Le client n'est plus envoyé sur Instagram : les coordonnées de
+             paiement arrivent dans l'email de validation de commande. -->
+        <p class="text-secondary">
+          <i class="bi bi-envelope-check me-1"></i>
+          <?= t('commande.validee.paiement_email') ?>
+        </p>
 
         <!-- Pas de récapitulatif ici (nom, adresse, paiement, montant) : toutes
              ces informations sont déjà reprises mot pour mot dans le message
@@ -107,8 +112,7 @@ require __DIR__ . '/includes/site-header.php';
              obligeait à faire défiler avant d'atteindre le message — sur
              mobile, la zone à copier arrivait hors de l'écran. -->
 
-        <!-- Message prêt à envoyer : affiché en clair pour que le client
-             puisse le copier même si le lien Instagram ne s'ouvre pas. -->
+        <!-- Désactivé : le message Instagram n'est plus demandé au client.
         <div class="zm-msg-box text-start">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <strong class="small"><i class="bi bi-chat-left-text me-1"></i> <?= t('commande.validee.label_message') ?></strong>
@@ -118,11 +122,14 @@ require __DIR__ . '/includes/site-header.php';
           </div>
           <pre class="zm-msg-content" id="order-message"><?= e($message) ?></pre>
         </div>
+        -->
 
         <div class="d-grid gap-2 mt-3">
+          <!-- Désactivé : plus d'ouverture de la messagerie Instagram.
           <a href="<?= e($dmLien) ?>" target="_blank" rel="noopener noreferrer" class="zm-btn-instagram" id="dm-btn">
             <i class="bi bi-instagram"></i> <?= t('commande.validee.btn_instagram') ?>
           </a>
+          -->
 
           <!-- Suivi de la commande. La destination est calculée côté serveur
                ($lienSuivi) : un client connecté va dans son espace, un client
@@ -138,6 +145,7 @@ require __DIR__ . '/includes/site-header.php';
   </div>
 </div>
 
+<!-- Désactivé : plus de copie de message ni d'ouverture Instagram sur cette page.
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var message = document.getElementById('order-message');
@@ -187,6 +195,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 });
 </script>
+-->
 
 <?php require __DIR__ . '/includes/site-footer.php'; ?>
 

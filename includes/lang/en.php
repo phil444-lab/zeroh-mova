@@ -470,6 +470,7 @@ return [
     'commande.validee.btn_instagram' => 'Open Instagram messaging',
     'commande.validee.btn_suivre' => 'Track my order',
     'commande.validee.copie_ok' => 'Copied !',
+    'commande.validee.paiement_email' => 'The payment details for your payment method are sent in your order confirmation email. Check your inbox and your spam folder.',
 
     // -------------------------------------------------------------------------
     // Contact
@@ -618,10 +619,19 @@ return [
     'email.new_order.subject' => 'ZERAH MOVA — Order %s received',
     'email.new_order.hello' => 'Hello %s,',
     'email.new_order.thank_you' => 'Thank you! Your order <strong>%s</strong> (%s) has been recorded.',
-    'email.new_order.next_step' => 'Next step: finalize payment with us via the site Instagram messaging (see the confirmation page). This email is your order proof.',
+    'email.new_order.next_step' => 'Next step: pay your order with the payment details below. This email is your order proof.',
     'email.new_order.total' => 'Total: %s — Payment method: %s',
     'email.new_order.track_link' => 'Track my order',
     'email.new_order.footer' => 'Automated email, do not reply directly — use the site Contact page.',
+    'email.new_order.pay_title' => 'Payment details',
+    'email.new_order.pay_intro' => 'Pay your order with these details:',
+    'email.new_order.pay_paypal' => 'To pay with PayPal, contact us at %s: we will send you the payment request.',
+
+    // Payment detail labels (admin settings)
+    'pay.field_numero' => 'Number',
+    'pay.field_nom' => 'Account holder',
+    'pay.field_iban' => 'IBAN',
+    'pay.field_bic' => 'BIC',
 
     // Payment confirmation (admin confirms payment)
     'email.paid.subject' => 'ZERAH MOVA — Payment confirmed: order %s',

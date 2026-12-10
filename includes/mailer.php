@@ -30,6 +30,14 @@ function zm_send_mail_html(string $to, string $subject, string $htmlBody, array 
             error_log('[ZEROH MOVA][MAIL] destinataire invalide, envoi abandonne : « ' . $to . ' » (sujet : ' . $subject . ')');
             return false;
         }
+
+        // Développement local : MAIL_REDIRECT remplace le vrai destinataire
+        // (client ou admin). En production la constante est vide, donc rien
+        // ne change. Voir includes/config.local.php.
+        if (defined('MAIL_REDIRECT') && MAIL_REDIRECT !== ''
+            && filter_var(MAIL_REDIRECT, FILTER_VALIDATE_EMAIL)) {
+            $to = trim(MAIL_REDIRECT);
+        }
         $from = defined('MAIL_FROM') && MAIL_FROM !== '' ? MAIL_FROM : 'no-reply@zerohmova.com';
         $fromName = defined('MAIL_FROM_NAME') && MAIL_FROM_NAME !== '' ? MAIL_FROM_NAME : 'ZEROH MOVA';
 
