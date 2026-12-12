@@ -46,6 +46,7 @@ $lowStockCount = count_low_stock_items();
 
       <div class="nav-section-title">Ventes</div>
       <a href="<?= BASE_URL ?>/admin/orders.php" class="nav-link <?= ($active_nav ?? '') === 'orders' ? 'active' : '' ?>"><i class="bi bi-receipt"></i> Commandes</a>
+      <a href="<?= BASE_URL ?>/admin/iftz_orders.php" class="nav-link <?= ($active_nav ?? '') === 'iftz_orders' ? 'active' : '' ?>"><i class="bi bi-palette"></i> I FEEL THE ZEROH</a>
       <a href="<?= BASE_URL ?>/admin/shipping_rates.php" class="nav-link <?= ($active_nav ?? '') === 'shipping_rates' ? 'active' : '' ?>"><i class="bi bi-truck"></i> Grille de livraison</a>
       <a href="<?= BASE_URL ?>/admin/customers.php" class="nav-link <?= ($active_nav ?? '') === 'customers' ? 'active' : '' ?>"><i class="bi bi-people"></i> Clients</a>
       <a href="<?= BASE_URL ?>/admin/coupons.php" class="nav-link <?= ($active_nav ?? '') === 'coupons' ? 'active' : '' ?>"><i class="bi bi-tags"></i> Codes promo</a>
