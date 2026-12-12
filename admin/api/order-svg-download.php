@@ -43,7 +43,8 @@ if (!$order) {
     http_response_code(404);
     exit('Commande introuvable.');
 }
-if (!zm_order_is_paid_and_validated($order) && ($order['status'] ?? '') !== 'pending_payment') {
+if (!zm_order_is_paid_and_validated($order)
+    && !in_array($order['status'] ?? '', ['pending_payment', 'pending_confirmation'], true)) {
     http_response_code(403);
     exit('La commande doit être payée ou en attente de paiement.');
 }
@@ -71,6 +72,17 @@ if ($itemId > 0) {
         exit('Cette commande ne contient aucun article « I FEEL THE ZEROH ».');
     }
 }
+
+// --- Couleur par défaut du motif (#F97316) si aucune n'est enregistrée ---
+// Cela concerne les anciennes commandes : le SVG doit quand même être recoloré.
+foreach ($prodItems as &$pi) {
+    if (($pi['color_mode'] ?? '') === '' || trim((string) ($pi['color_value'] ?? '')) === '') {
+        $pi['color_mode'] = 'solid';
+        $pi['color_value'] = '#F97316';
+        $pi['couleur_defaut'] = true;
+    }
+}
+unset($pi);
 
 // --- Nom de base des fichiers (art{id} = unique par ligne de commande) ---
 $safeNumber = preg_replace('#[^a-zA-Z0-9._-]#', '_', (string) $order['order_number']);
@@ -134,7 +146,8 @@ foreach ($prodItems as $item) {
 
     // --- Fichier récap (couleur + noms) ---
     $noms    = zm_get_personnalisation_noms($item);
-    $couleur = zm_format_couleur_pour_production($item);
+    $couleur = zm_format_couleur_pour_production($item)
+        . (empty($item['couleur_defaut']) ? '' : ' (couleur par défaut)');
     $txt = "ZEROH MOVA — Fichiers de production\n"
         . "Commande : {$order['order_number']}\n"
         . "Article  : {$item['product_name']} — taille {$item['size']} — qté {$item['quantity']}\n"
