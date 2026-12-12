@@ -2076,6 +2076,47 @@ function export_csv(string $filename, array $headers, array $rows): never
 // Messages de contact (page Contact publique + back-office admin)
 // ---------------------------------------------------------------------
 
+/**
+ * Détecte un message de démarchage (référencement, liens externes, etc.).
+ * Complète le honeypot et le délai mini : un robot qui remplit tout passe
+ * ces deux barrières, mais laisse presque toujours un lien ou un slogan.
+ * Fonction volontairement simple : une liste de mots-clés et les liens.
+ */
+function zm_message_est_spam(string $name, string $email, string $message): bool
+{
+    $texte = mb_strtolower($name . ' ' . $email . ' ' . $message);
+    $corps = mb_strtolower($message);
+
+    // 1. Lien externe dans le message : un vrai client n'en met presque jamais.
+    //    On ne teste pas le nom ni l'email (l'adresse du client contient un domaine).
+    //    Les liens de partage utiles (réseaux sociaux, fichiers) restent autorisés.
+    $corps = preg_replace('~(?:https?://)?(?:www\.)?(?:instagram\.com|facebook\.com|fb\.com|tiktok\.com|youtube\.com|youtu\.be|pinterest\.[a-z.]+|drive\.google\.com|photos\.google\.com|wetransfer\.com|dropbox\.com|imgur\.com|ibb\.co)\S*~i', ' ', $corps);
+    if (preg_match('~(https?://|www\.|\b[a-z0-9-]+\.(?:com|net|org|pro|io|xyz|info|biz|ru|cn|top|site|online|link|click|store|app)\b)~i', $corps)) {
+        return true;
+    }
+
+    // 1 bis. Adresse d'envoi typique du démarchage.
+    if (preg_match('~@(?:[a-z0-9-]*(?:search|seo|index|rank|traffic|marketing)[a-z0-9-]*\.)~i', $email)) {
+        return true;
+    }
+
+    // 2. Mots-clés de démarchage (référencement, trafic, arnaques classiques).
+    $mots = [
+        'search index', 'index google', 'google search', 'liveindex', 'backlink',
+        'link building', 'guest post', 'seo service', 'seo expert', 'rank higher',
+        'increase traffic', 'more traffic', 'digital marketing', 'web design service',
+        'crypto', 'bitcoin', 'casino', 'viagra', 'payday loan', 'followers',
+        'nous proposons nos services', 'nos services de referencement',
+    ];
+    foreach ($mots as $mot) {
+        if (str_contains($texte, $mot)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /** Libellé lisible du sujet d'un message de contact. */
 function libelle_sujet_contact(string $s): string
 {

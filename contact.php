@@ -10,6 +10,8 @@ $error = null;
 //  2. Délai minimum : un envoi moins de 3 s après l'affichage vient d'un script.
 //  3. Anti-flood : 3 messages max par tranche de 15 min (compteur de session,
 //     alimenté uniquement par les vraies insertions).
+//  4. Filtre de contenu : liens externes et mots-clés de démarchage
+//     (zm_message_est_spam()).
 // Les signaux 1 et 2 identifient un robot avec certitude : on simule le succès
 // (redirection ?sent=1 sans insertion) pour ne pas l'informer. Le flood, lui,
 // peut concerner un vrai visiteur → erreur visible.
@@ -40,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf_token'] ??
     // TEXT) + plafond raisonnable pour le message.
     if (count($envois) >= ZM_CONTACT_FLOOD_MAX) {
         $error = t('contact.error_flood');
-    } elseif ($robot) {
+    } elseif ($robot || zm_message_est_spam($name, $email, $message)) {
         // On repousse la base de temps : un robot en boucle restera « trop rapide ».
         $_SESSION['contact_form_ts'] = time();
         redirect(BASE_URL . '/contact.php?sent=1'); // succès factice, rien n'est inséré
