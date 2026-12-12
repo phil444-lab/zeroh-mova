@@ -5,7 +5,7 @@
  * (unie ou dégradé) choisie pour CETTE ligne de commande, + un .txt récap.
  *
  * Accessible uniquement à l'admin, et uniquement quand la commande est
- * validée ET payée.
+ * validée ET payée, ou encore en attente de paiement (onglet Production).
  *
  * Paramètres GET :
  *   - order_id : ID de la commande (orders.id)
@@ -43,9 +43,9 @@ if (!$order) {
     http_response_code(404);
     exit('Commande introuvable.');
 }
-if (!zm_order_is_paid_and_validated($order)) {
+if (!zm_order_is_paid_and_validated($order) && ($order['status'] ?? '') !== 'pending_payment') {
     http_response_code(403);
-    exit('La commande doit être validée et payée.');
+    exit('La commande doit être payée ou en attente de paiement.');
 }
 
 // --- Lignes de commande à produire ---

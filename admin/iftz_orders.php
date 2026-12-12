@@ -2,9 +2,10 @@
 /**
  * Admin — Production « I FEEL THE ZEROH »
  *
- * Regroupe toutes les lignes de commande PAYÉES de l'article
- * « I FEEL THE ZEROH » : numéro de commande, taille, couleur(s) du motif,
- * noms de personnalisation et fichier de production (ZIP des SVG recolorés).
+ * Regroupe toutes les lignes de commande PAYÉES ou EN ATTENTE DE PAIEMENT de
+ * l'article « I FEEL THE ZEROH » : numéro de commande, taille, couleur(s) du
+ * motif, noms de personnalisation et fichier de production (ZIP des SVG
+ * recolorés). Les commandes annulées sont exclues.
  */
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/../includes/paiement.php';
@@ -12,13 +13,14 @@ require_once __DIR__ . '/../includes/paiement.php';
 $active_nav = 'iftz_orders';
 $titre_page = 'I FEEL THE ZEROH — Admin';
 
-// Commandes validées ET payées (même règle que le téléchargement des fichiers).
+// Commandes payées + commandes en attente de paiement (annulées exclues).
 $stmt = db()->prepare(
     "SELECT oi.*, o.order_number, o.created_at, o.status, o.payment_status,
             o.full_name, o.email
        FROM order_items oi
        JOIN orders o ON o.id = oi.order_id
-      WHERE (o.status IN ('paid', 'processing', 'shipped', 'delivered')
+      WHERE (o.status = 'pending_payment'
+             OR o.status IN ('paid', 'processing', 'shipped', 'delivered')
              OR (o.payment_status = 'paid'
                  AND o.status NOT IN ('pending_payment', 'pending_confirmation', 'cancelled')))
       ORDER BY o.created_at DESC, oi.id ASC"
@@ -47,7 +49,11 @@ foreach ($rows as $row) {
 }
 
 $totalPieces = 0;
+$totalAttente = 0;
 foreach ($commandes as $c) {
+    if ($c['status'] === 'pending_payment') {
+        $totalAttente++;
+    }
     foreach ($c['items'] as $it) {
         $totalPieces += (int) $it['quantity'];
     }
@@ -59,10 +65,13 @@ require __DIR__ . '/includes/layout-header.php';
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
   <div>
     <h1 class="h3 mb-0">I FEEL THE ZEROH</h1>
-    <p class="text-secondary small mb-0">Commandes payées — production des pièces personnalisées.</p>
+    <p class="text-secondary small mb-0">Commandes payées et en attente de paiement — production des pièces personnalisées.</p>
   </div>
   <div class="text-secondary small text-end">
     <?= count($commandes) ?> commande(s) — <?= $totalPieces ?> pièce(s)
+    <?php if ($totalAttente > 0): ?>
+      <br><span class="badge-status badge-amber"><?= $totalAttente ?> en attente de paiement</span>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -147,7 +156,7 @@ require __DIR__ . '/includes/layout-header.php';
 
 <?php if (empty($commandes)): ?>
   <div class="panel">
-    <p class="text-secondary mb-0">Aucune commande payée « I FEEL THE ZEROH » pour le moment.</p>
+    <p class="text-secondary mb-0">Aucune commande payée ou en attente de paiement « I FEEL THE ZEROH » pour le moment.</p>
   </div>
 <?php endif; ?>
 
