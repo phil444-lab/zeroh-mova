@@ -343,7 +343,7 @@ a:active { opacity: 0.7; }
 .btn-epuise,
 .btn-epuise:disabled,
 .btn-epuise.disabled {
-  background: #d97a7a;
+  background: #ff3232;
   color: #ffffff;
   font-family: 'Syne', system-ui, sans-serif;
   font-weight: 700;
