@@ -34,7 +34,8 @@ foreach ($productCategories as $cat) {
 }
 
 // Bande défilante précommande : affichée uniquement pour l'article « I FEEL THE ZEROH ».
-$showPreorderBanner = zm_produit_requiert_noms($product);
+// Masquée si toutes les tailles sont épuisées : la précommande n'a plus de sens.
+$showPreorderBanner = zm_produit_requiert_noms($product) && !$estEpuise;
 
 // ---------------------------------------------------------------------
 // Données SEO : méta dynamiques + JSON-LD Product + Breadcrumb

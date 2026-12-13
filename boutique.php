@@ -38,6 +38,18 @@ if (!empty($productIds)) {
     }
 }
 
+// Masquer la bande précommande si tous les articles de la catégorie sont épuisés.
+if ($showPreorderBanner && !empty($products)) {
+    $categorieEpuisee = true;
+    foreach ($products as $p) {
+        if (!zm_produit_epuise($allSizes[(int) $p['id']] ?? [])) {
+            $categorieEpuisee = false;
+            break; // au moins un article dispo : on garde la bande
+        }
+    }
+    $showPreorderBanner = !$categorieEpuisee;
+}
+
 require __DIR__ . '/includes/site-header.php';
 ?>
 
