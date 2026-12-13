@@ -16,6 +16,8 @@ if (!$product) {
 $titre_page = e($product['name']) . ' — ' . SITE_NOM;
 $images = get_product_images($product['id']);
 $sizes = get_product_sizes($product['id']);
+// Stock à zéro sur toutes les tailles : le bouton devient « Épuisé ».
+$estEpuise = zm_produit_epuise($sizes);
 $isMovaCap = str_contains((string)($product['slug'] ?? ''), 'mova-cap');
 $productCategories = get_product_categories($product['id']);
 // Description dans la langue active (anglaise si renseignée en admin).
@@ -411,7 +413,12 @@ require __DIR__ . '/includes/site-header.php';
       <?php endif; ?>
 
       <!-- Espace entre le guide des tailles et le bouton d'ajout au panier -->
-      <button type="button" class="btn btn-brand btn-lg w-100 mt-4" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>><?= t('btn.ajouter_au_panier') ?></button>
+      <?php if ($estEpuise): ?>
+        <!-- Toutes les tailles sont à zéro : bouton bloqué, rouge adouci. -->
+        <button type="button" class="btn btn-epuise btn-lg w-100 mt-4" disabled aria-disabled="true"><?= t('btn.epuise') ?></button>
+      <?php else: ?>
+        <button type="button" class="btn btn-brand btn-lg w-100 mt-4" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>><?= t('btn.ajouter_au_panier') ?></button>
+      <?php endif; ?>
 
       <p class="mt-4 d-lg-none">
         <a href="<?= BASE_URL ?>/panier.php" class="btn btn-brand-outline"><?= t('btn.voir_mon_panier') ?> <i class="bi bi-arrow-right ms-1"></i></a>

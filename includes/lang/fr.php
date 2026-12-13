@@ -25,6 +25,7 @@ return [
     // Boutons d'action communs
     // -------------------------------------------------------------------------
     'btn.ajouter_au_panier' => 'Ajouter au panier',
+    'btn.epuise' => 'Épuisé',
     'btn.voir_mon_panier' => 'Voir mon panier',
     'btn.retour_boutique' => 'Retour à la boutique',
     'btn.voir_plus' => 'Voir plus',

@@ -338,6 +338,25 @@ a:active { opacity: 0.7; }
 
 .btn-brand:active { transform: translateY(0); }
 
+/* Bouton « Épuisé » : même forme que « Ajouter au panier », avec un rouge
+   adouci. Reste lisible et inactif, sans effet de survol. */
+.btn-epuise,
+.btn-epuise:disabled,
+.btn-epuise.disabled {
+  background: #d97a7a;
+  color: #ffffff;
+  font-family: 'Syne', system-ui, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border: none;
+  border-radius: 6px;
+  padding: 14px 32px;
+  opacity: 1;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
 .btn-brand-outline {
   background: transparent;
   border: 2px solid var(--zm-white);

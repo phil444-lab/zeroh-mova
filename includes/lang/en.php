@@ -25,6 +25,7 @@ return [
     // Common action buttons
     // -------------------------------------------------------------------------
     'btn.ajouter_au_panier' => 'Add to cart',
+    'btn.epuise' => 'Sold out',
     'btn.voir_mon_panier' => 'View my cart',
     'btn.retour_boutique' => 'Back to store',
     'btn.voir_plus' => 'See more',

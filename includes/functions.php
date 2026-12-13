@@ -2077,6 +2077,24 @@ function export_csv(string $filename, array $headers, array $rows): never
 // ---------------------------------------------------------------------
 
 /**
+ * Vrai si toutes les tailles d'un produit sont épuisées (stock 0 partout).
+ * Une liste vide n'est pas considérée comme épuisée : on affiche le bouton
+ * normal, comme avant.
+ */
+function zm_produit_epuise(array $sizes): bool
+{
+    if (empty($sizes)) {
+        return false;
+    }
+    foreach ($sizes as $s) {
+        if ((int) ($s['stock'] ?? 0) > 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
  * Détecte un message de démarchage (référencement, liens externes, etc.).
  * Complète le honeypot et le délai mini : un robot qui remplit tout passe
  * ces deux barrières, mais laisse presque toujours un lien ou un slogan.

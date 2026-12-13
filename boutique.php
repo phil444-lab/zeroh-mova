@@ -72,6 +72,8 @@ require __DIR__ . '/includes/site-header.php';
         <?php
           $images = $allImages[(int) $product['id']] ?? [];
           $sizes = $allSizes[(int) $product['id']] ?? [];
+          // Stock à zéro sur toutes les tailles : bouton « Épuisé ».
+          $estEpuise = zm_produit_epuise($sizes);
           $img = $images[0]['path'] ?? null;
           $imgAlt = $images[1]['path'] ?? null;
           $isMovaCap = str_contains((string)($product['slug'] ?? ''), 'mova-cap');
@@ -129,7 +131,11 @@ require __DIR__ . '/includes/site-header.php';
                 <?php endforeach; ?>
               </div>
               <?php endif; ?>
-              <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>><?= t('boutique.ajouter_au_panier') ?></button>
+              <?php if ($estEpuise): ?>
+                <button type="button" class="btn btn-epuise w-100 zm-card-cta" disabled aria-disabled="true"><?= t('btn.epuise') ?></button>
+              <?php else: ?>
+                <button type="button" class="btn btn-brand w-100 zm-card-cta" data-add-btn <?= $isMovaCap ? '' : 'disabled' ?>><?= t('boutique.ajouter_au_panier') ?></button>
+              <?php endif; ?>
             </div>
           </div>
         </div>
